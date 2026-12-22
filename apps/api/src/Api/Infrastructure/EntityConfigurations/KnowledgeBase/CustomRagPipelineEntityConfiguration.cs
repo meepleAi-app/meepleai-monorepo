@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -64,5 +65,11 @@ internal sealed class CustomRagPipelineEntityConfiguration : IEntityTypeConfigur
         builder.HasIndex(e => e.Tags)
             .HasDatabaseName("ix_custom_rag_pipelines_tags")
             .HasMethod("gin"); // GIN index for array operations
+
+        // #5515: CASCADE — la pipeline privata dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

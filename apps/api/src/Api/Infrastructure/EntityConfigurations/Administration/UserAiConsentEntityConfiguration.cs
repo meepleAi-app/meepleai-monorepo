@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -40,5 +41,11 @@ internal class UserAiConsentEntityConfiguration : IEntityTypeConfiguration<UserA
         // One consent record per user
         builder.HasIndex(e => e.UserId)
             .IsUnique();
+
+        // #5515: CASCADE — il consenso AI dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

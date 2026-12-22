@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -100,5 +101,11 @@ internal sealed class CatalogSeedDraftEntityConfiguration : IEntityTypeConfigura
 
         // Soft-delete filter (CLAUDE.md pattern, like PdfDocumentEntity / SharedGameEntity)
         builder.HasQueryFilter(e => !e.IsDeleted);
+
+        // #5515: SET NULL — la bozza resta, senza l'admin che l'ha approvata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ApprovedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

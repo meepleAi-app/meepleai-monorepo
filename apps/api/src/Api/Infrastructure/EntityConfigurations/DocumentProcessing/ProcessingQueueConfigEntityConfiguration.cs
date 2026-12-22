@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.DocumentProcessing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,5 +32,11 @@ internal class ProcessingQueueConfigEntityConfiguration : IEntityTypeConfigurati
 
         builder.Property(e => e.UpdatedBy)
             .HasColumnName("updated_by");
+
+        // #5515: SET NULL — la configurazione resta, senza l'admin che l'ha modificata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -55,6 +55,10 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["kb_quality_budget_counters.TenantId"] =
                 "nessuno la scrive dal #4166; teneva l'id dell'utente o Guid.Empty, e KbQualityCostCapResetJob cancella " +
                 "i mesi passati: le righe se ne vanno da sole",
+            ["llm_request_logs.user_id"] =
+                "dopo sette giorni la pseudonimizzazione (#5511) ci scrive un hash, che non è un utente e una chiave " +
+                "rifiuterebbe. Le righe dell'utente le cancella DeleteUserLlmDataCommand, che inviano entrambe le " +
+                "cancellazioni dell'account (#5515)",
             ["session_attachments.player_id"] =
                 "non è un utente: è il posto al tavolo (LiveSessionPlayer.Id) che UploadSessionAttachmentCommandHandler " +
                 "valida; l'utente si raggiunge da live_session_players.user_id, che la chiave ce l'ha",
@@ -67,52 +71,22 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
     private static readonly IReadOnlyDictionary<string, string> AwaitingTreatment =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // ---- Dell'utente: se ne va con lui ----
-            ["agent_feedback.UserId"] = "CASCADE: il feedback dell'utente su un messaggio (ProvideAgentFeedbackCommandHandler)",
-            ["analysis_feedback.UserId"] = "CASCADE: sarebbe il feedback dell'utente; la tabella non ha scrittori",
-            ["custom_rag_pipelines.created_by"] =
-                "CASCADE: la pipeline privata dell'utente (SaveCustomPipelineCommandHandler); l'accesso passa da qui",
-            ["email_queue_items.user_id"] =
-                "CASCADE: le mail in coda per l'utente; una pending partirebbe verso un account cancellato",
-            ["game_books.owner_user_id"] =
-                "CASCADE: il libro personale; SET NULL lo pubblicherebbe, perché NULL vuol dire libro comunitario",
-            ["game_memories.owner_id"] = "CASCADE: regole della casa, note e glossario dell'utente (AgentMemory)",
-            ["game_night_playlists.creator_user_id"] =
-                "CASCADE: la playlist dell'utente; ogni comando controlla che sia sua",
-            ["game_night_rsvps.user_id"] = "CASCADE: la risposta dell'utente a una serata; la serata resta",
-            ["game_night_votes.voter_user_id"] = "CASCADE: il voto dell'utente; il conteggio della serata cambia",
-            ["game_reviews.UserId"] = "CASCADE: la recensione dell'utente; oggi nessun endpoint la scrive",
-            ["gamebook_campaign_sessions.created_by"] = "CASCADE: sempre uguale a owner_user_id",
-            ["gamebook_campaign_sessions.owner_user_id"] =
-                "CASCADE: la campagna dell'utente (CreateGamebookCampaignHandler); ogni comando controlla il proprietario",
-            ["gamebook_campaign_sessions.updated_by"] = "CASCADE: sempre il proprietario, la riga è sua",
-            ["gamebook_glossary_entries.created_by"] = "CASCADE: il glossario della campagna dell'utente",
-            ["gamebook_glossary_entries.updated_by"] = "CASCADE: sempre il proprietario della campagna",
-            ["insight_feedback.user_id"] = "CASCADE: il feedback dell'utente (SubmitInsightFeedbackCommandHandler)",
-            ["kb_user_feedback.user_id"] = "CASCADE: il feedback dell'utente su una KB (SubmitKbFeedbackCommandHandler)",
-            ["mechanic_card_feedback.user_id"] =
-                "CASCADE: il voto dell'utente su una card; conta per l'auto-soppressione, che al giro dopo si ricalcola",
-            ["notification_preferences.UserId"] = "CASCADE: preferenze e chiavi push dell'utente",
-            ["notification_queue_items.recipient_user_id"] = "CASCADE: le notifiche in coda per l'utente",
-            ["notifications.user_id"] = "CASCADE: le notifiche dell'utente",
-            ["ProposalMigrations.UserId"] =
-                "CASCADE: la scelta dell'utente sul suo gioco privato (CreateProposalMigrationOnApprovalHandler)",
-            ["SessionNotes.ParticipantId"] =
-                "CASCADE: la nota privata dell'utente; nonostante il nome, l'endpoint ci scrive l'id dell'utente",
-            ["slack_connections.user_id"] =
-                "CASCADE: il collegamento Slack dell'utente, con il token del bot, che oggi resta nel database",
-            ["toolkits.owner_user_id"] = "CASCADE: l'override personale del toolkit; oggi nessuno lo scrive",
-            ["translated_paragraphs.created_by"] =
-                "CASCADE: la traduzione della campagna dell'utente (TranslateGamebookSegmentQueryHandler)",
-            ["user_ai_consents.UserId"] = "CASCADE: il consenso AI dell'utente",
-            ["user_badges.user_id"] = "CASCADE: i badge dell'utente",
+            // ---- Dell'utente: se ne va con lui, dopo i validatori degli inviti ----
+            ["game_night_rsvps.user_id"] =
+                "CASCADE: la risposta dell'utente a una serata; la serata resta. Prima InviteToGameNight e " +
+                "CreateGameNight devono rifiutare un invitato che non è un utente: con la chiave, un id inventato " +
+                "diventa un 500",
+            ["notification_queue_items.recipient_user_id"] =
+                "CASCADE: le notifiche in coda per l'utente; insieme a game_night_rsvps, perché il dispatcher le " +
+                "scrive per gli stessi invitati",
+            ["notifications.user_id"] =
+                "CASCADE: le notifiche dell'utente; insieme a game_night_rsvps, e SlackNotificationProcessorJob ne " +
+                "crea per id che possono non essere più utenti",
 
-            // ---- Restano agli altri, con l'autore a NULL ----
-            ["assistant_proposals.resolved_by"] = "SET NULL: l'host che ha risolto la proposta; la partita resta",
+            // ---- Restano agli altri, con l'autore a NULL: la colonna diventa nullable ----
             ["game_books.created_by"] =
                 "SET NULL, diventa nullable: il libro comunitario resta (quello personale va con owner_user_id); il " +
                 "seeder può scrivere Guid.Empty, da pulire nella migrazione",
-            ["game_books.updated_by"] = "SET NULL: segue game_books.created_by",
             ["game_night_events.organizer_id"] =
                 "SET NULL, diventa nullable: la serata resta ai partecipanti come le sue foto (decisione del " +
                 "2026-12-21); le azioni riservate all'organizzatore vanno riviste",
@@ -133,70 +107,44 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["play_record_photos.UploadedByUserId"] =
                 "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21; i DTO hanno un Guid non nullable",
             ["play_record_versions.CreatedByUserId"] = "SET NULL, diventa nullable: la versione della partita resta",
-            ["session_checkpoints.CreatedBy"] = "SET NULL: il checkpoint della sessione resta",
-            ["session_events.CreatedBy"] = "SET NULL: il diario della sessione; NULL è già l'evento di sistema",
             ["session_invites.created_by_user_id"] = "SET NULL, diventa nullable: l'host; nessuno legge la colonna",
-            ["session_snapshots.created_by_player_id"] =
-                "SET NULL: nonostante il nome è l'id dell'utente che ha creato lo snapshot",
             ["session_tracking_score_entries.created_by"] = "SET NULL, diventa nullable: chi ha scritto il punteggio",
             ["session_tracking_sessions.created_by"] =
                 "SET NULL, diventa nullable: la sessione resta ai partecipanti, user_id è già SET NULL",
-            ["session_tracking_sessions.updated_by"] = "SET NULL: l'ultimo che ha scritto un punteggio",
             ["share_requests.created_by"] = "SET NULL, diventa nullable: sempre uguale a share_requests.user_id",
-            ["share_requests.modified_by"] = "SET NULL: l'admin o il richiedente che ha toccato la richiesta",
             ["ToolkitVersions.PublishedBy"] =
                 "SET NULL, diventa nullable: la versione pubblicata resta a chi l'ha installata",
-            ["ToolkitVersions.YankedBy"] = "SET NULL: segue ToolkitVersions.PublishedBy",
             ["vision_snapshots.user_id"] =
                 "SET NULL, diventa nullable: la foto della partita resta, per analogia con la decisione sulle foto",
             ["whiteboard_states.last_modified_by"] = "SET NULL, diventa nullable: la lavagna della sessione resta",
 
-            // ---- Tracce admin, anonime ----
+            // ---- Tracce admin, anonime: la colonna diventa nullable, o un lettore va rivisto prima ----
             ["ab_test_variants.evaluator_id"] = "SET NULL, diventa nullable: l'admin che ha valutato (tipo owned)",
             ["admin_rag_strategies.created_by"] = "SET NULL, diventa nullable: configurazione admin",
             ["audit_logs.impersonated_user_id"] =
-                "SET NULL: nonostante il nome è l'admin che agisce durante un'impersonazione (AuditLoggingBehavior)",
+                "come audit_logs.UserId: nonostante il nome è l'admin che agisce durante un'impersonazione " +
+                "(AuditLoggingBehavior), e la riga la scrive l'outbox dopo; se l'admin se ne va nel frattempo, una " +
+                "chiave farebbe fallire la scrittura",
             ["batch_jobs.CreatedBy"] = "SET NULL, diventa nullable: l'admin che ha lanciato il job",
-            ["BggImportQueue.RequestedByUserId"] = "SET NULL: l'admin che ha messo in coda l'import",
-            ["catalog_seed_drafts.approved_by_user_id"] = "SET NULL: l'admin che ha approvato",
             ["catalog_seed_drafts.created_by_user_id"] = "SET NULL, diventa nullable: l'admin che ha accodato",
-            ["certification_thresholds_config.updated_by_user_id"] = "SET NULL: configurazione admin, riga unica",
             ["document_evaluation_runs.TriggeredByAdminId"] =
                 "SET NULL, diventa nullable: chi ha avviato la valutazione (l'impersonato, durante un'impersonazione)",
-            ["email_templates.last_modified_by"] = "SET NULL: l'admin che ha modificato il modello",
-            ["game_categories.updated_by"] = "SET NULL: l'admin che ha modificato la categoria",
             ["game_cover_assignments.created_by"] = "SET NULL, diventa nullable: admin o editor; la copertina resta",
-            ["game_cover_assignments.updated_by"] = "SET NULL: admin o editor",
             ["game_state_templates.created_by"] = "SET NULL, diventa nullable: admin o editor; il template resta",
-            ["GameToolkits.ReviewedByUserId"] = "SET NULL: l'admin che ha revisionato",
-            ["ledger_entries.CreatedByUserId"] = "SET NULL: l'admin della voce manuale; le automatiche sono già NULL",
-            ["LlmSystemConfigs.UpdatedByUserId"] = "SET NULL: configurazione admin",
-            ["mechanic_analyses.certified_by_user_id"] = "SET NULL: l'admin che ha forzato la certificazione",
-            ["mechanic_analyses.cost_cap_override_by"] = "SET NULL: l'admin che ha superato il tetto di spesa",
             ["mechanic_analyses.created_by"] =
                 "SET NULL, diventa nullable: l'admin che ha avviato l'estrazione; le transizioni automatiche lo usano " +
                 "come attore e rifiutano Guid.Empty, quindi serve un attore di sistema",
-            ["mechanic_analyses.reviewed_by"] = "SET NULL: l'admin revisore, o il creatore nelle chiusure automatiche",
-            ["mechanic_analyses.suppressed_by"] = "SET NULL: l'admin del takedown",
             ["mechanic_card_audit_log.actor_id"] =
                 "SET NULL, diventa nullable: l'admin che pubblica; la costante 0000…0001 dell'auto-soppressione " +
                 "diventa NULL, anche nella migrazione",
             ["mechanic_cards.published_by"] = "SET NULL, diventa nullable: l'admin che ha pubblicato la card",
             ["mechanic_cards.suppressed_by"] =
                 "SET NULL: oggi contiene solo la costante 0000…0001 dell'auto-soppressione, che diventa NULL",
-            ["mechanic_claims.reviewed_by"] = "SET NULL: l'admin revisore",
             ["mechanic_golden_claims.curator_user_id"] =
                 "SET NULL, diventa nullable: l'admin curatore; il seeder può scrivere Guid.Empty",
             ["mechanic_status_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin",
             ["mechanic_suppression_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin del takedown",
-            ["model_change_logs.ChangedByUserId"] = "SET NULL: oggi tutti i chiamanti scrivono NULL",
-            ["pdf_documents.copyright_disclaimer_accepted_by"] =
-                "SET NULL: lo stato si legge da copyright_disclaimer_accepted_at; si perde solo chi l'ha accettato",
-            ["pdf_documents.updated_by"] = "SET NULL: proprietario o staff che ha modificato i metadati",
             ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
-            ["processing_queue_config.updated_by"] = "SET NULL: configurazione admin, riga unica",
-            ["prompt_versions.ActivatedByUserId"] =
-                "SET NULL: l'admin che ha attivato la versione; prompt_audit_logs è già SET NULL",
             ["provider_credentials.rotated_by_user_id"] =
                 "SET NULL, diventa nullable: la riga è la chiave attiva del provider, una CASCADE la cancellerebbe",
             ["provider_probe_audit_entries.actor_id"] = "SET NULL, diventa nullable: traccia admin",
@@ -206,24 +154,13 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "SET NULL: ExpireLock, ReleaseReview e Approve leggono _reviewingAdminId!.Value, e con NULL una " +
                 "richiesta in revisione resterebbe bloccata; vanno rivisti prima",
             ["shared_game_delete_requests.requested_by"] = "SET NULL, diventa nullable: l'editor che ha chiesto",
-            ["shared_game_delete_requests.reviewed_by"] = "SET NULL: l'admin che ha deciso",
-            ["shared_game_documents.approved_by"] = "SET NULL: oggi resta NULL, perché Approve non viene salvato",
             ["shared_game_documents.created_by"] = "SET NULL, diventa nullable: admin o editor; l'associazione resta",
-            ["shared_game_translations.created_by"] = "SET NULL: l'admin della traduzione",
-            ["shared_game_translations.deleted_by"] = "SET NULL: l'admin che l'ha cancellata",
-            ["shared_game_translations.updated_by"] = "SET NULL: l'admin che l'ha modificata",
             ["shared_games.created_by"] =
                 "SET NULL, diventa nullable: admin, editor o l'utente che ha proposto il gioco; il seeder può " +
                 "scrivere Guid.Empty",
-            ["shared_games.manual_cover_attested_by"] = "SET NULL: l'admin che ha attestato la licenza della copertina",
-            ["shared_games.modified_by"] = "SET NULL: admin o editor",
-            ["staging_allowlist.added_by_user_id"] = "SET NULL: l'admin che ha aggiunto la voce",
-            ["staging_allowlist.deleted_by_user_id"] = "SET NULL: l'admin che l'ha tolta",
             ["users.InvitedByUserId"] =
                 "SET NULL: ActivateFromInvitation legge InvitedByUserId!.Value, e con NULL un invitato ancora in " +
                 "attesa non potrebbe attivare l'account; va rivisto prima",
-            ["wikidata_cover_enrichment_attempts.acknowledged_by"] = "SET NULL: l'admin che ha preso atto",
-            ["wikidata_cover_enrichment_attempts.triggered_by_admin_user_id"] = "SET NULL: l'admin, o NULL dallo scheduler",
 
             // ---- Riga per riga: ciò che è dell'utente si toglie nel comando, il resto passa a SET NULL ----
             ["entity_links.owner_user_id"] =
@@ -236,49 +173,34 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "pulizia nel comando delle richieste non approvate, che sono dell'utente; poi SET NULL, diventa " +
                 "nullable, per le approvate, provenienza del catalogo",
 
-            // ---- Pulizia nel comando, senza chiave ----
-            ["llm_request_logs.user_id"] =
-                "pulizia nel comando: DeleteUserLlmData va chiamato anche dal pannello admin; poi passa fra le " +
-                "eccezioni, perché la pseudonimizzazione ci scrive un hash che non è un utente",
-
-            // ---- Da decidere: la regola per categoria non basta ----
+            // ---- Decise dall'utente il 2026-12-22 (#5515, issuecomment-7953420135) ----
             ["ab_test_sessions.created_by"] =
-                "DA DECIDERE: spazio privato dell'admin (l'elenco filtra per autore) o traccia admin; CASCADE o SET NULL",
+                "CASCADE: spazio privato dell'admin, l'elenco filtra per autore",
             ["ai_request_logs.UserId"] =
-                "DA DECIDERE: log con domanda, IP e user agent; SET NULL non lo rende anonimo. CASCADE, oppure SET " +
-                "NULL e pulizia di quei campi nel comando",
+                "il comando mette l'id a NULL e svuota il testo delle domande; le righe restano, con conteggi e costi",
             ["audit_logs.UserId"] =
-                "DA DECIDERE: la riga GdprAccountDeleted la scrive l'outbox dopo la cancellazione, con l'id " +
-                "dell'utente cancellato, e una chiave la farebbe fallire",
-            ["contributors.user_id"] =
-                "DA DECIDERE: il credito dell'utente su un gioco del catalogo; CASCADE toglie il credito, SET NULL " +
-                "lo lascia anonimo",
-            ["cost_scenarios.CreatedByUserId"] =
-                "DA DECIDERE: scenari privati dell'admin (l'elenco filtra per autore); CASCADE o SET NULL",
+                "nessuna chiave: il comando mette a NULL l'id nelle righe passate dell'utente. La riga " +
+                "GdprAccountDeleted, che l'outbox scrive dopo la cancellazione, lo tiene come prova",
+            ["contributors.user_id"] = "SET NULL: il credito sul gioco del catalogo resta, anonimo",
+            ["cost_scenarios.CreatedByUserId"] = "CASCADE: scenari privati dell'admin, l'elenco filtra per autore",
             ["domain_event_logs.UserId"] =
-                "DA DECIDERE: log tecnico e feed attività dell'utente; PayloadJson tiene l'id anche con la colonna a " +
-                "NULL. CASCADE, oppure SET NULL e pulizia del payload",
+                "il comando mette l'id a NULL e svuota il payload; se un evento della cancellazione scrive una riga " +
+                "con l'id che se ne va, la colonna segue audit_logs.UserId",
             ["game_analytics_events.user_id"] =
-                "DA DECIDERE: l'id arriva dal corpo della richiesta, non dalla sessione; una chiave trasforma un id " +
-                "inventato in un 500. Prima l'id dalla sessione, poi SET NULL",
+                "prima l'id dalla sessione invece che dal corpo della richiesta, poi SET NULL",
             ["game_night_invitations.responded_by_user_id"] =
-                "DA DECIDERE: NULL vuol dire ospite senza account, e SET NULL farebbe ricomparire l'utente come " +
-                "ospite con nome ed email. CASCADE, oppure pulizia nel comando",
+                "CASCADE: NULL vuol dire ospite senza account, e SET NULL farebbe ricomparire l'utente come ospite",
             ["pdf_documents.ContributorId"] =
-                "DA DECIDERE: è l'id dell'utente e insieme il marcatore di un contributo approvato (PdfVisibility, " +
-                "DeleteDepartingUserPdfs); SET NULL toglie il marcatore",
+                "prima un booleano del contributo, ricavato dalla colonna, al posto del marcatore; poi SET NULL",
             ["rag_pipeline_strategies.created_by_user_id"] =
-                "DA DECIDERE: le strategie non template le vede solo l'autore, i template sono condivisi; pulizia " +
-                "nel comando più SET NULL, oppure CASCADE",
+                "CASCADE per le strategie private, SET NULL per i template condivisi",
             ["resource_forecasts.CreatedByUserId"] =
-                "DA DECIDERE: previsioni private dell'admin (l'elenco filtra per autore); CASCADE o SET NULL",
+                "CASCADE: previsioni private dell'admin, l'elenco filtra per autore",
             ["security_audit_logs.ActorUserId"] =
-                "DA DECIDERE: login, 2FA e azioni admin, con IP e user agent; Metadata può tenere altri id. SET NULL, " +
-                "CASCADE per gli eventi propri, o pulizia nel comando",
-            ["security_audit_logs.TargetUserId"] = "DA DECIDERE: come security_audit_logs.ActorUserId",
+                "il comando mette l'id a NULL e svuota IP e user agent; le righe restano",
+            ["security_audit_logs.TargetUserId"] = "come security_audit_logs.ActorUserId",
             ["user_sessions.impersonated_by_user_id"] =
-                "DA DECIDERE: una sessione viva; SET NULL la trasformerebbe in una sessione normale dell'impersonato. " +
-                "CASCADE, oppure revoca nel comando",
+                "CASCADE: una sessione viva; SET NULL la trasformerebbe in una sessione normale dell'impersonato",
         };
 
     [Fact]

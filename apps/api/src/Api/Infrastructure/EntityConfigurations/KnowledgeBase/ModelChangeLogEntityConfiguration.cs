@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -54,5 +55,11 @@ internal class ModelChangeLogEntityConfiguration : IEntityTypeConfiguration<Mode
         builder.HasIndex(e => e.ChangeType);
         builder.HasIndex(e => e.OccurredAt);
         builder.HasIndex(e => e.AffectedStrategy);
+
+        // #5515: SET NULL — la voce resta nello storico, senza l'admin.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ChangedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

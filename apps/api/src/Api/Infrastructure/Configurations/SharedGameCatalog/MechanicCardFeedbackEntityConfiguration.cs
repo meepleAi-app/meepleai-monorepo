@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -48,6 +49,12 @@ internal sealed class MechanicCardFeedbackEntityConfiguration : IEntityTypeConfi
         builder.HasOne(f => f.Card)
             .WithMany()
             .HasForeignKey(f => f.CardId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — il voto dell'utente su una card: se ne va con l'account; l'auto-soppressione lo ricalcola al giro dopo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -95,5 +96,17 @@ internal sealed class WikidataCoverEnrichmentAttemptEntityConfiguration
         builder.HasIndex(e => e.AcknowledgedAt)
             .HasDatabaseName("ix_wikidata_cover_attempts_acknowledged_at")
             .HasFilter("acknowledged_at IS NOT NULL");
+
+        // #5515: SET NULL — il tentativo resta, senza l'admin che ne ha preso atto.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.AcknowledgedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — il tentativo resta, senza l'admin che l'ha avviato; dallo scheduler è già NULL.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.TriggeredByAdminUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

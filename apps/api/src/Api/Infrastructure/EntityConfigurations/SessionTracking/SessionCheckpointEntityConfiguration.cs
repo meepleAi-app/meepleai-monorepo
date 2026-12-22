@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SessionTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -37,5 +38,11 @@ internal class SessionCheckpointEntityConfiguration : IEntityTypeConfiguration<S
 
         builder.HasIndex(e => new { e.SessionId, e.Timestamp });
         builder.HasIndex(e => e.CreatedBy);
+
+        // #5515: SET NULL — il checkpoint resta alla sessione, senza chi l'ha creato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

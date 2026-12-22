@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.Administration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -22,5 +23,11 @@ internal sealed class InsightFeedbackEntityConfiguration : IEntityTypeConfigurat
         builder.HasIndex(f => f.SubmittedAt);
         builder.HasIndex(f => new { f.InsightType, f.IsRelevant }); // Accuracy per type
         builder.HasIndex(f => new { f.UserId, f.InsightId }).IsUnique(); // One feedback per insight per user
+
+        // #5515: CASCADE — il feedback dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

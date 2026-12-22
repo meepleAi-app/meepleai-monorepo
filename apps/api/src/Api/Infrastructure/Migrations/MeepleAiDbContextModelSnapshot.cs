@@ -643,6 +643,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerId");
+
                     b.HasIndex("GameId", "OwnerId")
                         .IsUnique()
                         .HasDatabaseName("ix_game_memories_game_id_owner_id");
@@ -1402,6 +1404,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ux_game_books_kb_source_community")
                         .HasFilter("kb_source_doc_id IS NOT NULL AND owner_user_id IS NULL AND deleted_at IS NULL");
 
+                    b.HasIndex("UpdatedBy");
+
                     b.HasIndex("OwnerUserId", "DeletedAt")
                         .HasDatabaseName("ix_game_books_owner_user_id")
                         .HasFilter("owner_user_id IS NOT NULL");
@@ -1665,6 +1669,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("GameId")
                         .HasDatabaseName("ix_toolkits_game_id");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.HasIndex("GameId", "OwnerUserId")
                         .IsUnique()
@@ -2245,6 +2251,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("ChatThreadId")
                         .HasDatabaseName("ix_assistant_proposals_thread");
 
+                    b.HasIndex("ResolvedBy");
+
                     b.HasIndex("LiveSessionId", "Status")
                         .HasDatabaseName("ix_assistant_proposals_session_status");
 
@@ -2699,6 +2707,12 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("UpdatedBy");
+
                     b.ToTable("gamebook_campaign_sessions", "session_tracking");
                 });
 
@@ -2757,6 +2771,10 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("UpdatedBy");
 
                     b.HasIndex("CampaignId", "TermEn")
                         .IsUnique()
@@ -2965,6 +2983,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("translated_text_it");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("CampaignId", "GameBookId", "ParagraphNumber")
                         .IsUnique()
@@ -3759,6 +3779,10 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AddedByUserId");
+
+                    b.HasIndex("DeletedByUserId");
+
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ix_staging_allowlist_email_active")
@@ -4525,6 +4549,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RequestedByUserId");
+
                     b.ToTable("BggImportQueue");
                 });
 
@@ -5079,6 +5105,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("updated_by");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedBy");
 
                     b.ToTable("processing_queue_config", (string)null);
                 });
@@ -5948,6 +5976,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("VoterUserId");
+
                     b.HasIndex("EventId", "CandidateGameId")
                         .HasDatabaseName("IX_game_night_votes_event_candidate");
 
@@ -6041,6 +6071,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("SharedGameId")
                         .HasDatabaseName("IX_GameReviews_SharedGameId");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex("SharedGameId", "UserId")
                         .IsUnique()
@@ -7249,6 +7281,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedByPlayerId");
+
                     b.HasIndex("SessionId")
                         .HasDatabaseName("ix_session_snapshots_session_id");
 
@@ -7678,6 +7712,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("PrivateGameId")
                         .HasDatabaseName("IX_GameToolkits_PrivateGameId");
 
+                    b.HasIndex("ReviewedByUserId");
+
                     b.HasIndex("GameId", "Version")
                         .IsUnique()
                         .HasDatabaseName("IX_GameToolkits_GameId_Version")
@@ -7732,6 +7768,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("YankedBy");
 
                     b.HasIndex("ToolkitId", "PublishedAt")
                         .HasDatabaseName("IX_ToolkitVersions_ToolkitId_PublishedAt");
@@ -8606,6 +8644,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("AffectedStrategy");
 
                     b.HasIndex("ChangeType");
+
+                    b.HasIndex("ChangedByUserId");
 
                     b.HasIndex("ModelId");
 
@@ -9713,6 +9753,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("CollectionId");
 
+                    b.HasIndex("CopyrightDisclaimerAcceptedBy");
+
                     b.HasIndex("CoverGenerationStatus")
                         .HasDatabaseName("ix_pdf_documents_cover_generation_status");
 
@@ -9731,6 +9773,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("IX_pdf_documents_tags_gin");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Tags"), "gin");
+
+                    b.HasIndex("UpdatedBy");
 
                     b.HasIndex("CollectionId", "SortOrder");
 
@@ -10104,6 +10148,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActivatedByUserId");
 
                     b.HasIndex("CreatedAt");
 
@@ -11031,6 +11077,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("idx_sessions_code")
                         .HasFilter("is_deleted = false");
 
+                    b.HasIndex("UpdatedBy");
+
                     b.HasIndex("GameId", "SessionDate")
                         .IsDescending(false, true)
                         .HasDatabaseName("idx_sessions_game_date")
@@ -11445,6 +11493,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovedByUserId");
+
                     b.HasIndex("BggId")
                         .HasDatabaseName("ix_catalog_seed_drafts_bgg_id");
 
@@ -11588,6 +11638,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.ToTable("certification_thresholds_config", null, t =>
                         {
@@ -11902,6 +11954,8 @@ namespace Api.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_game_categories_slug");
 
+                    b.HasIndex("UpdatedBy");
+
                     b.ToTable("game_categories", (string)null);
                 });
 
@@ -11965,6 +12019,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedBy");
 
                     b.HasIndex("SharedGameId", "Context")
                         .IsUnique()
@@ -12379,6 +12435,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("CertificationStatus")
                         .HasDatabaseName("ix_mechanic_analyses_certification_status");
 
+                    b.HasIndex("CertifiedByUserId");
+
+                    b.HasIndex("CostCapOverrideBy");
+
                     b.HasIndex("CreatedBy")
                         .HasDatabaseName("ix_mechanic_analyses_created_by");
 
@@ -12389,6 +12449,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("PdfDocumentId")
                         .HasDatabaseName("ix_mechanic_analyses_pdf_document_id");
 
+                    b.HasIndex("ReviewedBy");
+
                     b.HasIndex("SharedGameId")
                         .IsUnique()
                         .HasDatabaseName("ux_mechanic_analyses_published_per_game")
@@ -12396,6 +12458,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_mechanic_analyses_status");
+
+                    b.HasIndex("SuppressedBy");
 
                     b.HasIndex("SharedGameId", "PdfDocumentId", "PromptVersion")
                         .IsUnique()
@@ -12940,6 +13004,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("AnalysisId")
                         .HasDatabaseName("ix_mechanic_claims_analysis_id");
+
+                    b.HasIndex("ReviewedBy");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_mechanic_claims_status");
@@ -13632,6 +13698,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ModifiedBy");
+
                     b.HasIndex("ReviewLockExpiresAt")
                         .HasDatabaseName("ix_share_requests_review_lock_expires_at")
                         .HasFilter("review_lock_expires_at IS NOT NULL");
@@ -13714,6 +13782,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_delete_requests_created_at");
 
+                    b.HasIndex("ReviewedBy");
+
                     b.HasIndex("SharedGameId")
                         .HasDatabaseName("ix_delete_requests_shared_game_id");
 
@@ -13788,6 +13858,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("version");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedBy");
 
                     b.HasIndex("PdfDocumentId")
                         .HasDatabaseName("ix_shared_game_documents_pdf_document_id");
@@ -14036,6 +14108,10 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_shared_games_has_knowledge_base")
                         .HasFilter("has_knowledge_base = true");
 
+                    b.HasIndex("ManualCoverAttestedBy");
+
+                    b.HasIndex("ModifiedBy");
+
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_shared_games_status")
                         .HasFilter("is_deleted = false");
@@ -14139,6 +14215,10 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("DeletedBy");
+
                     b.HasIndex("Locale")
                         .HasDatabaseName("ix_translations_locale")
                         .HasFilter("NOT is_deleted");
@@ -14150,6 +14230,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("Source")
                         .HasDatabaseName("ix_translations_source")
                         .HasFilter("NOT is_deleted");
+
+                    b.HasIndex("UpdatedBy");
 
                     b.HasIndex("SharedGameId", "Locale")
                         .IsUnique()
@@ -14277,6 +14359,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_wikidata_cover_attempts_acknowledged_at")
                         .HasFilter("acknowledged_at IS NOT NULL");
 
+                    b.HasIndex("AcknowledgedBy");
+
                     b.HasIndex("DeadLetteredAt")
                         .HasDatabaseName("ix_wikidata_cover_attempts_dead_letter")
                         .HasFilter("dead_lettered_at IS NOT NULL");
@@ -14284,6 +14368,8 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("NextRetryAt")
                         .HasDatabaseName("ix_wikidata_cover_attempts_next_retry")
                         .HasFilter("next_retry_at IS NOT NULL");
+
+                    b.HasIndex("TriggeredByAdminUserId");
 
                     b.HasIndex("SharedGameId", "AttemptedAt")
                         .IsDescending(false, true)
@@ -14506,6 +14592,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UpdatedByUserId");
 
                     b.ToTable("LlmSystemConfigs", "SystemConfiguration");
                 });
@@ -15959,6 +16047,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LastModifiedBy");
+
                     b.ToTable("email_templates");
                 });
 
@@ -16753,6 +16843,24 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.UserAiConsent", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.AgentMemory.Infrastructure.Entities.GameMemoryEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Api.BoundedContexts.Authentication.Domain.Entities.TermsAcceptance", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
@@ -16764,6 +16872,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.BoundedContexts.BusinessSimulations.Domain.Entities.LedgerEntry", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.OwnsOne("Api.BoundedContexts.BusinessSimulations.Domain.ValueObjects.Money", "Amount", b1 =>
                         {
                             b1.Property<Guid>("LedgerEntryId")
@@ -16812,6 +16925,16 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.BoundedContexts.GameManagement.Domain.Entities.GameBook", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.OwnsOne("Api.SharedKernel.Domain.ValueObjects.GameRef", "GameRef", b1 =>
                         {
                             b1.Property<Guid>("GameBookId")
@@ -16853,6 +16976,14 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("ToolboxId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.GameToolkit.Domain.Entities.Toolkit", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.GameToolkit.Domain.Entities.ToolkitWidget", b =>
@@ -17043,8 +17174,42 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.BoundedContexts.KnowledgeBase.Domain.Entities.AssistantProposal", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.KnowledgeBase.Domain.Entities.KbUserFeedback", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.GamebookCampaignSession", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.OwnsOne("Api.SharedKernel.Domain.ValueObjects.GameRef", "GameRef", b1 =>
                         {
                             b1.Property<Guid>("GamebookCampaignSessionId")
@@ -17067,6 +17232,29 @@ namespace Api.Infrastructure.Migrations
                         });
 
                     b.Navigation("GameRef")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.GamebookGlossaryEntry", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.TranslatedParagraph", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -17146,6 +17334,37 @@ namespace Api.Infrastructure.Migrations
                         });
 
                     b.Navigation("Limits")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.Administration.InsightFeedbackEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.Administration.StagingAllowlistEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AddedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.AgentFeedbackEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -17246,6 +17465,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.BggImportQueueEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.ChatEntity", b =>
@@ -17419,6 +17646,14 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("PdfDocument");
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.DocumentProcessing.ProcessingQueueConfigEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.DocumentProcessing.ProcessingStepEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.DocumentProcessing.ProcessingJobEntity", "ProcessingJob")
@@ -17481,6 +17716,15 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameNightPlaylistEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameNightRsvpEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.GameNightEventEntity", "Event")
@@ -17511,6 +17755,12 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("VoterUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Event");
                 });
 
@@ -17523,6 +17773,15 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameReviewEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameSessionStateEntity", b =>
@@ -17759,6 +18018,14 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.SessionSnapshotEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByPlayerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.SessionTeamEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity", "LiveGameSession")
@@ -17804,6 +18071,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("PrivateGameId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Game");
 
                     b.Navigation("PrivateGame");
@@ -17816,6 +18088,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("ToolkitId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("YankedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Toolkit");
                 });
@@ -17859,6 +18136,15 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.AnalysisFeedbackEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.ArbitroValidationFeedbackEntity", b =>
@@ -17910,6 +18196,15 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.CustomRagPipelineEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.DecisoreMoveFeedbackEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.GameSessionEntity", "GameSession")
@@ -17938,6 +18233,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.ModelChangeLogEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.RagUserConfigEntity", b =>
@@ -18014,10 +18317,20 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("CollectionId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CopyrightDisclaimerAcceptedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", null)
                         .WithMany()
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", "UploadedBy")
                         .WithMany()
@@ -18090,6 +18403,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.PromptVersionEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ActivatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", "CreatedBy")
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
@@ -18319,6 +18637,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SessionTracking.SessionCheckpointEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SessionTracking.SessionEntity", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
@@ -18353,12 +18676,22 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
                         .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SessionTracking.SessionEventEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SessionTracking.SessionEntity", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
@@ -18389,6 +18722,12 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SessionTracking.SessionNoteEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Api.Infrastructure.Entities.GameSessionEntity", "Session")
                         .WithMany()
                         .HasForeignKey("SessionId")
@@ -18396,6 +18735,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Session");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.CatalogSeedDraftEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.CatalogSyncRunEntity", b =>
@@ -18406,6 +18753,14 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("TriggeredByUser");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.CertificationThresholdsConfigEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.ContributionRecordEntity", b =>
@@ -18466,6 +18821,14 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("SharedGame");
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.GameCategoryEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.GameCoverAssignmentEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
@@ -18473,6 +18836,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("SharedGame");
                 });
@@ -18512,11 +18880,31 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.MechanicAnalysisEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CertifiedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CostCapOverrideBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SuppressedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("SharedGame");
                 });
@@ -18589,6 +18977,12 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Card");
                 });
 
@@ -18615,6 +19009,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("AnalysisId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Analysis");
                 });
@@ -18708,6 +19107,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.ShareRequestEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SourceGame")
                         .WithMany()
                         .HasForeignKey("SourceGameId")
@@ -18732,6 +19136,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameDeleteRequestEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
@@ -18743,6 +19152,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameDocumentEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.PdfDocumentEntity", "PdfDocument")
                         .WithMany()
                         .HasForeignKey("PdfDocumentId")
@@ -18766,15 +19180,40 @@ namespace Api.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AgentDefinitionId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ManualCoverAttestedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ModifiedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameTranslationEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("SharedGame");
                 });
@@ -18787,16 +19226,40 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Badge");
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.WikidataCoverEnrichmentAttemptEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AcknowledgedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", null)
                         .WithMany()
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TriggeredByAdminUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.SystemConfiguration.LlmSystemConfigEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SystemConfiguration.UserRateLimitOverrideEntity", b =>
@@ -18920,6 +19383,12 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("PrivateGame");
                 });
 
@@ -19035,6 +19504,41 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("SharedGame");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.UserNotifications.EmailQueueEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.UserNotifications.EmailTemplateEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LastModifiedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.UserNotifications.NotificationPreferencesEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.UserNotifications.SlackConnectionEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.UserSessionEntity", b =>

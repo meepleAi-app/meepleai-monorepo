@@ -1,3 +1,4 @@
+using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.Services.Pdf;
@@ -55,7 +56,8 @@ internal sealed class UploadPhotoBatchCommandHandler
         {
             var photo = cmd.Photos[i];
             var photoBytes = Convert.FromBase64String(photo.Base64Content);
-            var fileName = $"photo-batch-{batch.Id}-page-{i:D3}.jpg";
+            // #5515: the account deletion finds the pages again by this name.
+            var fileName = PhotoBatchFileName.Page(batch.Id, i);
 
             using var stream = new MemoryStream(photoBytes);
             await _blob.StoreAsync(stream, fileName, BlobCategory.PhotoBatch, cmd.GameId.ToString(), cancellationToken).ConfigureAwait(false);

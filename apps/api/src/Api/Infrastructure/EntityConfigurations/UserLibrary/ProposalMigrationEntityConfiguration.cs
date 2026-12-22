@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -79,6 +80,12 @@ public class ProposalMigrationEntityConfiguration : IEntityTypeConfiguration<Pro
         builder.HasOne(e => e.PrivateGame)
             .WithMany()
             .HasForeignKey(e => e.PrivateGameId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — la scelta dell'utente sul suo gioco privato: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

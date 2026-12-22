@@ -189,6 +189,35 @@ internal class BlobStorageService : IBlobStorageService
 #pragma warning restore CA1031 // Do not catch general exception types
     }
 
+    /// <inheritdoc />
+    public Task<int> DeleteByNamePrefixAsync(
+        BlobCategory category, string resourceKey, string namePrefix, CancellationToken ct = default)
+    {
+        // SECURITY: both end up in a path (SEC-738, CWE-22, CWE-73).
+        PathSecurity.ValidateIdentifier(resourceKey, nameof(resourceKey));
+        PathSecurity.ValidateIdentifier(namePrefix, nameof(namePrefix));
+
+        var resourceDir = ResolveResourceDir(category, resourceKey);
+        if (!Directory.Exists(resourceDir))
+        {
+            return Task.FromResult(0);
+        }
+
+        // The pattern narrows the listing; the check on the name is what decides.
+        var files = Directory.EnumerateFiles(resourceDir, $"*_{namePrefix}*")
+            .Where(file => BlobStoredName.HasNamePrefix(Path.GetFileName(file), namePrefix))
+            .ToList();
+
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            File.Delete(file);
+            _logger.LogInformation("Deleted file at {FilePath}", file);
+        }
+
+        return Task.FromResult(files.Count);
+    }
+
     public string GetStoragePath(string fileId, BlobCategory category, string resourceKey, string fileName)
     {
         // SECURITY: Validate resourceKey to prevent path traversal

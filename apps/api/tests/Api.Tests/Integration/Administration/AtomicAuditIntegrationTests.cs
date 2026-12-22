@@ -140,20 +140,23 @@ public sealed class AtomicAuditIntegrationTests : IAsyncLifetime
         userStillExists.Should().BeFalse(
             because: "the target user must be hard-deleted after DeleteUserCommand commits");
 
-        // Assert 2: exactly one Pending audit_outbox row with action "UserDelete"
+        // Assert 2: exactly one Pending audit_outbox row with action "UserDelete". #5515: the deletion also sends
+        // DeleteUserLlmDataCommand, whose best-effort row is written in the same transaction.
         var outboxRows = await db.AuditOutbox
             .AsNoTracking()
             .ToListAsync(TestCancellationToken);
-        outboxRows.Should().HaveCount(1,
-            because: "[AtomicAudit] DeleteUserCommand must write exactly one outbox row");
+        var payloads = outboxRows
+            .Select(r => (r.Status, Payload: JsonSerializer.Deserialize<AuditOutboxPayload>(r.PayloadJson)!))
+            .ToList();
+        payloads.Select(p => p.Payload.Action).Should().BeEquivalentTo(
+            new[] { "GdprLlmDataDeleted", "UserDelete" },
+            because: "[AtomicAudit] DeleteUserCommand writes one outbox row, and the LLM data erasure it sends writes its own");
 
-        var row = outboxRows[0];
-        row.Status.Should().Be(Api.Infrastructure.Entities.OutboxStatus.Pending,
+        var (status, payload) = payloads.Single(p => p.Payload.Action == "UserDelete");
+        status.Should().Be(Api.Infrastructure.Entities.OutboxStatus.Pending,
             because: "the outbox row must be Pending — the T4 processor has not run");
 
-        var payload = JsonSerializer.Deserialize<AuditOutboxPayload>(row.PayloadJson);
-        payload.Should().NotBeNull();
-        payload!.Action.Should().Be("UserDelete");
+        payload.Action.Should().Be("UserDelete");
         payload.Resource.Should().Be("User");
         payload.Result.Should().Be("Success");
         payload.RequestType.Should().Be(nameof(DeleteUserCommand));
@@ -249,6 +252,8 @@ public sealed class AtomicAuditIntegrationTests : IAsyncLifetime
 
         // Register IUserRepository — required by DeleteUserCommandHandler
         services.AddScoped<IUserRepository, UserRepository>();
+        // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
+        IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
 
         // Register IHttpContextAccessor — behavior needs it; null HttpContext is handled gracefully
         services.AddSingleton<IHttpContextAccessor>(

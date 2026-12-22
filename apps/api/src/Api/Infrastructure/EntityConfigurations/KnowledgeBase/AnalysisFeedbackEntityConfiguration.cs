@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -40,5 +41,11 @@ internal class AnalysisFeedbackEntityConfiguration : IEntityTypeConfiguration<An
         builder.HasIndex(e => e.AnalysisId);
         builder.HasIndex(e => e.IsReviewed);
         builder.HasIndex(e => e.IsExported);
+
+        // #5515: CASCADE — il feedback dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

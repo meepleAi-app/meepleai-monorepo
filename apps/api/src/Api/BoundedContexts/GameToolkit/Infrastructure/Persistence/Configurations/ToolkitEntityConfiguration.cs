@@ -1,5 +1,6 @@
 using Api.BoundedContexts.GameToolkit.Domain.Entities;
 using Api.BoundedContexts.GameToolkit.Domain.Enums;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -68,5 +69,11 @@ internal sealed class ToolkitEntityConfiguration : IEntityTypeConfiguration<Tool
 
         builder.HasIndex(x => x.GameId)
             .HasDatabaseName("ix_toolkits_game_id");
+
+        // #5515: CASCADE — l'override personale del toolkit: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.OwnerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

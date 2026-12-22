@@ -113,6 +113,25 @@ internal interface IBlobStorageService
     Task<bool> DeleteAsync(string fileId, BlobCategory category, string resourceKey, CancellationToken ct = default);
 
     /// <summary>
+    /// #5515: deletes every file of the folder of <paramref name="resourceKey"/> whose stored name, the part after
+    /// <c>{fileId}_</c>, starts with <paramref name="namePrefix"/>. For files whose id nobody saved: the photo batches
+    /// (#5543) are found again only by the name chosen at upload.
+    /// </summary>
+    /// <param name="category">Blob category of the folder.</param>
+    /// <param name="resourceKey">Opaque resource identifier used as folder key.</param>
+    /// <param name="namePrefix">The start of the stored names to delete; validated like an identifier.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The number of files deleted.</returns>
+    /// <remarks>
+    /// Unlike <see cref="DeleteAsync"/>, a storage failure is thrown: the caller decides how to report it. Files deleted
+    /// before the failure stay deleted. The default implementation throws <see cref="NotSupportedException"/>, so a
+    /// test double that does not implement it is not taken for a folder with nothing to delete.
+    /// </remarks>
+    Task<int> DeleteByNamePrefixAsync(
+        BlobCategory category, string resourceKey, string namePrefix, CancellationToken ct = default) =>
+        throw new NotSupportedException($"{GetType().Name} does not delete files by name.");
+
+    /// <summary>
     /// Gets the storage path for a file.
     /// </summary>
     /// <param name="fileId">File ID.</param>
@@ -216,6 +235,24 @@ internal interface IBlobStorageService
     /// </remarks>
     Task<Stream?> RetrieveRawKeyStrictAsync(string rawKey, CancellationToken ct = default) =>
         throw new NotSupportedException($"{GetType().Name} does not read objects by raw key.");
+}
+
+/// <summary>
+/// #5515: the stored name of a file, <c>{fileId}_{sanitizedFileName}</c>, as the blob storages write it.
+/// </summary>
+internal static class BlobStoredName
+{
+    /// <summary>
+    /// Whether <paramref name="storedName"/>, a file name with no folder, has a name after its file id that starts with
+    /// <paramref name="namePrefix"/>. The file id is a GUID without dashes, so the first underscore ends it.
+    /// </summary>
+    public static bool HasNamePrefix(string storedName, string namePrefix)
+    {
+        var separator = storedName.IndexOf('_', StringComparison.Ordinal);
+        return separator > 0
+               && storedName.IndexOf('/', StringComparison.Ordinal) < 0
+               && storedName.AsSpan(separator + 1).StartsWith(namePrefix, StringComparison.Ordinal);
+    }
 }
 
 /// <summary>

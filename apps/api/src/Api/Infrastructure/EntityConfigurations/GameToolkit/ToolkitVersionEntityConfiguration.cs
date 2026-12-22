@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameToolkit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -53,5 +54,11 @@ internal class ToolkitVersionEntityConfiguration : IEntityTypeConfiguration<Tool
         // Sort index for the versions list query (PublishedAt DESC per toolkit).
         builder.HasIndex(e => new { e.ToolkitId, e.PublishedAt })
             .HasDatabaseName("IX_ToolkitVersions_ToolkitId_PublishedAt");
+
+        // #5515: SET NULL — la versione resta a chi l'ha installata, senza chi l'ha ritirata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.YankedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

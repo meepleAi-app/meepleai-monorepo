@@ -267,6 +267,8 @@ public sealed class S2AcceptanceScenariosTests
         var services = IntegrationServiceCollectionBuilder.CreateBase(connectionString);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
         services.AddScoped<IUserRepository, UserRepository>();
+        // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
+        IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddSingleton<IAuditOutboxHealthTracker, AuditOutboxHealthTracker>();
         services.AddSingleton<AuditOutboxProcessor>();

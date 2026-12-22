@@ -78,6 +78,15 @@ internal sealed class MockBlobStorageService : IBlobStorageService
     }
 
     /// <inheritdoc />
+    /// <remarks>The in-memory store keys files by id only, so there is no name to find: nothing is deleted.</remarks>
+    public Task<int> DeleteByNamePrefixAsync(
+        BlobCategory category, string resourceKey, string namePrefix, CancellationToken ct = default)
+    {
+        _ = (category, resourceKey, namePrefix, ct);
+        return Task.FromResult(0);
+    }
+
+    /// <inheritdoc />
     public string GetStoragePath(string fileId, BlobCategory category, string resourceKey, string fileName)
     {
         _ = category; // PR 1 behavior preservation

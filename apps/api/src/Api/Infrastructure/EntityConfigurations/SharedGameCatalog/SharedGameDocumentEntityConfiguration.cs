@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -110,5 +111,11 @@ internal class SharedGameDocumentEntityConfiguration : IEntityTypeConfiguration<
             .WithMany()
             .HasForeignKey(d => d.PdfDocumentId)
             .OnDelete(DeleteBehavior.Restrict); // Don't cascade delete PDFs
+
+        // #5515: SET NULL — l'associazione resta, senza l'admin che l'ha approvata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ApprovedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

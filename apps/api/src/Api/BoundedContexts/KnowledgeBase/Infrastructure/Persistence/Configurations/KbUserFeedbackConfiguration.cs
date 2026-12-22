@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -25,5 +26,11 @@ internal sealed class KbUserFeedbackConfiguration : IEntityTypeConfiguration<KbU
         builder.HasIndex(e => e.MessageId).HasDatabaseName("IX_kb_user_feedback_message_id");
         builder.HasIndex(e => e.CreatedAt).HasDatabaseName("IX_kb_user_feedback_created_at");
         builder.Ignore(e => e.DomainEvents);
+
+        // #5515: CASCADE — il feedback dell'utente su una KB: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

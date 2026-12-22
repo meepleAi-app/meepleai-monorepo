@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SystemConfiguration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -68,5 +69,11 @@ public sealed class LlmSystemConfigEntityConfiguration : IEntityTypeConfiguratio
 
         builder.Property(e => e.UpdatedByUserId)
             .IsRequired(false);
+
+        // #5515: SET NULL — la configurazione resta, senza l'admin che l'ha modificata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

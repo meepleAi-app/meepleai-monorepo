@@ -63,6 +63,8 @@ public sealed class AuditValueLongerThanItsColumnIntegrationTests : IAsyncLifeti
         services.ConfigureDbContext<MeepleAiDbContext>(options => options.AddInterceptors(_faults.Save, _faults.Commit));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
         services.AddScoped<IUserRepository, UserRepository>();
+        // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
+        IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // The identity handlers write to security_audit_logs through it; the test of that writer builds its own.
         services.AddSingleton(Moq.Mock.Of<IAuditLogger>());
         services.AddSingleton<IHttpContextAccessor>(_http);
@@ -97,8 +99,9 @@ public sealed class AuditValueLongerThanItsColumnIntegrationTests : IAsyncLifeti
 
         var processed = await Services.GetRequiredService<AuditOutboxProcessor>().RunOnceAsync(100, Ct);
 
-        processed.Should().Be(2);
-        var logs = await ReadAuditLogsAsync();
+        // #5515: each deletion also sends DeleteUserLlmDataCommand, which writes a GdprLlmDataDeleted row of its own.
+        processed.Should().Be(4);
+        var logs = (await ReadAuditLogsAsync()).Where(l => l.Action == "UserDelete").ToList();
         logs.Should().HaveCount(2, "the long User-Agent no longer holds back its own row or the one after it");
         logs.Single(l => l.ResourceId == first.ToString()).UserAgent.Should()
             .Be(string.Concat(longUserAgent.AsSpan(0, 253), "..."), "user_agent is varchar(256): the start, then a visible cut");

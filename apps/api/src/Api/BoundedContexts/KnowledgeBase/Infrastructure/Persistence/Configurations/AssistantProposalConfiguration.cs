@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -59,5 +60,11 @@ public sealed class AssistantProposalConfiguration : IEntityTypeConfiguration<As
         builder.HasIndex(p => p.ChatThreadId).HasDatabaseName("ix_assistant_proposals_thread");
 
         builder.Ignore(p => p.IsOpen);
+
+        // #5515: SET NULL — la proposta resta alla partita, senza l'host che l'ha risolta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ResolvedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

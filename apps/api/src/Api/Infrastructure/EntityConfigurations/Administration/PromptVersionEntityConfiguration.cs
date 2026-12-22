@@ -29,5 +29,11 @@ internal class PromptVersionEntityConfiguration : IEntityTypeConfiguration<Promp
         builder.HasIndex(e => new { e.TemplateId, e.VersionNumber }).IsUnique();
         builder.HasIndex(e => new { e.TemplateId, e.IsActive });
         builder.HasIndex(e => e.CreatedAt);
+
+        // #5515: SET NULL — la versione resta, senza l'admin che l'ha attivata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ActivatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

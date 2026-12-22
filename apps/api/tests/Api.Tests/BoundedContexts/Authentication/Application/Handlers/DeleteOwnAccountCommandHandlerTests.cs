@@ -45,10 +45,11 @@ public class DeleteOwnAccountCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeletesTheUsersPdfs_BeforeTheUserRow()
+    public async Task Handle_DeletesTheUsersPdfsAndPhotoBatches_BeforeTheUserRow()
     {
         // #5369: i PDF passano dalla cancellazione canonica prima della riga dell'utente; dopo, la chiave esterna li
-        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato.
+        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato. #5515: poi i lotti di foto,
+        // i cui file la cascata da users lascerebbe nello storage.
         var userId = Guid.NewGuid();
         var user = new UserBuilder().WithId(userId).Build();
         _mockUserRepository
@@ -66,6 +67,10 @@ public class DeleteOwnAccountCommandHandlerTests
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("pdfs"))
             .ReturnsAsync(new DepartingUserPdfs([], []));
+        _mockMediator
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("photos"))
+            .ReturnsAsync(0);
         _mockUserRepository
             .Setup(r => r.DeleteAsync(user, It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("user"))
@@ -76,7 +81,11 @@ public class DeleteOwnAccountCommandHandlerTests
         _mockMediator.Verify(
             m => m.Send(It.Is<DeleteDepartingUserPdfsCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("pdfs", "user");
+        _mockMediator.Verify(
+            m => m.Send(
+                It.Is<DeleteDepartingUserPhotoBatchesCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("pdfs", "photos", "user");
     }
 
     [Fact]
@@ -154,9 +163,12 @@ public class DeleteOwnAccountCommandHandlerTests
         await act.Should().ThrowAsync<ConflictException>();
 
         _mockUserRepository.Verify(r => r.DeleteAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
-        // #5369: una cancellazione rifiutata non tocca i PDF.
+        // #5369: una cancellazione rifiutata non tocca i PDF. #5515: né i lotti di foto.
         _mockMediator.Verify(
             m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mockMediator.Verify(
+            m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

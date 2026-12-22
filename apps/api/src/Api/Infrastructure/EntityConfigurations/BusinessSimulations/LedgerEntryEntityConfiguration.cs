@@ -1,4 +1,5 @@
 using Api.BoundedContexts.BusinessSimulations.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -100,5 +101,11 @@ internal class LedgerEntryEntityConfiguration : IEntityTypeConfiguration<LedgerE
             .IsUnique()
             .HasDatabaseName("UX_ledger_entries_source_event_id")
             .HasFilter("source_event_id IS NOT NULL");
+
+        // #5515: SET NULL — la voce resta nel registro, senza l'admin che l'ha scritta; le automatiche sono già NULL.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

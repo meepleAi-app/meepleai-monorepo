@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -30,5 +31,11 @@ internal class SharedGameDeleteRequestEntityConfiguration : IEntityTypeConfigura
             .WithMany()
             .HasForeignKey(r => r.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — la richiesta resta, senza l'admin che l'ha decisa.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ReviewedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

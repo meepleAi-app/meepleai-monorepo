@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -48,5 +49,11 @@ internal class EmailQueueEntityConfiguration : IEntityTypeConfiguration<EmailQue
         // Status monitoring (admin dashboard)
         builder.HasIndex(e => e.Status)
             .HasDatabaseName("IX_email_queue_items_status");
+
+        // #5515: CASCADE — le mail in coda per l'utente: una ancora da spedire partirebbe verso un account cancellato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

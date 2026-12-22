@@ -216,4 +216,29 @@ internal static class IntegrationServiceCollectionBuilder
 
         return services;
     }
+
+    /// <summary>
+    /// #5515: what <c>DeleteUserLlmDataCommand</c> needs. <c>DeleteUserCommand</c> sends it, as the deletion of one's own
+    /// account does: a container built on <see cref="CreateBase"/> that deletes a user calls this, or the handler is not
+    /// built and the deletion fails. The repositories are the real ones; Redis is a double that answers an empty set.
+    /// </summary>
+    /// <remarks>
+    /// Not in <see cref="CreateBase"/>: several services take an optional <see cref="StackExchange.Redis.IConnectionMultiplexer"/>
+    /// and behave differently when one is registered.
+    /// </remarks>
+    public static IServiceCollection AddUserLlmDataErasure(IServiceCollection services)
+    {
+        services.AddScoped<Api.BoundedContexts.KnowledgeBase.Domain.Repositories.ILlmRequestLogRepository,
+            Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.LlmRequestLogRepository>();
+        services.AddScoped<Api.BoundedContexts.KnowledgeBase.Domain.Repositories.IConversationMemoryRepository,
+            Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.ConversationMemoryRepository>();
+
+        var database = new Mock<StackExchange.Redis.IDatabase>();
+        database.Setup(d => d.SetMembersAsync(It.IsAny<StackExchange.Redis.RedisKey>(), It.IsAny<StackExchange.Redis.CommandFlags>()))
+            .ReturnsAsync([]);
+        var redis = new Mock<StackExchange.Redis.IConnectionMultiplexer>();
+        redis.Setup(r => r.GetDatabase(It.IsAny<int>(), It.IsAny<object?>())).Returns(database.Object);
+        services.AddSingleton(redis.Object);
+        return services;
+    }
 }

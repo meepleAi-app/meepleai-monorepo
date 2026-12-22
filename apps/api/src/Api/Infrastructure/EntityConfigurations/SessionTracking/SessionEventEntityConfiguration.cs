@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SessionTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -38,5 +39,11 @@ internal class SessionEventEntityConfiguration : IEntityTypeConfiguration<Sessio
             .HasColumnName("game_night_id");
 
         builder.HasIndex(e => e.GameNightId);
+
+        // #5515: SET NULL — l'evento resta nel diario della sessione; NULL è già l'evento di sistema.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

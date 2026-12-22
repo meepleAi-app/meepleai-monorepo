@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -80,5 +81,11 @@ internal sealed class GameNightPlaylistEntityConfiguration : IEntityTypeConfigur
             .HasDatabaseName("ix_game_night_playlists_share_token")
             .IsUnique()
             .HasFilter("share_token IS NOT NULL");
+
+        // #5515: CASCADE — la playlist dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatorUserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

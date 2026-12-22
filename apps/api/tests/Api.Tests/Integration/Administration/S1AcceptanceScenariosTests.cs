@@ -65,6 +65,7 @@ public sealed class S1AcceptanceScenariosTests
     //   WHEN  the admin issues DeleteUserCommand against the target
     //   THEN  the target row is hard-deleted
     //   AND   exactly one Pending audit_outbox row is enqueued with action="UserDelete"
+    //         (#5515: next to the GdprLlmDataDeleted row of the LLM data erasure the deletion sends)
     //   AND   the outbox payload contains the target user's email (BeforeJson snapshot)
     // ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -90,19 +91,20 @@ public sealed class S1AcceptanceScenariosTests
         (await ctx.Db.Users.AsNoTracking().AnyAsync(u => u.Id == targetUserId, TestCancellationToken))
             .Should().BeFalse(because: "DeleteUserCommand hard-deletes the row");
 
-        // Then 2: one Pending outbox row, with the right action + payload contents
+        // Then 2: one Pending outbox row, with the right action + payload contents. #5515: the deletion also sends
+        // DeleteUserLlmDataCommand, which enqueues its own row.
         var outboxRows = await ctx.Db.AuditOutbox.AsNoTracking().ToListAsync(TestCancellationToken);
-        outboxRows.Should().HaveCount(1,
-            because: "[AtomicAudit] DeleteUserCommand enqueues exactly one outbox row");
-        outboxRows[0].Status.Should().Be(OutboxStatus.Pending,
+        outboxRows.Should().HaveCount(2,
+            because: "[AtomicAudit] DeleteUserCommand enqueues one outbox row, and the LLM data erasure another");
+        outboxRows.Should().OnlyContain(r => r.Status == OutboxStatus.Pending,
             because: "the T4 processor has not run yet");
 
         // Deserialize the payload via the same DTO the AuditService uses so the assertion
         // is robust to whitespace / property-naming choices in the underlying JsonSerializerOptions.
-        var payload = JsonSerializer.Deserialize<AuditOutboxPayload>(outboxRows[0].PayloadJson);
-        payload.Should().NotBeNull();
-        payload!.Action.Should().Be("UserDelete",
+        var payloads = outboxRows.Select(r => JsonSerializer.Deserialize<AuditOutboxPayload>(r.PayloadJson)!).ToList();
+        payloads.Select(p => p.Action).Should().BeEquivalentTo(new[] { "GdprLlmDataDeleted", "UserDelete" },
             because: "the AuditableAction attribute on DeleteUserCommand declares action=UserDelete");
+        var payload = payloads.Single(p => p.Action == "UserDelete");
         payload.Resource.Should().Be("User");
         payload.Result.Should().Be("Success");
         payload.Snapshots.Should().NotBeEmpty();
@@ -112,10 +114,10 @@ public sealed class S1AcceptanceScenariosTests
 
     // ─────────────────────────────────────────────────────────────────────────────────────────────
     // Scenario 2 — Audit row promoted by processor
-    //   GIVEN Scenario 1 final state (1 Pending outbox row, 0 audit_logs)
+    //   GIVEN Scenario 1 final state (2 Pending outbox rows, 0 audit_logs)
     //   WHEN  AuditOutboxProcessor.RunOnceAsync(100) runs
-    //   THEN  processed = 1
-    //   AND   audit_logs has 1 row with Id == outbox.Id (T4b idempotency key contract)
+    //   THEN  processed = 2
+    //   AND   audit_logs has 1 UserDelete row with Id == outbox.Id (T4b idempotency key contract)
     //   AND   outbox row transitions Pending → Sent
     //   AND   audit_log.BeforeJson is populated AND AfterJson is null (delete semantics)
     // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -138,12 +140,14 @@ public sealed class S1AcceptanceScenariosTests
         var processor = ctx.Sp.GetRequiredService<AuditOutboxProcessor>();
         var processed = await processor.RunOnceAsync(100, TestCancellationToken);
 
-        // Then
-        processed.Should().Be(1, because: "exactly one Pending row existed");
+        // Then. #5515: the LLM data erasure that the deletion sends has its own row.
+        processed.Should().Be(2, because: "the UserDelete row and the GdprLlmDataDeleted row were Pending");
 
         ctx.Db.ChangeTracker.Clear();
-        var auditLog = await ctx.Db.AuditLogs.AsNoTracking().SingleAsync(TestCancellationToken);
-        var outboxRow = await ctx.Db.AuditOutbox.AsNoTracking().SingleAsync(TestCancellationToken);
+        var auditLog = await ctx.Db.AuditLogs.AsNoTracking()
+            .SingleAsync(l => l.Action == "UserDelete", TestCancellationToken);
+        var outboxRow = await ctx.Db.AuditOutbox.AsNoTracking()
+            .SingleAsync(r => r.Id == auditLog.Id, TestCancellationToken);
 
         auditLog.Id.Should().Be(outboxRow.Id,
             because: "T4b contract: audit_logs.Id == outbox.Id so retries are idempotent");
@@ -327,8 +331,8 @@ public sealed class S1AcceptanceScenariosTests
         var processor = ctx.Sp.GetRequiredService<AuditOutboxProcessor>();
         var processed = await processor.RunOnceAsync(100, TestCancellationToken);
 
-        // Then
-        processed.Should().Be(1);
+        // Then. #5515: with the GdprLlmDataDeleted row of the LLM data erasure.
+        processed.Should().Be(2);
         ctx.Db.ChangeTracker.Clear();
 
         var auditLog = await ctx.Db.AuditLogs.AsNoTracking()
@@ -380,6 +384,8 @@ public sealed class S1AcceptanceScenariosTests
         // Pipeline behavior + handler dependencies the acceptance scenarios touch.
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
         services.AddScoped<IUserRepository, UserRepository>();
+        // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
+        IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // #3838: the identity handlers write to security_audit_logs; this reduced container does not test that.
         services.AddSingleton(Moq.Mock.Of<Api.BoundedContexts.SecurityAudit.Application.Services.IAuditLogger>());
 

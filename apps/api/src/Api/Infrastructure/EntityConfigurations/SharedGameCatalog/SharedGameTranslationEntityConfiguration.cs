@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -126,5 +127,23 @@ internal class SharedGameTranslationEntityConfiguration
         // Hide soft-deleted rows by default. Admin write paths must opt out
         // via IgnoreQueryFilters() when they need to restore a deleted row.
         builder.HasQueryFilter(t => !t.IsDeleted);
+
+        // #5515: SET NULL — la traduzione resta, senza l'admin che l'ha scritta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la traduzione resta, senza l'admin che l'ha cancellata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.DeletedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la traduzione resta, senza l'admin che l'ha modificata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

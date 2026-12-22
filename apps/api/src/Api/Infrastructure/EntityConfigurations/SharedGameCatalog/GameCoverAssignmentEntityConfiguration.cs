@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -35,5 +36,11 @@ internal class GameCoverAssignmentEntityConfiguration : IEntityTypeConfiguration
             .WithMany(g => g.CoverAssignments)
             .HasForeignKey(a => a.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — la copertina resta, senza l'admin o l'editor che l'ha modificata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -31,6 +31,11 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
 /// Fa eccezione C1 di #5471, che usa un doppio: un timeout vero della regex non si produce su un
 /// testo di prova, e quel test misura cosa fa il gateway quando il detector lancia.
 /// </para>
+/// <para>
+/// #5466: il criterio è <see cref="ILlmClient.IsLocal"/>. La rimozione vale per ogni client che non è locale,
+/// quindi anche per DeepSeek, che è la destinazione di Balanced quando il database non ha una riga
+/// (<c>DefaultStrategyModelMappings</c>). Ogni doppio dichiara la sua località, come i client veri.
+/// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -41,6 +46,8 @@ public sealed class HybridLlmServicePiiRedactionTests
     private const string Placeholder = "[REDACTED_EMAIL]";
     private const string OpenRouterModel = "meta-llama/llama-3.3-70b-instruct";
     private const string LocalModel = "llama3.2:3b";
+    private const string DeepSeekModel = "deepseek-flash";
+    private const string ProbeModel = "probe-model:1b";
     private const string CleanSystem = "Sei l'arbitro del gioco.";
     private const string CleanUser = "Chi inizia il turno?";
     private const string UserWithEmail = "Scrivimi a " + Email + " quando tocca a me.";
@@ -52,14 +59,19 @@ public sealed class HybridLlmServicePiiRedactionTests
 
     private readonly Mock<ILlmClient> _openRouter = new();
     private readonly Mock<ILlmClient> _local = new();
+    private readonly Mock<ILlmClient> _deepSeek = new();
     private readonly Mock<ILlmProviderSelector> _selector = new();
     private readonly Mock<ICircuitBreakerRegistry> _circuitBreakers = new();
     private readonly Mock<ILlmCostService> _costService = new();
     private readonly Mock<ILlmBudgetGate> _gate = new();
     private readonly List<ReceivedCall> _calls = [];
 
-    /// <summary>Ciò che un client ha ricevuto in una chiamata: il testo per ruolo, e le parti se ci sono.</summary>
-    private sealed record ReceivedCall(string Provider, string System, string User, IReadOnlyList<ContentPart>? Parts = null);
+    /// <summary>
+    /// Ciò che un client ha ricevuto in una chiamata: il testo per ruolo, le parti se ci sono, e se è arrivata dai
+    /// metodi che chiedono di non ragionare (<see cref="ILlmReasoningSwitch"/>, #4381).
+    /// </summary>
+    private sealed record ReceivedCall(
+        string Provider, string System, string User, IReadOnlyList<ContentPart>? Parts = null, bool WithoutReasoning = false);
 
     /// <summary>Il tipo di <c>GenerateJsonAsync</c>: la risposta dei doppi lo riempie.</summary>
     private sealed class JsonProbe
@@ -69,8 +81,12 @@ public sealed class HybridLlmServicePiiRedactionTests
 
     public HybridLlmServicePiiRedactionTests()
     {
-        Wire(_openRouter, "OpenRouter", OpenRouterModel, vision: true);
-        Wire(_local, "Ollama", LocalModel, vision: false); // come Ollama, che non ha la visione
+        // Come DeepSeekLlmClient: ha la visione e sa chiedere di non ragionare. As<T>() va prima di ogni .Object.
+        var deepSeekReasoning = _deepSeek.As<ILlmReasoningSwitch>();
+        Wire(_openRouter, "OpenRouter", OpenRouterModel, vision: true, local: false);
+        Wire(_local, "Ollama", LocalModel, vision: false, local: true); // come Ollama, che non ha la visione
+        Wire(_deepSeek, "DeepSeek", DeepSeekModel, vision: true, local: false);
+        WireWithoutReasoning(deepSeekReasoning, "DeepSeek", DeepSeekModel);
         RouteTo(_openRouter, "OpenRouter", OpenRouterModel);
         _selector
             .Setup(s => s.GetNextFallbackAsync(It.IsAny<string>(), It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
@@ -103,9 +119,9 @@ public sealed class HybridLlmServicePiiRedactionTests
             ["GenerateCompletionStreamAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
                 (sut, _, systemText, userText) => Drain(sut.GenerateCompletionStreamAsync(
                     systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual)),
-            ["GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)"] =
+            [AnswerPath] =
                 (sut, model, systemText, userText) => sut.GenerateAnswerAsync(Answer(model, systemText, userText)),
-            ["GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)"] =
+            [AnswerStreamPath] =
                 (sut, model, systemText, userText) => Drain(sut.GenerateAnswerStreamAsync(Answer(model, systemText, userText))),
             ["ChatAsync(LlmChatRequest, CancellationToken)"] =
                 (sut, model, systemText, userText) => sut.ChatAsync(Chat(model, systemText, userText)),
@@ -126,6 +142,12 @@ public sealed class HybridLlmServicePiiRedactionTests
                 (sut, _, systemText, userText) => Drain(sut.GenerateMultimodalCompletionStreamAsync(WithImage(systemText, userText), RequestSource.Manual)),
         };
 
+    private const string AnswerPath = "GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)";
+    private const string ChatPath = "ChatAsync(LlmChatRequest, CancellationToken)";
+    private const string RoutedPath = "GenerateCompletionAsync(String, String, RequestSource, CancellationToken)";
+    private const string RoutedStreamPath = "GenerateCompletionStreamAsync(String, String, RequestSource, CancellationToken)";
+    private const string RoutedJsonPath = "GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)";
+    private const string AnswerStreamPath = "GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)";
     private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
     private const string StreamWithModel = "GenerateCompletionStreamWithModelAsync(String, String, String, RequestSource, Nullable<Double>, Nullable<Int32>, CancellationToken)";
     private const string WithModelFallback = "GenerateCompletionWithModelFallbackAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
@@ -261,6 +283,300 @@ public sealed class HybridLlmServicePiiRedactionTests
         await CreateSut().GenerateCompletionWithModelFallbackAsync(OpenRouterModel, CleanSystem, UserWithEmail, RequestSource.Manual);
 
         _calls.Select(c => (c.Provider, c.User)).Should().Equal(("OpenRouter", UserRedacted), ("Ollama", UserWithEmail));
+    }
+
+    /// <summary>
+    /// #5466: DeepSeek è un servizio esterno, e il testo gli arriva ripulito su ogni percorso. Le risposte gli chiedono
+    /// di non ragionare (#4381), con metodi suoi: qui si vede che anche quel ramo riceve il testo ripulito.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    [Trait("Issue", "5466")]
+    public async Task AnEmailInTheUserText_ReachesDeepSeekRedacted(string path)
+    {
+        RouteTo(_deepSeek, "DeepSeek", DeepSeekModel);
+
+        await Paths[path](CreateSut(), DeepSeekModel, CleanSystem, UserWithEmail);
+
+        var calls = _calls.Where(c => c.Provider == "DeepSeek").ToList();
+        calls.Should().NotBeEmpty("the call has to reach DeepSeek, or this proves nothing");
+        calls.Should().Contain(c => c.User.Contains(Placeholder, StringComparison.Ordinal));
+        calls.Should().NotContain(c => c.User.Contains(Email, StringComparison.Ordinal) || c.System.Contains(Email, StringComparison.Ordinal));
+        var isAnswer = path is AnswerPath or AnswerStreamPath;
+        calls.Should().OnlyContain(
+            c => c.WithoutReasoning == isAnswer,
+            "an answer goes down the branch that asks DeepSeek not to reason, and every other call does not");
+    }
+
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    [Trait("Issue", "5466")]
+    public async Task AnEmailInTheSystemPrompt_ReachesDeepSeekRedacted_AndTheUserTextAsWritten(string path)
+    {
+        RouteTo(_deepSeek, "DeepSeek", DeepSeekModel);
+
+        await Paths[path](CreateSut(), DeepSeekModel, SystemWithEmail, CleanUser);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("DeepSeek");
+        call.System.Should().Contain(SystemRedacted).And.NotContain(Email); // i percorsi JSON aggiungono le loro istruzioni
+        call.User.Should().Be(CleanUser);
+    }
+
+    [Fact]
+    [Trait("Issue", "5466")]
+    public async Task TheFallback_ReplacesTheTextOnTheHopToDeepSeek()
+    {
+        FailsOn(_local, "Ollama", LocalModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync("Ollama", It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(_deepSeek.Object, new LlmRoutingDecision("DeepSeek", DeepSeekModel, "fallback")));
+
+        await CreateSut().GenerateCompletionWithModelFallbackAsync(LocalModel, CleanSystem, UserWithEmail, RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("Ollama", UserWithEmail), ("DeepSeek", UserRedacted));
+    }
+
+    /// <summary>Il testo ripulito per DeepSeek non passa al salto successivo, verso il provider locale.</summary>
+    [Fact]
+    [Trait("Issue", "5466")]
+    public async Task TheFallback_StartsEachHopFromTheOriginalText_AfterDeepSeek()
+    {
+        FailsOn(_deepSeek, "DeepSeek", DeepSeekModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync("DeepSeek", It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(_local.Object, new LlmRoutingDecision("Ollama", LocalModel, "fallback")));
+
+        await CreateSut().GenerateCompletionWithModelFallbackAsync(DeepSeekModel, CleanSystem, UserWithEmail, RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("DeepSeek", UserRedacted), ("Ollama", UserWithEmail));
+    }
+
+    /// <summary>
+    /// I salti in cui il secondo client lo sceglie il fallback, con il modo di arrivarci: (gateway, modello del primo,
+    /// modello del secondo). Nei metodi instradati, e nel JSON che li usa, lo sceglie il selettore
+    /// (<c>GetNextFallbackAsync</c>); nelle risposte e nella chat è il modello di riserva della richiesta. Gli altri salti
+    /// del gateway hanno i loro test: il fallback con modello esplicito (<c>TheFallback_*</c>), il ritorno dalla riserva
+    /// del degrado al modello instradato (<see cref="TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls"/>)
+    /// e la chiamata con la foto che ripiega sul testo
+    /// (<see cref="AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages"/>). L'elenco non ha un controllo di
+    /// completezza come <see cref="Paths"/>: un salto nuovo va aggiunto a mano.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, Task>> Hops =
+        new Dictionary<string, Func<HybridLlmService, string, string, Task>>(StringComparer.Ordinal)
+        {
+            [RoutedPath] = (sut, _, _) => sut.GenerateCompletionAsync(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [RoutedJsonPath] = (sut, _, _) => sut.GenerateJsonAsync<JsonProbe>(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [AnswerPath] = (sut, first, second) =>
+                sut.GenerateAnswerAsync(Answer(first, CleanSystem, UserWithEmail) with { FallbackModelId = second }),
+            [AnswerStreamPath] = (sut, first, second) =>
+                Drain(sut.GenerateAnswerStreamAsync(Answer(first, CleanSystem, UserWithEmail) with { FallbackModelId = second })),
+            [ChatPath] = (sut, first, second) =>
+                sut.ChatAsync(Chat(first, CleanSystem, UserWithEmail) with { FallbackModelId = second }),
+        };
+
+    /// <summary>Ogni posto, nelle due direzioni: dal client locale a uno esterno, e da uno esterno a quello locale.</summary>
+    public static TheoryData<string, bool> HopsInBothDirections()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var path in Hops.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, true);
+            data.Add(path, false);
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// #5466: dopo un primo client che fallisce, il secondo riceve il testo originale ripulito per sé. Dal client locale a
+    /// DeepSeek il testo arriva ripulito, anche se il primo l'aveva ricevuto com'era; da OpenRouter al client locale
+    /// arriva com'era, anche se il primo l'aveva ricevuto ripulito.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(HopsInBothDirections))]
+    [Trait("Issue", "5466")]
+    public async Task EveryHop_RedactsTheOriginalText_ForTheClientItCalls(string path, bool fromTheLocalClient)
+    {
+        var (first, firstName, firstModel) = fromTheLocalClient
+            ? (_local, "Ollama", LocalModel)
+            : (_openRouter, "OpenRouter", OpenRouterModel);
+        var (second, secondName, secondModel) = fromTheLocalClient
+            ? (_deepSeek, "DeepSeek", DeepSeekModel)
+            : (_local, "Ollama", LocalModel);
+        FailsEverywhereOn(first, firstName, firstModel);
+        RouteTo(first, firstName, firstModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync(firstName, It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(second.Object, new LlmRoutingDecision(secondName, secondModel, "fallback")));
+
+        await Hops[path](CreateSut(), firstModel, secondModel);
+
+        var expected = fromTheLocalClient
+            ? new[] { (firstName, UserWithEmail), (secondName, UserRedacted) }
+            : new[] { (firstName, UserRedacted), (secondName, UserWithEmail) };
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// Il degrado del budget (#4166) fa rispondere prima il modello di riserva; se la riserva non risponde, il gateway
+    /// torna al modello instradato. Il salto c'è nel ciclo dei metodi instradati e nello streaming instradato, che lo ha
+    /// suo: (gateway).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, Task>> DegradeHops =
+        new Dictionary<string, Func<HybridLlmService, Task>>(StringComparer.Ordinal)
+        {
+            [RoutedPath] = sut => sut.GenerateCompletionAsync(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [RoutedStreamPath] = sut => Drain(sut.GenerateCompletionStreamAsync(CleanSystem, UserWithEmail, RequestSource.Manual)),
+        };
+
+    public static TheoryData<string, bool> DegradeHopsInBothDirections()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var path in DegradeHops.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, true);
+            data.Add(path, false);
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// #5466: la riserva fallisce, e il modello instradato riceve il testo originale ripulito per sé. Dalla riserva
+    /// locale a DeepSeek arriva ripulito; dalla riserva su OpenRouter al client locale arriva com'era.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DegradeHopsInBothDirections))]
+    [Trait("Issue", "5466")]
+    public async Task TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls(string path, bool fromTheLocalClient)
+    {
+        var (reserve, reserveName, reserveModel) = fromTheLocalClient
+            ? (_local, "Ollama", LocalModel)
+            : (_openRouter, "OpenRouter", OpenRouterModel);
+        var (routed, routedName, routedModel) = fromTheLocalClient
+            ? (_deepSeek, "DeepSeek", DeepSeekModel)
+            : (_local, "Ollama", LocalModel);
+        FailsEverywhereOn(reserve, reserveName, reserveModel);
+        RouteTo(routed, routedName, routedModel);
+        var reserveModels = new Mock<IAgentReserveModelProvider>();
+        reserveModels.Setup(r => r.GetReserveModelAsync(It.IsAny<CancellationToken>())).ReturnsAsync(reserveModel);
+        _gate.Setup(g => g.IsDegradedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _gate
+            .Setup(g => g.IsCheaperReserveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await DegradeHops[path](CreateSut(reserveModels.Object));
+
+        var expected = fromTheLocalClient
+            ? new[] { (reserveName, UserWithEmail), (routedName, UserRedacted) }
+            : new[] { (reserveName, UserRedacted), (routedName, UserWithEmail) };
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// #5466: se la chiamata con la foto fallisce, il metodo multimodale ripiega sul testo instradato, e il testo riparte
+    /// dai messaggi originali, non da quelli ripuliti per il client della visione: il client locale lo riceve com'era.
+    /// La direzione opposta non c'è: nei doppi, come in Ollama, il client locale non ha la visione.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5466")]
+    public async Task AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages()
+    {
+        RouteTo(_local, "Ollama", LocalModel); // il client instradato non ha la visione: la foto va a OpenRouter
+        _openRouter
+            .Setup(c => c.GenerateCompletionAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
+                _calls.Add(FromMessages("OpenRouter", messages)))
+            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+
+        await CreateSut().GenerateMultimodalCompletionAsync(WithImage(CleanSystem, UserWithEmail), RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("OpenRouter", UserRedacted), ("Ollama", UserWithEmail));
+    }
+
+    /// <summary>
+    /// Balanced va a DeepSeek quando il database non ha una riga, e DeepSeek ha la visione: una foto con un testo, sul
+    /// percorso predefinito, va lì. Il testo arriva ripulito e l'immagine com'è.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(VisionPaths))]
+    [Trait("Issue", "5466")]
+    public async Task TheVisionBranch_OnTheDefaultRoute_RedactsForDeepSeek(string path)
+    {
+        RouteTo(_deepSeek, "DeepSeek", DeepSeekModel);
+
+        await Paths[path](CreateSut(), DeepSeekModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("DeepSeek");
+        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
+        call.Parts!.OfType<ImageContentPart>().Should().ContainSingle().Which.Should().Be(Image);
+        call.User.Should().Be(UserRedacted);
+    }
+
+    /// <summary>
+    /// Gli altri doppi danno al nome e alla località la stessa risposta, quindi un criterio tornato a un elenco di nomi
+    /// passerebbe tutti i loro test. Qui il nome e la località non coincidono: un client nuovo che non è locale, e due
+    /// nomi noti con la località opposta. Conta solo <see cref="ILlmClient.IsLocal"/> (#5466).
+    /// </summary>
+    public static TheoryData<string, string, bool> ClientsWhoseNameDoesNotTellTheirLocality()
+    {
+        var data = new TheoryData<string, string, bool>();
+        foreach (var path in Paths.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, "Mistral", false);
+            data.Add(path, "Ollama", false);
+            data.Add(path, "OpenRouter", true);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ClientsWhoseNameDoesNotTellTheirLocality))]
+    [Trait("Issue", "5466")]
+    public async Task TheText_IsRedactedByTheLocalityOfTheClient_NotByItsName(string path, string provider, bool local)
+    {
+        var probe = new Mock<ILlmClient>();
+        Wire(probe, provider, ProbeModel, vision: true, local);
+        RouteTo(probe, provider, ProbeModel);
+
+        await Paths[path](CreateSut(probe), ProbeModel, CleanSystem, UserWithEmail);
+
+        // Il registro porta il nome passato a Wire, uguale a quello di un altro doppio: chi ha ricevuto lo dicono i doppi.
+        TextCalls(probe).Should().BePositive("the text has to reach the client under test, or this proves nothing");
+        new[] { _openRouter, _local, _deepSeek }.Sum(TextCalls).Should().Be(0, "a double with the same name must not stand in for it");
+        var users = _calls.Select(c => c.User).ToList();
+        if (local)
+        {
+            users.Should().OnlyContain(u => u.Contains(Email, StringComparison.Ordinal), "a local client receives the text as written");
+        }
+        else
+        {
+            users.Should().OnlyContain(
+                u => u.Contains(Placeholder, StringComparison.Ordinal) && !u.Contains(Email, StringComparison.Ordinal),
+                "a client that is not local receives the text redacted, whatever its name");
+        }
+    }
+
+    /// <summary>Il tetto conta il testo che parte verso DeepSeek, non quello scritto: il segnaposto è più corto dell'indirizzo.</summary>
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    [Trait("Issue", "5466")]
+    public async Task TheBudget_CountsTheTextThatIsSent_ToDeepSeek(string path)
+    {
+        RouteTo(_deepSeek, "DeepSeek", DeepSeekModel);
+
+        await Paths[path](CreateSut(), DeepSeekModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.User.Should().NotBe(UserWithEmail, "the text has to change on its way, or this proves nothing");
+        _gate.Verify(g => g.AdmitAsync(
+            It.Is<LlmBudgetRequest>(r => r.PromptCharacters == call.System.Length + call.User.Length),
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>
@@ -407,9 +723,29 @@ public sealed class HybridLlmServicePiiRedactionTests
         CreateSut(new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance));
 
     private HybridLlmService CreateSut(IPiiDetector piiDetector) =>
-        new([_openRouter.Object, _local.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+        new([_openRouter.Object, _local.Object, _deepSeek.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
             NullLogger<HybridLlmService>.Instance,
             piiDetector: piiDetector,
+            budgetGate: _gate.Object);
+
+    /// <summary>Le chiamate che portano testo al provider, non le letture del nome, della località o delle capacità.</summary>
+    private static int TextCalls(Mock<ILlmClient> client) =>
+        client.Invocations.Count(i =>
+            i.Method.Name.StartsWith("Generate", StringComparison.Ordinal) || i.Method.Name == nameof(ILlmClient.ChatAsync));
+
+    /// <summary>Il gateway con il modello di riserva del degrado (#4166).</summary>
+    private HybridLlmService CreateSut(IAgentReserveModelProvider reserveModels) =>
+        new([_openRouter.Object, _local.Object, _deepSeek.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+            NullLogger<HybridLlmService>.Instance,
+            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
+            budgetGate: _gate.Object,
+            reserveModels: reserveModels);
+
+    /// <summary>Il gateway con un client in più, in coda agli altri.</summary>
+    private HybridLlmService CreateSut(Mock<ILlmClient> extra) =>
+        new([_openRouter.Object, _local.Object, _deepSeek.Object, extra.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+            NullLogger<HybridLlmService>.Instance,
+            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
             budgetGate: _gate.Object);
 
     private void RouteTo(Mock<ILlmClient> client, string provider, string model) =>
@@ -418,10 +754,14 @@ public sealed class HybridLlmServicePiiRedactionTests
                 It.IsAny<LlmUserContext>(), It.IsAny<RagStrategy>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ProviderSelectionResult(client.Object, new LlmRoutingDecision(provider, model, "test")));
 
-    /// <summary>Un client che registra ogni testo ricevuto, su tutte le sue chiamate, e risponde con un JSON valido.</summary>
-    private void Wire(Mock<ILlmClient> client, string provider, string model, bool vision)
+    /// <summary>
+    /// Un client che registra ogni testo ricevuto, su tutte le sue chiamate, e risponde con un JSON valido. Dichiara la
+    /// sua località come il client vero (#5466): un doppio di Moq risponderebbe <c>false</c>, cioè «esterno».
+    /// </summary>
+    private void Wire(Mock<ILlmClient> client, string provider, string model, bool vision, bool local)
     {
         client.Setup(c => c.ProviderName).Returns(provider);
+        client.Setup(c => c.IsLocal).Returns(local);
         client.Setup(c => c.SupportsModel(model)).Returns(true);
         client.Setup(c => c.SupportsVision).Returns(vision);
         client
@@ -460,6 +800,23 @@ public sealed class HybridLlmServicePiiRedactionTests
             .ReturnsAsync(() => Success(provider, model));
     }
 
+    /// <summary>I metodi senza ragionamento (#4381): registrano il testo come gli altri, e dicono da dove è arrivato.</summary>
+    private void WireWithoutReasoning(Mock<ILlmReasoningSwitch> client, string provider, string model)
+    {
+        client
+            .Setup(c => c.GenerateCompletionWithoutReasoningAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText, WithoutReasoning: true)))
+            .ReturnsAsync(() => Success(provider, model));
+        client
+            .Setup(c => c.GenerateCompletionStreamWithoutReasoningAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText, WithoutReasoning: true)))
+            .Returns(() => SuccessStream(provider, model));
+    }
+
     /// <summary>Il client fallisce la chiamata di testo, ma la registra: serve per i salti del fallback.</summary>
     private void FailsOn(Mock<ILlmClient> client, string provider, string model) =>
         client
@@ -468,6 +825,31 @@ public sealed class HybridLlmServicePiiRedactionTests
             .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
                 _calls.Add(new ReceivedCall(provider, systemText, userText)))
             .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+
+    /// <summary>
+    /// Come <see cref="FailsOn"/>, su ogni chiamata di testo con quel modello: il completamento, lo stream, che finisce
+    /// senza testo, e la chat.
+    /// </summary>
+    private void FailsEverywhereOn(Mock<ILlmClient> client, string provider, string model)
+    {
+        FailsOn(client, provider, model);
+        client
+            .Setup(c => c.GenerateCompletionStreamAsync(
+                model, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText)))
+            .Returns(() => EmptyStream());
+        client
+            .Setup(c => c.ChatAsync(
+                model, It.IsAny<IReadOnlyList<LlmChatMessage>>(), It.IsAny<IReadOnlyList<LlmToolDefinition>>(),
+                It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, double, int, CancellationToken>(
+                (_, messages, _, _, _, _) => _calls.Add(new ReceivedCall(
+                    provider,
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.System).Select(m => m.Content)),
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.User).Select(m => m.Content)))))
+            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+    }
 
     private List<string> TextsReceivedBy(string provider) =>
         _calls.Where(c => c.Provider == provider).SelectMany(c => new[] { c.System, c.User }).ToList();
@@ -507,6 +889,12 @@ public sealed class HybridLlmServicePiiRedactionTests
             new LlmUsage(10, 5, 15),
             new LlmCost { InputCost = 0.0001m, OutputCost = 0.0002m, ModelId = model, Provider = provider },
             IsFinal: true);
+    }
+
+    private static async IAsyncEnumerable<StreamChunk> EmptyStream([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Yield();
+        yield break;
     }
 
     private static async Task Drain(IAsyncEnumerable<StreamChunk> stream)

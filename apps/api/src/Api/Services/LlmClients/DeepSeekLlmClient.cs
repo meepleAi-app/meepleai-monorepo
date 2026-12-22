@@ -44,6 +44,12 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
 
     public string ProviderName => "DeepSeek";
 
+    /// <summary>
+    /// #5466: an external service, so the gateway replaces what <c>PiiDetector</c> matches in the text it sends here.
+    /// Names and addresses pass unchanged.
+    /// </summary>
+    public bool IsLocal => false;
+
     public DeepSeekLlmClient(
         IHttpClientFactory httpClientFactory,
         IServiceScopeFactory scopeFactory,

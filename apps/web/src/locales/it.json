@@ -238,6 +238,29 @@
       "codeInvalid": "Codice non valido",
       "rememberDevice": "Ricorda questo dispositivo per 30 giorni"
     },
+    "emailChange": {
+      "continue": "Continua",
+      "confirm": {
+        "pageTitle": "Conferma la nuova email",
+        "working": "Conferma della nuova email in corso...",
+        "success": "L'email è cambiata. D'ora in poi accedi con questo indirizzo."
+      },
+      "cancel": {
+        "pageTitle": "Annulla il cambio email",
+        "working": "Annullamento del cambio in corso...",
+        "success": "Il cambio è annullato: l'account resta su questo indirizzo. Se non l'hai chiesto tu, cambia subito le credenziali d'accesso.",
+        "reverted": "L'account è tornato su questo indirizzo, con la sua verifica. Abbiamo chiuso tutte le sessioni aperte e annullato i link per reimpostare la password: accedi di nuovo e, se l'account ha una password, cambiala."
+      },
+      "error": {
+        "invalid": "Questo link non è valido o è scaduto. Se vuoi ancora cambiare email, chiedilo di nuovo dal profilo.",
+        "taken": "Questo indirizzo è già usato da un altro account.",
+        "accountMoved": "Dopo questo cambio l'account si è spostato di nuovo su un altro indirizzo, quindi questo link non può più riportarlo indietro. Contatta il supporto.",
+        "revertExpired": "Il cambio è stato confermato più di 7 giorni fa, quindi questo link non può più annullarlo. Contatta il supporto.",
+        "oldAddressTaken": "Nel frattempo questo indirizzo è stato preso da un altro account, quindi il tuo non può tornarci. Contatta il supporto.",
+        "concurrent": "Il cambio veniva modificato nello stesso momento da un'altra richiesta. Ricarica la pagina per riprovare.",
+        "unknown": "Qualcosa è andato storto. Riprova."
+      }
+    },
     "emailVerification": {
       "pageTitle": "Verifica email",
       "verifying": "Verifica email in corso...",
@@ -630,6 +653,14 @@
       "currentPassword": "Password attuale",
       "displayName": "Nome visualizzato",
       "email": "Email",
+      "emailChange": {
+        "passwordHint": "Per cambiare email, inserisci la password attuale.",
+        "sent": "Ti abbiamo scritto al nuovo indirizzo. L'email cambia quando segui il link che ti abbiamo mandato.",
+        "pending": "In attesa di conferma: {email}. Finché non segui il link, l'account resta su {current}.",
+        "errorPasswordRequired": "Inserisci la password attuale per cambiare email.",
+        "errorPasswordIncorrect": "La password attuale non è corretta.",
+        "errorRateLimited": "Troppe richieste di cambio email. Riprova più tardi."
+      },
       "newPassword": "Nuova password",
       "title": "Informazioni profilo"
     },

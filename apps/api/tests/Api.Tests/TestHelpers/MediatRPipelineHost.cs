@@ -1,5 +1,7 @@
 using Api.BoundedContexts.Administration.Application.Behaviors;
 using Api.BoundedContexts.Authentication.Application.Configuration;
+using Api.BoundedContexts.KbQuality.Application.Ports;
+using Api.BoundedContexts.KbQuality.Application.Services;
 using Api.Extensions;
 using Api.Infrastructure;
 using Api.Services;
@@ -48,6 +50,12 @@ internal static class MediatRPipelineHost
         services.AddScoped<ScopedAuditSnapshotSink>();
         services.AddSingleton(new Mock<IDomainEventCollector>().Object);
 
+        // #5449: the behaviors that close only on a request with a response. They act on StartEvaluationCommand
+        // alone and pass every other request on, but the container builds them for every request with a response.
+        services.AddSingleton(new Mock<ILlmBudgetStatus>().Object);
+        services.AddSingleton(new Mock<IEvaluationCostEstimator>().Object);
+        services.AddSingleton(new Mock<IEvaluationRateLimitStore>().Object);
+
         handlerDependencies?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
     }
@@ -57,6 +65,14 @@ internal static class MediatRPipelineHost
     {
         await using var scope = provider.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IMediator>()
+            .Send(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>The same, for a request with a response (#5449: <c>UpdateUserProfileCommand</c> gained one).</summary>
+    public static async Task<TResponse> SendAsync<TResponse>(this ServiceProvider provider, IRequest<TResponse> request)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IMediator>()
             .Send(request, TestContext.Current.CancellationToken);
     }
 }

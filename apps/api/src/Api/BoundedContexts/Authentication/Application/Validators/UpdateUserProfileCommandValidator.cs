@@ -38,6 +38,13 @@ internal sealed class UpdateUserProfileCommandValidator : AbstractValidator<Upda
             .WithMessage("Email must not exceed 255 characters")
             .When(x => x.Email != null);
 
+        // #5449: whether the password is needed is the handler's to say, since it depends on the account. The bound only
+        // keeps a pasted page out of the password hash.
+        RuleFor(x => x.CurrentPassword)
+            .MaximumLength(256)
+            .WithMessage("Current password must not exceed 256 characters")
+            .When(x => x.CurrentPassword != null);
+
         RuleFor(x => x.AvatarUrl)
             .MaximumLength(2048)
             .WithMessage("Avatar URL must not exceed 2048 characters")

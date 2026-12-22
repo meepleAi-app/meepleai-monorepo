@@ -247,6 +247,29 @@
       "codeInvalid": "Invalid code format",
       "rememberDevice": "Trust this device for 30 days"
     },
+    "emailChange": {
+      "continue": "Continue",
+      "confirm": {
+        "pageTitle": "Confirm your new email",
+        "working": "Confirming your new email...",
+        "success": "Your email has been changed. From now on, sign in with this address."
+      },
+      "cancel": {
+        "pageTitle": "Cancel the email change",
+        "working": "Cancelling the change...",
+        "success": "The change has been cancelled: your account stays on this address. If you did not ask for it, change your password.",
+        "reverted": "Your account is back on this address, with its verification. We signed out every device and voided every password reset link: sign in again and, if your account has a password, change it."
+      },
+      "error": {
+        "invalid": "This link is not valid or has expired. If you still want to change your email, ask again from your profile.",
+        "taken": "This address is already used by another account.",
+        "accountMoved": "Since this change the account has moved to another address again, so this link can no longer bring it back. Contact support.",
+        "revertExpired": "The change was confirmed more than 7 days ago, so this link can no longer undo it. Contact support.",
+        "oldAddressTaken": "This address has meanwhile been taken by another account, so your account cannot come back to it. Contact support.",
+        "concurrent": "The change was being updated by another request at the same moment. Reload the page to try again.",
+        "unknown": "Something went wrong. Please try again."
+      }
+    },
     "emailVerification": {
       "pageTitle": "Email verification",
       "verifying": "Verifying your email...",
@@ -639,6 +662,14 @@
       "currentPassword": "Current password",
       "displayName": "Display name",
       "email": "Email",
+      "emailChange": {
+        "passwordHint": "To change your email, enter your current password.",
+        "sent": "We have written to the new address. Your email changes when you follow the link we sent there.",
+        "pending": "Waiting for confirmation: {email}. Until you follow the link, your account stays on {current}.",
+        "errorPasswordRequired": "Enter your current password to change your email.",
+        "errorPasswordIncorrect": "The current password is not correct.",
+        "errorRateLimited": "Too many email change requests. Try again later."
+      },
       "newPassword": "New password",
       "title": "Profile information"
     },

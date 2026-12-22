@@ -35,6 +35,11 @@ internal class EmailVerificationMiddleware
         "/api/v1/auth/resend-verification",
         "/api/v1/auth/email/verify",       // Alternative path
         "/api/v1/auth/email/resend",       // Alternative path
+        // #5449: the links of an email change. Confirming one is how an unverified account becomes verified on its new
+        // address, so a user blocked for want of verification must reach it; and the browser sends the session cookie
+        // to these anonymous routes too.
+        "/api/v1/auth/email/change/confirm",
+        "/api/v1/auth/email/change/cancel",
         "/api/v1/auth/oauth/google/login",     // OAuth login endpoints
         "/api/v1/auth/oauth/google/callback",
         "/api/v1/auth/oauth/github/login",

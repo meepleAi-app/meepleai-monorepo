@@ -1,11 +1,16 @@
 using Api.BoundedContexts.Authentication.Application.Commands;
+using Api.BoundedContexts.Authentication.Application.Commands.EmailChange;
 using Api.BoundedContexts.Authentication.Application.Queries;
 using Api.BoundedContexts.Authentication.Domain.Entities;
+using Api.BoundedContexts.Authentication.Domain.Repositories;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Api.Middleware.Exceptions;
+using Api.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 using FluentAssertions;
@@ -20,14 +25,47 @@ namespace Api.Tests.BoundedContexts.Authentication.Application;
 [Trait("Category", TestCategories.Unit)]
 public class UserProfileHandlerTests
 {
+    private const string TestPassword = "UniqueT3stPwd!";
+
     private readonly Mock<IUserRepository> _userRepositoryMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
+    private readonly Mock<IEmailChangeRequestRepository> _emailChangeRequestsMock;
+    private readonly Mock<IRateLimitService> _rateLimitMock;
+    private readonly Mock<IEmailService> _emailServiceMock;
+    private readonly List<EmailChangeRequest> _addedRequests = [];
 
     public UserProfileHandlerTests()
     {
         _userRepositoryMock = new Mock<IUserRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _emailChangeRequestsMock = new Mock<IEmailChangeRequestRepository>();
+        _emailChangeRequestsMock
+            .Setup(r => r.GetOpenByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        _emailChangeRequestsMock
+            .Setup(r => r.AddAsync(It.IsAny<EmailChangeRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<EmailChangeRequest, CancellationToken>((request, _) => _addedRequests.Add(request))
+            .Returns(Task.CompletedTask);
+        _rateLimitMock = new Mock<IRateLimitService>();
+        _rateLimitMock
+            .Setup(r => r.CheckRateLimitAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RateLimitResult(true, 4, 0));
+        _emailServiceMock = new Mock<IEmailService>();
     }
+
+    private UpdateUserProfileCommandHandler NewUpdateHandler() => new(
+        _userRepositoryMock.Object,
+        _emailChangeRequestsMock.Object,
+        _unitOfWorkMock.Object,
+        _rateLimitMock.Object,
+        _emailServiceMock.Object,
+        TimeProvider.System,
+        NullLogger<UpdateUserProfileCommandHandler>.Instance);
+
+    private GetUserProfileQueryHandler NewProfileHandler() => new(
+        _userRepositoryMock.Object,
+        _emailChangeRequestsMock.Object,
+        TimeProvider.System);
     [Fact]
     public async Task GetUserProfile_UserExists_ReturnsProfileDto()
     {
@@ -38,7 +76,7 @@ public class UserProfileHandlerTests
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
-        var handler = new GetUserProfileQueryHandler(_userRepositoryMock.Object);
+        var handler = NewProfileHandler();
         var query = new GetUserProfileQuery { UserId = userId };
 
         // Act
@@ -50,6 +88,30 @@ public class UserProfileHandlerTests
         result.Email.Should().Be(user.Email.Value);
         result.DisplayName.Should().Be(user.DisplayName);
         result.Role.Should().Be(user.Role.Value);
+        result.HasPassword.Should().BeTrue();
+        result.PendingEmail.Should().BeNull();
+    }
+
+    // #5449: the profile says whether the account has a password to ask for, and what address is waiting.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task GetUserProfile_CarriesTheWaitingAddress_AndWhetherThereIsAPassword()
+    {
+        var userId = Guid.NewGuid();
+        var user = User.CreateForOAuth(
+            userId, new Email("oauth@example.com"), "OAuth User", Role.User, tier: null, "google", TimeProvider.System);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _emailChangeRequestsMock
+            .Setup(r => r.GetPendingNewEmailAsync(userId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("waiting@example.com");
+
+        var result = await NewProfileHandler().Handle(new GetUserProfileQuery { UserId = userId }, TestContext.Current.CancellationToken);
+
+        result!.Email.Should().Be("oauth@example.com");
+        result.PendingEmail.Should().Be("waiting@example.com");
+        result.HasPassword.Should().BeFalse();
     }
 
     [Fact]
@@ -61,7 +123,7 @@ public class UserProfileHandlerTests
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
-        var handler = new GetUserProfileQueryHandler(_userRepositoryMock.Object);
+        var handler = NewProfileHandler();
         var query = new GetUserProfileQuery { UserId = userId };
 
         // Act
@@ -80,7 +142,7 @@ public class UserProfileHandlerTests
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
 
-        var handler = new UpdateUserProfileCommandHandler(_userRepositoryMock.Object, _unitOfWorkMock.Object);
+        var handler = NewUpdateHandler();
         var command = new UpdateUserProfileCommand
         {
             UserId = userId,
@@ -96,63 +158,202 @@ public class UserProfileHandlerTests
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // #5449: a new address with the password does not move the account; it starts a change, and both mails go out.
     [Fact]
-    public async Task UpdateProfile_EmailOnly_UpdatesSuccessfully()
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_NewEmailWithThePassword_StaysOnTheOldAddress_AndStartsAChange()
     {
-        // Arrange
         var userId = Guid.NewGuid();
         var user = CreateTestUser(userId);
         _userRepositoryMock
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
         _userRepositoryMock
-            .Setup(r => r.GetByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((User?)null);
+            .Setup(r => r.ExistsByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
-        var handler = new UpdateUserProfileCommandHandler(_userRepositoryMock.Object, _unitOfWorkMock.Object);
-        var command = new UpdateUserProfileCommand
-        {
-            UserId = userId,
-            DisplayName = null,
-            Email = "newemail@test.com"
-        };
+        user.VerifyEmail();
 
-        // Act
-        await handler.Handle(command, TestContext.Current.CancellationToken);
+        var result = await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "NewEmail@test.com", CurrentPassword = TestPassword },
+            TestContext.Current.CancellationToken);
 
-        // Assert
-        user.Email.Value.Should().Be("newemail@test.com");
+        result.EmailChangePending.Should().BeTrue();
+        user.Email.Value.Should().Be("test@example.com", "the account moves only when the new address confirms");
+        user.EmailVerified.Should().BeTrue("the old address keeps the verification it had");
+        var request = _addedRequests.Should().ContainSingle().Which;
+        request.CurrentEmail.Should().Be("test@example.com");
+        request.NewEmail.Should().Be("newemail@test.com");
+        request.UserId.Should().Be(userId);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _emailServiceMock.Verify(e => e.SendEmailChangeNoticeEmailAsync(
+            "test@example.com", It.IsAny<string>(), "newemail@test.com", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _emailServiceMock.Verify(e => e.SendEmailChangeConfirmationEmailAsync(
+            "newemail@test.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // #5449: the address of another account gets the same answer and the same request; only the confirmation is not sent.
     [Fact]
-    public async Task UpdateProfile_EmailInUse_ThrowsDomainException()
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_EmailOfAnotherAccount_AnswersTheSame_AndSendsNoConfirmation()
     {
-        // Arrange
         var userId = Guid.NewGuid();
         var user = CreateTestUser(userId);
-        var otherUser = CreateTestUser(Guid.NewGuid());
-
         _userRepositoryMock
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(user);
         _userRepositoryMock
-            .Setup(r => r.GetByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(otherUser);
+            .Setup(r => r.ExistsByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
-        var handler = new UpdateUserProfileCommandHandler(_userRepositoryMock.Object, _unitOfWorkMock.Object);
-        var command = new UpdateUserProfileCommand
-        {
-            UserId = userId,
-            DisplayName = null,
-            Email = "existing@test.com"
-        };
+        var result = await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "existing@test.com", CurrentPassword = TestPassword },
+            TestContext.Current.CancellationToken);
 
-        // Act & Assert
-        var act = () =>
-            handler.Handle(command, TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<DomainException>()).Which;
-        exception.Message.Should().Contain("Email is already in use");
+        result.EmailChangePending.Should().BeTrue();
+        _addedRequests.Should().ContainSingle();
+        _emailServiceMock.Verify(e => e.SendEmailChangeNoticeEmailAsync(
+            "test@example.com", It.IsAny<string>(), "existing@test.com", It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        _emailServiceMock.Verify(e => e.SendEmailChangeConfirmationEmailAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [Trait("Issue", "5449")]
+    [InlineData(null, EmailChangeErrorCodes.CurrentPasswordRequired)]
+    [InlineData("", EmailChangeErrorCodes.CurrentPasswordRequired)]
+    [InlineData("NotThePassword1!", EmailChangeErrorCodes.CurrentPasswordIncorrect)]
+    public async Task UpdateProfile_NewEmailWithoutTheRightPassword_IsRefused_AndNothingIsStarted(string? password, string code)
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var act = () => NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "new@test.com", CurrentPassword = password },
+            TestContext.Current.CancellationToken);
+
+        var refusal = (await act.Should().ThrowAsync<HttpException>()).Which;
+        refusal.StatusCode.Should().Be(400);
+        refusal.ErrorCode.Should().Be(code);
+        _addedRequests.Should().BeEmpty();
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _emailServiceMock.VerifyNoOtherCalls();
+    }
+
+    // #5449: an account made with OAuth alone has no password to ask for.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_AccountWithoutAPassword_StartsTheChangeWithoutOne()
+    {
+        var userId = Guid.NewGuid();
+        var user = User.CreateForOAuth(
+            userId, new Email("oauth@example.com"), "OAuth User", Role.User, tier: null, "google", TimeProvider.System);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var result = await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "new@test.com" },
+            TestContext.Current.CancellationToken);
+
+        result.EmailChangePending.Should().BeTrue();
+        user.Email.Value.Should().Be("oauth@example.com");
+        _addedRequests.Should().ContainSingle();
+    }
+
+    // #5449: the same address, in another case, is not a change: no password, no request, no mail.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_TheSameAddressAgain_ChangesNothing()
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var result = await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = " TEST@example.com ", DisplayName = "Renamed" },
+            TestContext.Current.CancellationToken);
+
+        result.EmailChangePending.Should().BeFalse();
+        user.DisplayName.Should().Be("Renamed");
+        _addedRequests.Should().BeEmpty();
+        _rateLimitMock.VerifyNoOtherCalls();
+        _emailServiceMock.VerifyNoOtherCalls();
+    }
+
+    // #5449: a later request voids the open ones, so only the last link works.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_ASecondChange_SupersedesTheOpenOne()
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        var earlier = EmailChangeRequest.Create(userId, "test@example.com", "first@test.com", "confirm-hash", "cancel-hash", DateTime.UtcNow);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _emailChangeRequestsMock
+            .Setup(r => r.GetOpenByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([earlier]);
+
+        await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "second@test.com", CurrentPassword = TestPassword },
+            TestContext.Current.CancellationToken);
+
+        earlier.SupersededAt.Should().NotBeNull();
+        earlier.IsOpen.Should().BeFalse();
+        _emailChangeRequestsMock.Verify(r => r.UpdateAsync(earlier, It.IsAny<CancellationToken>()), Times.Once);
+        _addedRequests.Should().ContainSingle().Which.NewEmail.Should().Be("second@test.com");
+    }
+
+    // #5449: the limit comes before the password, so it also bounds password guesses through this route.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_OverTheLimit_IsRefusedBeforeThePasswordIsChecked()
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _rateLimitMock
+            .Setup(r => r.CheckRateLimitAsync($"email_change:{userId}", UpdateUserProfileCommandHandler.MaxEmailChangesPerHour, It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RateLimitResult(false, 0, 600));
+
+        var act = () => NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "new@test.com", CurrentPassword = "NotThePassword1!" },
+            TestContext.Current.CancellationToken);
+
+        var refusal = (await act.Should().ThrowAsync<TooManyRequestsException>()).Which;
+        refusal.ErrorCode.Should().Be(EmailChangeErrorCodes.RateLimited);
+        _addedRequests.Should().BeEmpty();
+    }
+
+    // #5449: a mail that cannot be sent does not change the answer: the request is stored and the user can ask again.
+    [Fact]
+    [Trait("Issue", "5449")]
+    public async Task UpdateProfile_AMailThatFails_DoesNotChangeTheAnswer()
+    {
+        var userId = Guid.NewGuid();
+        var user = CreateTestUser(userId);
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _emailServiceMock
+            .Setup(e => e.SendEmailChangeConfirmationEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+
+        var result = await NewUpdateHandler().Handle(
+            new UpdateUserProfileCommand { UserId = userId, Email = "new@test.com", CurrentPassword = TestPassword },
+            TestContext.Current.CancellationToken);
+
+        result.EmailChangePending.Should().BeTrue();
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -164,7 +365,7 @@ public class UserProfileHandlerTests
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((User?)null);
 
-        var handler = new UpdateUserProfileCommandHandler(_userRepositoryMock.Object, _unitOfWorkMock.Object);
+        var handler = NewUpdateHandler();
         var command = new UpdateUserProfileCommand
         {
             UserId = userId,

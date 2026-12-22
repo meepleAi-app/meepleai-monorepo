@@ -23,6 +23,8 @@ public sealed class EmailServiceGreetingTests
     private static readonly string[] KnownBuilders =
     [
         "BuildVerificationEmailBody",
+        "BuildEmailChangeConfirmationEmailBody",
+        "BuildEmailChangeNoticeEmailBody",
         "BuildPasswordResetEmailBody",
         "BuildTwoFactorDisabledEmailBody",
         "BuildAccountSuspendedEmailBody",
@@ -65,7 +67,7 @@ public sealed class EmailServiceGreetingTests
     }
 
     [Fact]
-    public void TheDiscoveryFindsTheSixAccountEmails_SoThatTheChecksBelowAreNotVacuous()
+    public void TheDiscoveryFindsEveryKnownAccountEmail_SoThatTheChecksBelowAreNotVacuous()
     {
         AccountEmailBuilders().Select(m => m.Name).Should().Contain(KnownBuilders);
     }

@@ -18,5 +18,10 @@ internal record UserProfileDto(
     int DataRetentionDays,
     bool ShowProfile = true,
     bool ShowActivity = true,
-    bool ShowLibrary = true
+    bool ShowLibrary = true,
+    // #5449: whether the account has a password to ask for before an email change (an account made with OAuth alone
+    // has none). True by default, the reading that asks.
+    bool HasPassword = true,
+    // #5449: the address waiting for its owner to follow the confirmation link; the account stays on Email until then.
+    string? PendingEmail = null
 );

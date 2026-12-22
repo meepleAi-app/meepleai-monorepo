@@ -17,7 +17,7 @@ namespace Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 /// <remarks>
 /// Thread-safety: only the EF-free part of a page (blob retrieve + OCR preprocess + paragraph
 /// extraction) runs in parallel, up to <c>PhotoBatch:MaxParallelism</c>. KB indexing and the
-/// aggregate state mutations (<see cref="PhotoBatchUpload.AttachPage"/> and
+/// aggregate state mutations (<see cref="PhotoBatchPage.RecordOcrResult"/> and
 /// <see cref="PhotoBatchUpload.RecordPageIndexed"/>) are serialized together via
 /// <see cref="_persistenceMutex"/> — see the comment in <c>ProcessSinglePageAsync</c> for why the
 /// two cannot be separated.
@@ -72,31 +72,37 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
         var batch = await _repo.FindByIdWithPagesAsync(batchId, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Batch {batchId} not found");
 
+        // #5543: the batch arrives AsNoTracking, and nothing attached it again: the two SaveChangesAsync of this
+        // method wrote nothing, neither the status nor the pages. UpdateAsync attaches it (root Modified with its
+        // xmin, pages Modified) and collects its domain events, as every write of this aggregate does.
+
         // Transition to Processing if still Pending (idempotent: skip if already Processing).
         if (batch.Status == PhotoBatchStatus.Pending)
         {
             batch.StartProcessing();
+            await _repo.UpdateAsync(batch, ct).ConfigureAwait(false);
             await _uow.SaveChangesAsync(ct).ConfigureAwait(false);
         }
 
         var gameIdString = batch.GameId.ToString();
 
-        // Build page descriptors: blobKey and 0-based index → 1-based page number.
-        var pageDescriptors = Enumerable.Range(0, batch.TotalPages)
-            .Select(i => new PageDescriptor(
-                BlobKey: $"photo-batch-{batchId}-page-{i:D3}.jpg",
-                Index: i))
+        // #5543: the pages are the rows the upload wrote, each with the file id the storage returned for its image.
+        // The processor used to rebuild a key from the file name, which the storage cannot find: it reads by file id.
+        // A page that already has its OCR result (a retry after an interruption) is not read again.
+        var pendingPages = batch.Pages
+            .Where(p => p.IndexedAt is null)
+            .OrderBy(p => p.PageNumber)
             .ToList();
 
         var ioSemaphore = new SemaphoreSlim(_maxParallelism);
         try
         {
-            var tasks = pageDescriptors.Select(async descriptor =>
+            var tasks = pendingPages.Select(async page =>
             {
                 await ioSemaphore.WaitAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    await ProcessSinglePageAsync(batch, descriptor, gameIdString, ct).ConfigureAwait(false);
+                    await ProcessSinglePageAsync(batch, page, gameIdString, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -105,8 +111,8 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
                 catch (Exception ex)
                 {
                     _logger.LogError(ex,
-                        "Unhandled error processing page {PageIndex} (blobKey={BlobKey}) of batch {BatchId}",
-                        descriptor.Index, descriptor.BlobKey, batchId);
+                        "Unhandled error processing page {PageNumber} (fileId={StorageFileId}) of batch {BatchId}",
+                        page.PageNumber, page.StorageFileId, batchId);
                 }
                 finally
                 {
@@ -121,6 +127,7 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
             ioSemaphore.Dispose();
         }
 
+        await _repo.UpdateAsync(batch, ct).ConfigureAwait(false);
         await _uow.SaveChangesAsync(ct).ConfigureAwait(false);
 
         _logger.LogInformation(
@@ -130,17 +137,25 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
 
     private async Task ProcessSinglePageAsync(
         PhotoBatchUpload batch,
-        PageDescriptor descriptor,
+        PhotoBatchPage page,
         string gameIdString,
         CancellationToken ct)
     {
-        // 1. Retrieve blob from storage.
-        var stream = await _blob.RetrieveAsync(descriptor.BlobKey, BlobCategory.PhotoBatch, gameIdString, ct).ConfigureAwait(false);
+        // 1. Retrieve blob from storage, by the file id the upload saved (#5543).
+        if (string.IsNullOrWhiteSpace(page.StorageFileId))
+        {
+            _logger.LogWarning(
+                "Page {PageNumber} of batch {BatchId} has no storage file id — skipping it",
+                page.PageNumber, batch.Id);
+            return;
+        }
+
+        var stream = await _blob.RetrieveAsync(page.StorageFileId, BlobCategory.PhotoBatch, gameIdString, ct).ConfigureAwait(false);
         if (stream is null)
         {
             _logger.LogWarning(
-                "Blob {BlobKey} not found for batch {BatchId} — skipping page {PageIndex}",
-                descriptor.BlobKey, batch.Id, descriptor.Index);
+                "Blob {StorageFileId} ({BlobKey}) not found for batch {BatchId} — skipping page {PageNumber}",
+                page.StorageFileId, page.BlobKey, batch.Id, page.PageNumber);
             return;
         }
 
@@ -172,21 +187,11 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
             {
                 _logger.LogWarning(ex,
                     "[PhotoBatchProcessor] Paragraph extraction failed for page {PageNumber} of batch {BatchId} — storing page without paragraph metadata",
-                    descriptor.Index + 1, batch.Id);
+                    page.PageNumber, batch.Id);
             }
         }
 
-        // 5. Create page entity.
-        var page = PhotoBatchPage.Create(
-            batchId: batch.Id,
-            pageNumber: descriptor.Index + 1,
-            blobKey: descriptor.BlobKey,
-            confidence: preprocessed.ConfidenceScore,
-            orientation: preprocessed.DetectedOrientation,
-            isBlank: preprocessed.IsBlankPage,
-            warnings: preprocessed.Warnings,
-            extractedText: preprocessed.ExtractedText,
-            paragraphNumbers: paragraphNumbers);
+        // 5. The page row exists since the upload (#5543): the OCR result is recorded on it in step 7.
 
         // 🔴 Passi 6 e 7 sotto UN SOLO mutex: l'indicizzazione KB tocca EF, e il commento che
         // stava sul passo 6 («outside mutex — parallel-safe IO») era falso.
@@ -210,7 +215,7 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
         // Secondo difetto chiuso dallo stesso mutex: `IngestChunksAsync` chiama `SaveChangesAsync`
         // sul contesto condiviso, e prima stava FUORI dal lock che proteggeva le mutazioni
         // dell'aggregato — un salvataggio di una pagina poteva flushare `batch` a metà
-        // dell'`AttachPage`/`RecordPageIndexed` di un'altra. Perché funzioni, salvataggio e mutazioni
+        // del `RecordOcrResult`/`RecordPageIndexed` di un'altra. Perché funzioni, salvataggio e mutazioni
         // devono stare sotto lo stesso lock: è il motivo per cui i due passi sono ora uno.
         //
         // Il parallelismo utile resta: blob retrieve, OCR e estrazione paragrafi — il tratto
@@ -254,7 +259,13 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
 
             // 7. Aggregate state mutations: same lock as the KB write above, so no SaveChangesAsync
             //    can flush the aggregate half-mutated.
-            batch.AttachPage(page);
+            page.RecordOcrResult(
+                confidence: preprocessed.ConfidenceScore,
+                orientation: preprocessed.DetectedOrientation,
+                isBlank: preprocessed.IsBlankPage,
+                warnings: preprocessed.Warnings,
+                extractedText: preprocessed.ExtractedText,
+                paragraphNumbers: paragraphNumbers);
             batch.RecordPageIndexed(page.PageNumber, preprocessed.ConfidenceScore, preprocessed.Warnings);
         }
         finally
@@ -266,6 +277,4 @@ internal sealed class PhotoBatchProcessor : IPhotoBatchProcessor, IDisposable
             "Page {PageNumber} of batch {BatchId} indexed (confidence={Confidence:F2}, isBlank={IsBlank})",
             page.PageNumber, batch.Id, preprocessed.ConfidenceScore, preprocessed.IsBlankPage);
     }
-
-    private readonly record struct PageDescriptor(string BlobKey, int Index);
 }

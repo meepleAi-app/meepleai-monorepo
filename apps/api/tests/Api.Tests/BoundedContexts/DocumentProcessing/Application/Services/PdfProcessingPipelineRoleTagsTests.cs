@@ -820,10 +820,12 @@ public sealed class PdfProcessingPipelineRoleTagsTests : IDisposable
     {
         // PrivateGameId so PdfGameIdResolver returns _gameId directly (no games-table lookup),
         // mirroring PdfProcessingPipelineHeadingAwareTests.SeedPdfDocument.
+        // #5477: made public by its owner, so its chunks go to the classifier this class mocks.
         _db.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
             PrivateGameId = _gameId,
+            IsPublic = true,
             FileName = "test.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",

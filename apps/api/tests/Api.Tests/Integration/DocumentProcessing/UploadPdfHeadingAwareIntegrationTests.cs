@@ -161,9 +161,11 @@ public sealed class UploadPdfHeadingAwareIntegrationTests : IAsyncLifetime
 
         // #4384: un ruolo diverso da None per ogni passaggio, così role_tags è osservabile sulle righe
         // di pgvector_embeddings (senza classificatore resterebbe 0 su entrambe le tabelle).
+        // #5477: il caricamento in processo è di un PDF che nasce privato, quindi i suoi passaggi li
+        // classificano i soli titoli, senza il modello: è la chiamata che questo doppio risponde.
         var roleClassifierMock = new Mock<Api.BoundedContexts.KnowledgeBase.Application.Services.IRoleClassifierService>();
         roleClassifierMock
-            .Setup(c => c.ClassifyAsync(It.IsAny<IReadOnlyList<ChunkInput>>(), It.IsAny<CancellationToken>()))
+            .Setup(c => c.ClassifyByHeadingsAsync(It.IsAny<IReadOnlyList<ChunkInput>>(), It.IsAny<CancellationToken>()))
             .Returns(async (IReadOnlyList<ChunkInput> inputs, CancellationToken _) =>
             {
                 if (_whileThePassagesAreBeingWritten is { } hook)

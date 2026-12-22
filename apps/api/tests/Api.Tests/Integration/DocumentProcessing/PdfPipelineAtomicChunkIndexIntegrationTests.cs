@@ -120,6 +120,7 @@ public sealed class PdfPipelineAtomicChunkIndexIntegrationTests : IAsyncLifetime
         {
             Id = _pdfId,
             SharedGameId = _sharedGameId,
+            IsPublic = true, // #5477: only a public PDF's chunks go to the classifier this class mocks
             FileName = "rules.pdf",
             FilePath = $"pdf/{_sharedGameId:N}/{_pdfId:N}_rules.pdf",
             FileSizeBytes = 1024,

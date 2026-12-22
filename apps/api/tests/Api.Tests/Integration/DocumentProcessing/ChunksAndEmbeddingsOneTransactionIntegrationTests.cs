@@ -245,7 +245,8 @@ public sealed class ChunksAndEmbeddingsOneTransactionIntegrationTests : IAsyncLi
     [Fact]
     public async Task UploadSave_WhenTheEmbeddingsFailTransiently_TheRetriedAttemptWritesOneConsistentIndex()
     {
-        var pdfId = await CreatePdfAsync("Short text, saved through the upload path.");
+        // #5477: public, so the classifier asks the model, the call a retry must not repeat.
+        var pdfId = await CreatePdfAsync("Short text, saved through the upload path.", isPublic: true);
         await CreateVectorDocumentAsync(pdfId);
         await UploadSaveAsync(pdfId, Chunks("old", 3));
         var before = await SnapshotAsync(pdfId);
@@ -299,7 +300,7 @@ public sealed class ChunksAndEmbeddingsOneTransactionIntegrationTests : IAsyncLi
             Ct);
     }
 
-    private async Task<Guid> CreatePdfAsync(string extractedText)
+    private async Task<Guid> CreatePdfAsync(string extractedText, bool isPublic = false)
     {
         await using var scope = _serviceProvider!.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -307,6 +308,7 @@ public sealed class ChunksAndEmbeddingsOneTransactionIntegrationTests : IAsyncLi
         {
             Id = Guid.NewGuid(),
             SharedGameId = _sharedGameId,
+            IsPublic = isPublic,
             UploadedByUserId = _userId,
             FileName = "one-tx.pdf",
             FilePath = "/test/one-tx.pdf",

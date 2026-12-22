@@ -11,10 +11,15 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Services;
 /// instances before they are persisted, calling <see cref="TextChunkEntity.AssignRoleTags"/>
 /// on each chunk in index order.
 ///
-/// All four DocumentProcessing chunk-creation paths (PdfProcessingPipelineService,
-/// IndexPdfCommandHandler, UploadPdfCommandHandler, CompleteChunkedUploadCommandHandler)
+/// The three DocumentProcessing chunk-creation paths (PdfProcessingPipelineService,
+/// IndexPdfCommandHandler, and UploadPdfCommandHandler through PdfChunkPersistence)
 /// route their pre-persistence classification through this helper so behaviour and logging
 /// stay consistent.
+///
+/// #5477 (ADR-101 §12): only a public PDF's chunks go to the model. For any other PDF the
+/// heading rules alone classify them (<see cref="IRoleClassifierService.ClassifyByHeadingsAsync"/>):
+/// the model behind the classifier is an external provider, chosen by the gateway. Each caller
+/// passes the visibility of the PDF the chunks come from.
 /// </summary>
 internal static class TextChunkRoleClassifier
 {
@@ -34,6 +39,7 @@ internal static class TextChunkRoleClassifier
         IRoleClassifierService? classifier,
         IReadOnlyList<TextChunkEntity> textChunks,
         IReadOnlyList<DocumentChunkInput> sources,
+        bool pdfIsPublic,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -54,7 +60,7 @@ internal static class TextChunkRoleClassifier
             return;
         }
 
-        var roles = await ClassifyRolesAsync(classifier, sources, logger, cancellationToken).ConfigureAwait(false);
+        var roles = await ClassifyRolesAsync(classifier, sources, pdfIsPublic, logger, cancellationToken).ConfigureAwait(false);
         ApplyRoles(textChunks, roles);
     }
 
@@ -65,11 +71,12 @@ internal static class TextChunkRoleClassifier
     /// after pgvector ingestion, leaving <c>pgvector_embeddings.role_tags</c> at 0.
     ///
     /// Returns an all-<see cref="GameBookRole.None"/> list (sized to <paramref name="sources"/>) when
-    /// the classifier is null/absent, faults (must NOT block ingestion), or returns a mismatched count.
+    /// the classifier is null/absent, faults (must NOT block ingestion), or returns nothing or a mismatched count.
     /// </summary>
     public static async Task<IReadOnlyList<GameBookRole>> ClassifyRolesAsync(
         IRoleClassifierService? classifier,
         IReadOnlyList<DocumentChunkInput> sources,
+        bool pdfIsPublic,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -93,7 +100,10 @@ internal static class TextChunkRoleClassifier
         IReadOnlyList<GameBookRole> roles;
         try
         {
-            roles = await classifier.ClassifyAsync(classifierInputs, cancellationToken).ConfigureAwait(false);
+            // #5477: the model only for a public PDF's chunks; the headings alone for any other.
+            roles = pdfIsPublic
+                ? await classifier.ClassifyAsync(classifierInputs, cancellationToken).ConfigureAwait(false)
+                : await classifier.ClassifyByHeadingsAsync(classifierInputs, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -110,11 +120,13 @@ internal static class TextChunkRoleClassifier
             return none;
         }
 
-        if (roles.Count != sources.Count)
+        // A classifier that returns nothing is a fault too (#5477: a loose double of the interface answers null to
+        // the headings-only call it was not set up for), and must not block ingestion either.
+        if (roles is null || roles.Count != sources.Count)
         {
             logger.LogWarning(
                 "[RoleClassifier] classifier returned {ResultCount} results for {ExpectedCount} chunks; leaving role_tags at None",
-                roles.Count, sources.Count);
+                roles?.Count, sources.Count);
             return none;
         }
 
@@ -122,11 +134,12 @@ internal static class TextChunkRoleClassifier
     }
 
     /// <summary>
-    /// <see cref="DocumentChunk"/> convenience overload of <see cref="ClassifyRolesAsync(IRoleClassifierService?, IReadOnlyList{DocumentChunkInput}, ILogger, CancellationToken)"/>.
+    /// <see cref="DocumentChunk"/> convenience overload of <see cref="ClassifyRolesAsync(IRoleClassifierService?, IReadOnlyList{DocumentChunkInput}, bool, ILogger, CancellationToken)"/>.
     /// </summary>
     public static async Task<IReadOnlyList<GameBookRole>> ClassifyRolesAsync(
         IRoleClassifierService? classifier,
         IReadOnlyList<DocumentChunk> sources,
+        bool pdfIsPublic,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -148,7 +161,7 @@ internal static class TextChunkRoleClassifier
             };
         }
 
-        return await ClassifyRolesAsync(classifier, inputs, logger, cancellationToken).ConfigureAwait(false);
+        return await ClassifyRolesAsync(classifier, inputs, pdfIsPublic, logger, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -181,6 +194,7 @@ internal static class TextChunkRoleClassifier
         IRoleClassifierService? classifier,
         IReadOnlyList<TextChunkEntity> textChunks,
         IReadOnlyList<DocumentChunk> sources,
+        bool pdfIsPublic,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -202,7 +216,7 @@ internal static class TextChunkRoleClassifier
             };
         }
 
-        await AssignRoleTagsAsync(classifier, textChunks, inputs, logger, cancellationToken)
+        await AssignRoleTagsAsync(classifier, textChunks, inputs, pdfIsPublic, logger, cancellationToken)
             .ConfigureAwait(false);
     }
 }

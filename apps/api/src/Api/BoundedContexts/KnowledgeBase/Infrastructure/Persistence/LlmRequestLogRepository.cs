@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
@@ -261,7 +260,7 @@ public sealed class LlmRequestLogRepository : RepositoryBase, ILlmRequestLogRepo
             .ToList();
     }
 
-    public async Task<int> PseudonymizeOldLogsAsync(DateTime cutoff, string salt, CancellationToken cancellationToken = default)
+    public async Task<int> PseudonymizeOldLogsAsync(DateTime cutoff, string pseudonymizationKey, CancellationToken cancellationToken = default)
     {
         // Batch processing to avoid loading too many entities at once
         const int batchSize = 500;
@@ -293,10 +292,8 @@ public sealed class LlmRequestLogRepository : RepositoryBase, ILlmRequestLogRepo
 
             foreach (var log in batch)
             {
-                var input = $"{log.UserId}{salt}";
-                var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
-                // Store the hash as a deterministic GUID (first 16 bytes of SHA-256)
-                log.UserId = new Guid(hashBytes.AsSpan(0, 16));
+                // #5476 D5: the keyed HMAC, as a deterministic GUID. The query above excludes a null UserId.
+                log.UserId = LogUserIdPseudonym.ForDatabase(pseudonymizationKey, log.UserId!.Value);
                 log.IsAnonymized = true;
             }
 

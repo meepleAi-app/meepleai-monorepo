@@ -12,7 +12,7 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Handlers;
 
 /// <summary>
 /// Unit tests for DeleteUserLlmDataCommandHandler — GDPR Art. 17 right to erasure.
-/// Issue #5509: Verifies all LLM data stores are cleared for a user.
+/// Verifies all LLM data stores are cleared for a user.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]

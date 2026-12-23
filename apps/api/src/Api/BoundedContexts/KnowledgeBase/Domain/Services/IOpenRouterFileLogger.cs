@@ -2,7 +2,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Domain.Services;
 
 /// <summary>
 /// File-based logger for OpenRouter requests, rate limit hits, and circuit breaker events.
-/// Issue #5073: Rotating JSONL log with 30-day retention for debugging and audit.
+/// Rotating JSONL log for debugging and audit, which keeps the last 30 files (one a day with traffic, more when a file
+/// reaches its size limit).
 /// </summary>
 public interface IOpenRouterFileLogger
 {

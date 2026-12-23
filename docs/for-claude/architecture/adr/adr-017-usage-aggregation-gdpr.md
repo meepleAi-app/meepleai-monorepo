@@ -9,11 +9,11 @@
 
 Two requirements conflict:
 
-1. **Epic F, F5**: GDPR compliance requires pseudonymizing `UserId` in `llm_request_logs` after 7 days (replace with SHA-256 hash). This is implemented via `LlmRequestLogPseudonymizationJob` running daily at 2:00 AM UTC.
+1. **Epic F, F5**: GDPR compliance requires pseudonymizing `UserId` in `llm_request_logs` after 7 days (replace with a pseudonym: since #5476 an HMAC-SHA256 keyed by the secret `Gdpr__LogPseudonymization__Salt`). This is implemented via `LlmRequestLogPseudonymizationJob` running daily at 2:00 AM UTC.
 
 2. **Epic #25, C3**: Editors need a self-service page showing their personal AI usage for the last 30 days — requiring per-user queries on data older than 7 days.
 
-After pseudonymization, `UserId` becomes an irreversible hash. The editor's real UUID cannot match against hashed records. **Result**: Only 7 of 30 days would be queryable by user.
+After pseudonymization, `UserId` becomes a pseudonym that cannot be traced back to the user without the key. The editor's real UUID cannot match against hashed records. **Result**: Only 7 of 30 days would be queryable by user.
 
 ## Decision
 

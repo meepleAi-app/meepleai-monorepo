@@ -1,6 +1,5 @@
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
@@ -208,7 +207,6 @@ public class AskQuestionQueryHandlerSecurityTests
             _mockResponseCache.Object,
             _mockAskEmbeddingService.Object,
             CreatePermissiveHouseRuleMatcherMock(),
-            CreateNoOpTranslationServiceMock(),
             // D7: use the real classifier (pure, stateless, no dependencies).
             new IntentClassifierService(),
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
@@ -630,15 +628,6 @@ public class AskQuestionQueryHandlerSecurityTests
         var mock = new Mock<IHouseRuleMatcher>();
         mock.Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
-        return mock.Object;
-    }
-
-    private static IGenericTranslationService CreateNoOpTranslationServiceMock()
-    {
-        var mock = new Mock<IGenericTranslationService>();
-        mock.Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string text, string src, string tgt, CancellationToken _) =>
-                TranslationResult.CreateSuccess(text, src, tgt, 0m));
         return mock.Object;
     }
 

@@ -1,6 +1,5 @@
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
@@ -26,8 +25,8 @@ using FluentAssertions;
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries;
 
 /// <summary>
-/// Phase 2 tests for AskQuestionQueryHandler: ResponseLanguage translation,
-/// the daily quota of the plan (#4168, 5g-b), and IHouseRuleMatcher integration.
+/// Phase 2 tests for AskQuestionQueryHandler: the daily quota of the plan (#4168, 5g-b), and
+/// IHouseRuleMatcher integration. The ResponseLanguage translation of the answer was retired by #5472.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -43,7 +42,6 @@ public class AskQuestionQueryHandlerPhase2Tests
     private readonly Mock<ISemanticResponseCache> _mockResponseCache;
     private readonly Mock<IEmbeddingService> _mockEmbeddingService;
     private readonly Mock<IHouseRuleMatcher> _mockHouseRuleMatcher;
-    private readonly Mock<IGenericTranslationService> _mockTranslationService;
     private readonly Mock<ILogger<AskQuestionQueryHandler>> _mockLogger;
     private readonly Mock<RrfFusionDomainService> _mockRrfService;
 
@@ -107,7 +105,6 @@ public class AskQuestionQueryHandlerPhase2Tests
         _mockResponseCache = new Mock<ISemanticResponseCache>();
         _mockEmbeddingService = new Mock<IEmbeddingService>();
         _mockHouseRuleMatcher = new Mock<IHouseRuleMatcher>();
-        _mockTranslationService = new Mock<IGenericTranslationService>();
         _mockLogger = new Mock<ILogger<AskQuestionQueryHandler>>();
 
         // Default: cache miss
@@ -118,81 +115,6 @@ public class AskQuestionQueryHandlerPhase2Tests
         _mockEmbeddingService
             .Setup(e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmbeddingResult { Success = true, Embeddings = new List<float[]> { new float[768] } });
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Test 1: ResponseLanguage triggers translation when it differs from Language
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_WithResponseLanguageDifferentFromLanguage_TranslatesAnswer()
-    {
-        // Arrange
-        var gameId = Guid.NewGuid();
-        const string originalAnswer = "The pawn moves forward one space.";
-        const string translatedAnswer = "Il pedone avanza di una casella.";
-
-        SetupDefaultMocksWithSearchResults(gameId, originalAnswer);
-
-        _mockHouseRuleMatcher
-            .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
-
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(originalAnswer, "en", "it", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(TranslationResult.CreateSuccess(translatedAnswer, "en", "it", 0.001m));
-
-        var query = new AskQuestionQuery(
-            GameId: gameId,
-            Question: "How does the pawn move?",
-            Language: "en",
-            ResponseLanguage: "it");
-
-        var handler = BuildHandler();
-
-        // Act
-        var result = await handler.Handle(query, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Answer.Should().Be(translatedAnswer);
-        _mockTranslationService.Verify(
-            t => t.TranslateGenericAsync(originalAnswer, "en", "it", It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Test 2: ResponseLanguage = null skips translation entirely
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_WithResponseLanguageNull_SkipsTranslation()
-    {
-        // Arrange
-        var gameId = Guid.NewGuid();
-        const string answer = "The pawn moves forward one space.";
-
-        SetupDefaultMocksWithSearchResults(gameId, answer);
-
-        _mockHouseRuleMatcher
-            .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
-
-        var query = new AskQuestionQuery(
-            GameId: gameId,
-            Question: "How does the pawn move?",
-            Language: "en",
-            ResponseLanguage: null);
-
-        var handler = BuildHandler();
-
-        // Act
-        var result = await handler.Handle(query, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Answer.Should().Be(answer);
-        _mockTranslationService.Verify(
-            t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -420,11 +342,6 @@ public class AskQuestionQueryHandlerPhase2Tests
             .Setup(m => m.FindMatchingHouseRuleAsync(gameId, userId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(houseRule);
 
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string text, string src, string tgt, CancellationToken _) =>
-                TranslationResult.CreateSuccess(text, src, tgt, 0m));
-
         string? capturedUserPrompt = null;
         _mockLlmService
             .Setup(s => s.GenerateAnswerAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()))
@@ -479,11 +396,6 @@ public class AskQuestionQueryHandlerPhase2Tests
         _mockHouseRuleMatcher
             .Setup(m => m.FindMatchingHouseRuleAsync(gameId, userId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(houseRule);
-
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string text, string src, string tgt, CancellationToken _) =>
-                TranslationResult.CreateSuccess(text, src, tgt, 0m));
 
         string? capturedSystemPrompt = null;
         _mockLlmService
@@ -918,11 +830,6 @@ public class AskQuestionQueryHandlerPhase2Tests
             .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string?)null);
 
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string text, string src, string tgt, CancellationToken _) =>
-                TranslationResult.CreateSuccess(text, src, tgt, 0m));
-
         string? capturedSystemPrompt = null;
         _mockLlmService
             .Setup(s => s.GenerateAnswerAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()))
@@ -962,11 +869,6 @@ public class AskQuestionQueryHandlerPhase2Tests
             .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("AgentMemory BC unavailable"));
 
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string text, string src, string tgt, CancellationToken _) =>
-                TranslationResult.CreateSuccess(text, src, tgt, 0m));
-
         var query = new AskQuestionQuery(
             GameId: gameId,
             Question: "How does the pawn move?",
@@ -991,88 +893,6 @@ public class AskQuestionQueryHandlerPhase2Tests
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once,
             "A warning should be logged when house rule lookup fails");
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Test 6: Translation service fails — original answer returned + warning logged
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_WhenTranslationFails_ReturnsOriginalAnswerWithWarning()
-    {
-        // Arrange
-        var gameId = Guid.NewGuid();
-        const string originalAnswer = "The pawn moves forward one space.";
-
-        SetupDefaultMocksWithSearchResults(gameId, originalAnswer);
-
-        _mockHouseRuleMatcher
-            .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
-
-        _mockTranslationService
-            .Setup(t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(TranslationResult.CreateFailure("en", "fr", "PROVIDER_ERROR", "LLM unreachable"));
-
-        var query = new AskQuestionQuery(
-            GameId: gameId,
-            Question: "How does the pawn move?",
-            Language: "en",
-            ResponseLanguage: "fr");
-
-        var handler = BuildHandler();
-
-        // Act
-        var result = await handler.Handle(query, TestContext.Current.CancellationToken);
-
-        // Assert: original answer preserved
-        result.Answer.Should().Be(originalAnswer);
-
-        // Warning was logged
-        _mockLogger.Verify(
-            x => x.Log(
-                LogLevel.Warning,
-                It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((o, _) => o.ToString()!.Contains("Translation failed")),
-                It.IsAny<Exception?>(),
-                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-            Times.Once,
-            "A warning should be logged when translation fails");
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // Test 7: ResponseLanguage same as Language — translation skipped (no-op)
-    // ─────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_WithResponseLanguageSameAsLanguage_SkipsTranslation()
-    {
-        // Arrange
-        var gameId = Guid.NewGuid();
-        const string answer = "The pawn moves forward one space.";
-
-        SetupDefaultMocksWithSearchResults(gameId, answer);
-
-        _mockHouseRuleMatcher
-            .Setup(m => m.FindMatchingHouseRuleAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string?)null);
-
-        var query = new AskQuestionQuery(
-            GameId: gameId,
-            Question: "How does the pawn move?",
-            Language: "en",
-            ResponseLanguage: "en"); // same as Language
-
-        var handler = BuildHandler();
-
-        // Act
-        var result = await handler.Handle(query, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Answer.Should().Be(answer);
-        _mockTranslationService.Verify(
-            t => t.TranslateGenericAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -1315,7 +1135,6 @@ public class AskQuestionQueryHandlerPhase2Tests
             _mockResponseCache.Object,
             _mockEmbeddingService.Object,
             _mockHouseRuleMatcher.Object,
-            _mockTranslationService.Object,
             // D7: use the real classifier (pure, stateless, no dependencies).
             new IntentClassifierService(),
             mechanicCardProvider ?? Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),

@@ -4,7 +4,6 @@ using Api.Extensions;
 using Api.Filters; // #4063: WithUtcDateTimeArguments
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.Infrastructure.Security;
 using Api.Logging;
 using Api.Middleware;
@@ -390,7 +389,6 @@ builder.Services.AddBggServices();
 builder.Services.AddQualityServices();
 
 // Libro Game AI Assistant: narrative + generic translation via OpenRouter (Issue #2.1)
-builder.Services.AddTranslationServices();
 
 // DDD-PHASE2: Authentication bounded context (repositories for CQRS handlers)
 builder.Services.AddAuthenticationContext();

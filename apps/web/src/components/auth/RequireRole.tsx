@@ -65,6 +65,15 @@ interface RequireRoleProps {
 }
 
 /**
+ * The login URL with the current page in `from`. #5354: path AND query — `/library/<id>?play=1`
+ * opens the «Chi gioca?» sheet, and without the query the user comes back to it closed.
+ */
+function loginRedirectUrl(unauthenticatedRedirect: string): string {
+  const currentPath = window.location.pathname + window.location.search;
+  return `${unauthenticatedRedirect}?from=${encodeURIComponent(currentPath)}`;
+}
+
+/**
  * Client Component that enforces role-based access control
  *
  * This component:
@@ -97,10 +106,7 @@ export function RequireRole({
 
         // Not authenticated
         if (!result.success || !result.user) {
-          // Preserve the current path in 'from' parameter
-          const currentPath = window.location.pathname;
-          const redirectUrl = `${unauthenticatedRedirect}?from=${encodeURIComponent(currentPath)}`;
-          router.replace(redirectUrl);
+          router.replace(loginRedirectUrl(unauthenticatedRedirect));
           return;
         }
 
@@ -126,10 +132,7 @@ export function RequireRole({
           error instanceof Error ? error : new Error(String(error)),
           { component: 'RequireRole' }
         );
-        // Preserve the current path in 'from' parameter
-        const currentPath = window.location.pathname;
-        const redirectUrl = `${unauthenticatedRedirect}?from=${encodeURIComponent(currentPath)}`;
-        router.replace(redirectUrl);
+        router.replace(loginRedirectUrl(unauthenticatedRedirect));
       }
     }
 

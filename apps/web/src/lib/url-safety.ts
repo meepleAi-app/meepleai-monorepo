@@ -22,9 +22,9 @@
 /**
  * Returns true only for safe same-origin relative URL paths.
  *
- * Safe: starts with `/`, does NOT start with `//`, does NOT contain `\\`,
- * does NOT contain `:` before the first `/`, does NOT start with whitespace,
- * does NOT contain ASCII control characters, does NOT double-encode to `//`.
+ * Safe: starts with a single `/`, does NOT start with `//` or `/\` (also once
+ * decoded, up to three times), has NO `:` in its path before the second `/`, does NOT
+ * contain ASCII control characters. The query and the fragment may contain `:`.
  */
 export function isSafeRelativeLink(link: string | null | undefined): boolean {
   if (typeof link !== 'string' || link.length === 0) return false;
@@ -63,9 +63,13 @@ export function isSafeRelativeLink(link: string | null | undefined): boolean {
   if (decoded.startsWith('//')) return false;
   if (decoded.startsWith('/\\')) return false;
 
-  // Reject scheme injection: any `:` before first `/` is suspicious
-  const firstSlash = link.indexOf('/', 1);
-  const firstColon = link.indexOf(':');
+  // Reject scheme injection: any `:` before first `/` is suspicious. Only the path counts: a
+  // `:` in the query or the fragment (`/discover?sort=date:desc`) cannot start a scheme, and
+  // since #5354 `?from=` carries the query of the page that was asked for.
+  const pathEnd = link.search(/[?#]/);
+  const path = pathEnd === -1 ? link : link.slice(0, pathEnd);
+  const firstSlash = path.indexOf('/', 1);
+  const firstColon = path.indexOf(':');
   if (firstColon !== -1 && (firstSlash === -1 || firstColon < firstSlash)) {
     return false;
   }

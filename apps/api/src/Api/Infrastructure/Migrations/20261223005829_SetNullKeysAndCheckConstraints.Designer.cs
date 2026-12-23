@@ -14,8 +14,8 @@ using Pgvector;
 namespace Api.Infrastructure.Migrations
 {
     [DbContext(typeof(MeepleAiDbContext))]
-    [Migration("20261223003450_RelaxMechanicAnalysisAuthorChecks")]
-    partial class RelaxMechanicAnalysisAuthorChecks
+    [Migration("20261223005829_SetNullKeysAndCheckConstraints")]
+    partial class SetNullKeysAndCheckConstraints
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -19461,7 +19461,7 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", "PrivateGame")
                         .WithMany("LibraryEntries")
                         .HasForeignKey("PrivateGameId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Api.Infrastructure.Entities.PdfDocumentEntity", "PdfDocument")
                         .WithMany()

@@ -676,7 +676,7 @@ namespace Api.Infrastructure.Migrations
             // #5515: i due vincoli chiedevano l'admin quando l'override o la soppressione sono applicati, e la UPDATE
             // qui sotto li violava (23514) su una riga di un admin già cancellato. Prima delle due UPDATE li si
             // rilassa: l'azione resta applicata senza autore. Lo stesso cambio lo porta la migrazione
-            // RelaxMechanicAnalysisAuthorChecks, per un database che avesse applicato la prima versione di questa.
+            // SetNullKeysAndCheckConstraints, per un database che avesse applicato la prima versione di questa.
             migrationBuilder.DropCheckConstraint(
                 name: "ck_mechanic_analyses_cost_cap_override_all_or_none",
                 table: "mechanic_analyses");

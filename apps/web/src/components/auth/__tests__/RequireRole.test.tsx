@@ -1,13 +1,28 @@
 /**
- * RequireRole — la destinazione che porta al login (#5354).
+ * RequireRole — chi entra, chi va al login, e quando il contenuto c'è.
  *
- * Quando la guardia lato client non trova una sessione, manda al login con la pagina chiesta nel
- * `from`. La query ne fa parte: `/library/<id>?play=1` apre il foglio «Chi gioca?», e senza la
- * query dopo il login si torna alla pagina del gioco a foglio chiuso.
+ * #5354: quando la guardia non trova una sessione, manda al login con la pagina chiesta nel `from`. La query ne fa
+ * parte: `/library/<id>?play=1` apre il foglio «Chi gioca?», e senza la query dopo il login si torna alla pagina del
+ * gioco a foglio chiuso.
+ *
+ * #5358: con l'utente già letto, il contenuto è nel primo render. Con Indietro, React esegue la navigazione dentro il
+ * `popstate`, e il browser rimette lo scroll subito dopo: se in quel momento la guardia mostra ancora l'attesa, la
+ * pagina è alta quanto la finestra e lo scroll torna a 0. La guardia legge l'utente da `useCurrentUser`, la query che
+ * `AuthProvider` tiene viva per tutta l'app; al montaggio la rilegge comunque.
+ *
+ * Il client è quello dell'app (`makeQueryClient`), non uno nudo: `useCurrentUser` dichiara da sé `refetchOnMount` e
+ * `staleTime`, e qui si prova che rilegge anche sotto le opzioni di produzione.
  */
 
+import type { ReactElement, ReactNode } from 'react';
+
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { userKeys } from '@/hooks/queries/useCurrentUser';
+import { makeQueryClient } from '@/lib/queryClient';
+import type { AuthUser } from '@/types/auth';
 
 const { replaceMock, getCurrentUserMock } = vi.hoisted(() => ({
   replaceMock: vi.fn(),
@@ -29,60 +44,159 @@ vi.mock('@/lib/logger', () => ({
 import { RequireRole } from '../RequireRole';
 
 const PAGE = '/library/g1?play=1';
+const LOGIN = `/login?from=${encodeURIComponent(PAGE)}`;
+const USER = { id: 'u1', email: 'u@example.com', role: 'User' } as AuthUser;
+const WAITING = 'Verifica autorizzazioni...';
+
+/** A read of `/auth/me` that never answers: what the guard shows before it, or without it. */
+const neverAnswers = () => new Promise(() => {});
+
+let client: QueryClient;
+
+function renderGuard(allowedRoles: string[], options: { known?: AuthUser | null } = {}) {
+  if (options.known !== undefined) client.setQueryData(userKeys.current(), options.known);
+  const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return render(
+    <RequireRole allowedRoles={allowedRoles}>
+      <p>contenuto</p>
+    </RequireRole>,
+    { wrapper }
+  );
+}
+
+beforeEach(() => {
+  replaceMock.mockReset();
+  getCurrentUserMock.mockReset();
+  client = makeQueryClient();
+  window.history.pushState({}, '', PAGE);
+});
+
+afterEach(() => {
+  client.clear();
+  window.history.pushState({}, '', '/');
+});
 
 describe('RequireRole — la query della pagina passa dal login (#5354)', () => {
-  beforeEach(() => {
-    replaceMock.mockReset();
-    getCurrentUserMock.mockReset();
-    window.history.pushState({}, '', PAGE);
-  });
-
-  afterEach(() => {
-    window.history.pushState({}, '', '/');
-  });
-
   it('senza sessione manda al login con percorso e query nel from', async () => {
-    getCurrentUserMock.mockResolvedValue({ success: false, user: null });
+    getCurrentUserMock.mockResolvedValue({ success: false, user: undefined });
 
-    render(
-      <RequireRole allowedRoles={['User']}>
-        <p>contenuto</p>
-      </RequireRole>
-    );
+    renderGuard(['User']);
 
     await waitFor(() => {
-      expect(replaceMock).toHaveBeenCalledWith(`/login?from=${encodeURIComponent(PAGE)}`);
+      expect(replaceMock).toHaveBeenCalledWith(LOGIN);
     });
     expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
   });
 
   it('se il controllo fallisce manda al login con percorso e query nel from', async () => {
-    getCurrentUserMock.mockRejectedValue(new Error('rete giù'));
-
-    render(
-      <RequireRole allowedRoles={['User']}>
-        <p>contenuto</p>
-      </RequireRole>
-    );
-
-    await waitFor(() => {
-      expect(replaceMock).toHaveBeenCalledWith(`/login?from=${encodeURIComponent(PAGE)}`);
+    // getCurrentUser never throws: a failed read comes back with `error`. useCurrentUser tries once more, a second
+    // later, before it gives up.
+    getCurrentUserMock.mockResolvedValue({
+      success: false,
+      error: { type: 'network', message: 'rete giù' },
     });
+
+    renderGuard(['User']);
+
+    await waitFor(
+      () => {
+        expect(replaceMock).toHaveBeenCalledWith(LOGIN);
+      },
+      { timeout: 4000 }
+    );
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
   });
 
   it('con una sessione e il ruolo giusto non manda da nessuna parte', async () => {
-    getCurrentUserMock.mockResolvedValue({
-      success: true,
-      user: { id: 'u1', email: 'u@example.com', role: 'User' },
-    });
+    getCurrentUserMock.mockResolvedValue({ success: true, user: USER });
 
-    render(
-      <RequireRole allowedRoles={['User']}>
-        <p>contenuto</p>
-      </RequireRole>
-    );
+    renderGuard(['User']);
 
     expect(await screen.findByText('contenuto')).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("RequireRole — con l'utente già letto il contenuto è nel primo render (#5358)", () => {
+  it('il contenuto è nel documento appena montata, senza l’attesa', () => {
+    getCurrentUserMock.mockImplementation(neverAnswers);
+
+    renderGuard(['User'], { known: USER });
+
+    // No await: the content is there in the commit of the mount, the one the browser restores the scroll after.
+    expect(screen.getByText('contenuto')).toBeInTheDocument();
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+  });
+
+  it('al montaggio rilegge comunque la sessione', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: true, user: USER });
+
+    renderGuard(['User'], { known: USER });
+
+    await waitFor(() => {
+      expect(getCurrentUserMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('se la rilettura dice che la sessione non c’è più, manda al login e toglie il contenuto', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: false, user: undefined });
+
+    renderGuard(['User'], { known: USER });
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith(LOGIN);
+    });
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
+  });
+
+  it('una rilettura fallita non butta fuori chi era già dentro', async () => {
+    getCurrentUserMock.mockResolvedValue({
+      success: false,
+      error: { type: 'network', message: 'rete giù' },
+    });
+
+    renderGuard(['User'], { known: USER });
+
+    // Both tries of useCurrentUser fail; the user TanStack has stays, as in AuthProvider (#4190).
+    await waitFor(
+      () => {
+        expect(getCurrentUserMock).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 4000 }
+    );
+    expect(screen.getByText('contenuto')).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('con il ruolo sbagliato il contenuto non si vede mai, e si va alla destinazione dei non autorizzati', async () => {
+    getCurrentUserMock.mockImplementation(neverAnswers);
+
+    renderGuard(['Admin'], { known: USER });
+
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith('/');
+    });
+  });
+
+  it('un anonimo già letto va al login senza vedere il contenuto', async () => {
+    getCurrentUserMock.mockImplementation(neverAnswers);
+
+    renderGuard(['User'], { known: null });
+
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith(LOGIN);
+    });
+  });
+
+  it('un SuperAdmin passa ogni ruolo', () => {
+    getCurrentUserMock.mockImplementation(neverAnswers);
+
+    renderGuard(['Admin'], { known: { ...USER, role: 'SuperAdmin' } as AuthUser });
+
+    expect(screen.getByText('contenuto')).toBeInTheDocument();
   });
 });

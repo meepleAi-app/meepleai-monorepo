@@ -3,11 +3,13 @@
  * Issue #4052: Verify RequireRole protection
  */
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import { vi, Mock } from 'vitest';
 
 import { getCurrentUser } from '@/actions/auth';
+import { makeQueryClient } from '@/lib/queryClient';
 
 import PrivateGamesPage from '../page';
 
@@ -33,6 +35,15 @@ vi.mock('../PrivateGamesClient', () => ({
 const mockGetCurrentUser = getCurrentUser as Mock;
 const mockUseRouter = useRouter as Mock;
 
+/** RequireRole reads the user through useCurrentUser (#5358): the page needs the app's QueryClient. */
+function renderPage() {
+  return render(
+    <QueryClientProvider client={makeQueryClient()}>
+      <PrivateGamesPage />
+    </QueryClientProvider>
+  );
+}
+
 describe('PrivateGamesPage', () => {
   const mockReplace = vi.fn();
 
@@ -47,7 +58,7 @@ describe('PrivateGamesPage', () => {
   it('should render RequireRole wrapper (shows loading initially)', () => {
     mockGetCurrentUser.mockReturnValue(new Promise(() => {}));
 
-    render(<PrivateGamesPage />);
+    renderPage();
 
     expect(screen.getByText('Verifica autorizzazioni...')).toBeInTheDocument();
   });
@@ -58,7 +69,7 @@ describe('PrivateGamesPage', () => {
       user: { id: '1', email: 'test@test.com', role: 'User' },
     });
 
-    render(<PrivateGamesPage />);
+    renderPage();
 
     expect(await screen.findByTestId('private-games-client')).toBeInTheDocument();
   });
@@ -69,7 +80,7 @@ describe('PrivateGamesPage', () => {
       user: undefined,
     });
 
-    render(<PrivateGamesPage />);
+    renderPage();
 
     await vi.waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith(expect.stringContaining('/login'));
@@ -82,7 +93,7 @@ describe('PrivateGamesPage', () => {
       user: { id: '1', email: 'admin@test.com', role: 'Admin' },
     });
 
-    render(<PrivateGamesPage />);
+    renderPage();
 
     expect(await screen.findByTestId('private-games-client')).toBeInTheDocument();
   });
@@ -93,7 +104,7 @@ describe('PrivateGamesPage', () => {
       user: { id: '1', email: 'editor@test.com', role: 'Editor' },
     });
 
-    render(<PrivateGamesPage />);
+    renderPage();
 
     expect(await screen.findByTestId('private-games-client')).toBeInTheDocument();
   });

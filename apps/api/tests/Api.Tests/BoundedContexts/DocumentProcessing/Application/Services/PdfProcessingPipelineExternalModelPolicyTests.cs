@@ -128,10 +128,12 @@ public sealed class PdfProcessingPipelineExternalModelPolicyTests : IDisposable
         VerifyRaptor(Times.Never());
     }
 
-    [Fact]
-    public async Task ProcessAsync_PublicPdfOfAPrivateGame_IsNotSentToRaptor()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the private game's PDF also carries the catalog game: it is still not the catalog's
+    public async Task ProcessAsync_PublicPdfOfAPrivateGame_IsNotSentToRaptor(bool alsoOnACatalogGame)
     {
-        var uploaderId = SeedPdf(GameKind.Private, "editor", isPublic: true);
+        var uploaderId = SeedPdf(GameKind.Private, "editor", isPublic: true, alsoOnACatalogGame);
 
         await ProcessAndExpectProcessedAsync(uploaderId);
 
@@ -162,10 +164,12 @@ public sealed class PdfProcessingPipelineExternalModelPolicyTests : IDisposable
         VerifyGraphRag(Times.Never());
     }
 
-    [Fact]
-    public async Task ProcessAsync_PublicPdfOfAPrivateGame_IsNotSentToGraphRag()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProcessAsync_PublicPdfOfAPrivateGame_IsNotSentToGraphRag(bool alsoOnACatalogGame)
     {
-        var uploaderId = SeedPdf(GameKind.Private, "editor", isPublic: true);
+        var uploaderId = SeedPdf(GameKind.Private, "editor", isPublic: true, alsoOnACatalogGame);
 
         await ProcessAndExpectProcessedAsync(uploaderId);
 
@@ -242,8 +246,10 @@ public sealed class PdfProcessingPipelineExternalModelPolicyTests : IDisposable
             .Select(c => c.RoleTags)
             .ToListAsync(TestContext.Current.CancellationToken);
 
+    /// <param name="alsoOnACatalogGame">For a private game's PDF: whether it also carries a catalog game's id. The data
+    /// allows both ids, and a PDF with a private game is not on the catalog (<c>PdfVisibility.IsOnCatalogGame</c>).</param>
     /// <returns>The uploader's id, which the cases pass as the user the pipeline runs for.</returns>
-    private Guid SeedPdf(GameKind game, string uploaderRole, bool isPublic)
+    private Guid SeedPdf(GameKind game, string uploaderRole, bool isPublic, bool alsoOnACatalogGame = false)
     {
         var uploaderId = Guid.NewGuid();
         _db.Users.Add(new UserEntity
@@ -258,7 +264,7 @@ public sealed class PdfProcessingPipelineExternalModelPolicyTests : IDisposable
         {
             Id = _pdfId,
             PrivateGameId = game == GameKind.Private ? Guid.NewGuid() : null,
-            SharedGameId = game == GameKind.Catalog ? Guid.NewGuid() : null,
+            SharedGameId = game == GameKind.Catalog || alsoOnACatalogGame ? Guid.NewGuid() : null,
             IsPublic = isPublic,
             FileName = "rules.pdf",
             FilePath = "/fake/path/rules.pdf",

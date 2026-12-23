@@ -275,8 +275,12 @@ vi.mock('@/lib/api', () => ({
 // ─── SessionAssistantPanel stub (#4238 A4) ────────────────────────────────────
 // The panel has its own tests; here only who gets it matters.
 vi.mock('@/components/features/session-live/assistant/SessionAssistantPanel', () => ({
-  SessionAssistantPanel: ({ sessionId }: { sessionId: string }) => (
-    <div data-slot="session-assistant-panel" data-session-id={sessionId} />
+  SessionAssistantPanel: ({ sessionId, gameId }: { sessionId: string; gameId?: string | null }) => (
+    <div
+      data-slot="session-assistant-panel"
+      data-session-id={sessionId}
+      data-game-id={gameId ?? ''}
+    />
   ),
 }));
 
@@ -2466,6 +2470,18 @@ describe('SessionLiveView — #4373: only the owner of the session gets the assi
 
     expect(panels(container).length).toBeGreaterThan(0);
     expect(panels(container)[0]).toHaveAttribute('data-session-id', 'session-abc-123');
+  });
+
+  // #4729: the panel leads to the upload of the game's PDF, so it needs the game of the session.
+  it('every panel gets the game of the session', () => {
+    useCurrentUserMock.mockReturnValue({ data: { id: OWNER_ID } });
+
+    const { container } = renderWithIntl(<SessionLiveView />);
+
+    expect(panels(container).length).toBeGreaterThan(0);
+    for (const panel of panels(container)) {
+      expect(panel).toHaveAttribute('data-game-id', 'game-00000001');
+    }
   });
 
   it('a host player who is not the owner does not get it', () => {

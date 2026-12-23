@@ -92,6 +92,12 @@ interface FakeBackendOptions {
    * Catan's card is reached by scrolling the list. Never opened: no route of the fake serves their pages.
    */
   readonly otherGames?: number;
+  /**
+   * The rulebook of the catalog game (#4729): `ready` (default) has its PDF read; `missing` has none, so the page of the
+   * game says «Regole da caricare» and the assistant of the started game says it cannot answer on the rules. The
+   * private game has no PDF in either case.
+   */
+  readonly rules?: 'ready' | 'missing';
 }
 
 /**
@@ -138,6 +144,8 @@ class FakeBackend {
 
   private readonly inLibrary: boolean;
   private readonly otherGames: number;
+  /** The catalog game has its rulebook read (`FakeBackendOptions.rules`); never the private one. */
+  private readonly rulesReady: boolean;
 
   constructor(
     private readonly scenario: Scenario,
@@ -145,6 +153,7 @@ class FakeBackend {
   ) {
     this.inLibrary = options.inLibrary ?? true;
     this.otherGames = options.otherGames ?? 0;
+    this.rulesReady = scenario === 'catalog' && (options.rules ?? 'ready') === 'ready';
   }
 
   /**
@@ -398,7 +407,7 @@ class FakeBackend {
         availability: { enabled: true, code: null },
         messages: [],
         proposals: [],
-        rulesLoaded: this.scenario === 'catalog' ? true : null,
+        rulesLoaded: this.scenario === 'catalog' ? this.rulesReady : null,
       });
     }
     if (at('GET', `/api/v1/live-sessions/${SESSION_ID}/stream`)) {
@@ -458,7 +467,7 @@ class FakeBackend {
           false
         )
       ),
-      ...(this.inLibrary ? [game(GAME_ID, false, 'Catan', 'Bosco', 3, 4, true)] : []),
+      ...(this.inLibrary ? [game(GAME_ID, false, 'Catan', 'Bosco', 3, 4, this.rulesReady)] : []),
     ];
   }
 
@@ -551,7 +560,7 @@ class FakeBackend {
 
   /** Catan has its rules ready; the private game has no PDF. */
   private rulesStatus() {
-    return this.scenario === 'catalog'
+    return this.rulesReady
       ? {
           status: 'Completed',
           progress: 100,
@@ -572,7 +581,7 @@ class FakeBackend {
 
   /** `PdfDocumentDto`, in the shape the server sends (`documentsClient.test.ts`, #4356). */
   private documents() {
-    return this.scenario === 'catalog'
+    return this.rulesReady
       ? [
           {
             id: '6b5d4c3e-2f1a-4b0c-9d8e-7f6a5b4c3d2e',
@@ -631,6 +640,16 @@ async function seatAndStart(page: Page, scoring: string): Promise<void> {
 
   await sheet.getByRole('button', { name: 'Inizia la partita' }).click();
 }
+
+/**
+ * The empty assistant of a game just started, and its notice that the game has no rulebook ready (#4729). The live page
+ * reads its words from the catalogue, in the language of the browser (`en-US` in this config), so they match both; and
+ * it mounts the panel twice, for the phone and for the desktop, one of them hidden: the visible one is the one read.
+ */
+const ASSISTANT_EMPTY =
+  /Dimmi un punteggio o chiedimi a chi tocca|Tell me a score or ask whose turn it is/;
+const RULES_MISSING = '[data-slot="session-assistant-rules-missing"]';
+const visibleRulesMissing = (page: Page) => page.locator(RULES_MISSING).filter({ visible: true });
 
 /**
  * The paths the page goes through from now on (the main frame, history navigations included), a path repeated in a row
@@ -720,6 +739,35 @@ test.describe('from the library to a started game, on the phone (#5315)', () => 
 
     await page.getByRole('button', { name: 'Gioca adesso' }).click();
     await playFromTheSheet(page, backend, 'catalog');
+    // With the rulebook read, the assistant says nothing about it (#4729).
+    await expect(page.getByText(ASSISTANT_EMPTY).filter({ visible: true })).toBeVisible();
+    await expect(page.locator(RULES_MISSING)).toHaveCount(0);
+  });
+
+  // #4729: a game without a rulebook starts all the same, and the assistant of the game says what it cannot do, with
+  // the way to the upload: the documents of the game, where the page of the game sends too.
+  test('a catalog game without a rulebook: it starts, and the assistant says so, with the way to the upload', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog', { rules: 'missing' });
+    await backend.install(page);
+    await page.goto(`/library/${GAME_ID}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Regole da caricare' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Gioca adesso' }).click();
+    await playFromTheSheet(page, backend, 'catalog');
+
+    const notice = visibleRulesMissing(page);
+    await expect(notice).toBeVisible();
+    await expect(notice).toHaveAttribute('role', 'status');
+    await expect(notice).toContainText(
+      /non posso rispondere sulle regole|cannot answer rules questions/
+    );
+    await expect(
+      notice.getByRole('link', { name: /Carica il PDF delle regole|Upload the rules PDF/ })
+    ).toHaveAttribute('href', `/library/${GAME_ID}/kb`);
   });
 
   test('a private game without a PDF: the same sheet, the game by its private id, scored in «Punti»', async ({

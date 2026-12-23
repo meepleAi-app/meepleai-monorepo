@@ -16,6 +16,7 @@ import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, RateLimitError } from '@/lib/api/core/errors';
+import { makeQueryClient } from '@/lib/queryClient';
 import type {
   AssistantProposalDto,
   AssistantTurnEvent,
@@ -75,8 +76,10 @@ function flattenMessages(obj: Record<string, unknown>, prefix = ''): Record<stri
 
 const FLAT_IT = flattenMessages(itMessages as Record<string, unknown>);
 
-function renderPanel() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPanel(
+  props: { gameId?: string | null } = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -86,7 +89,7 @@ function renderPanel() {
       </QueryClientProvider>
     );
   }
-  return render(<SessionAssistantPanel sessionId="live-1" />, { wrapper: Wrapper });
+  return render(<SessionAssistantPanel sessionId="live-1" {...props} />, { wrapper: Wrapper });
 }
 
 function deferred<T>() {
@@ -514,6 +517,62 @@ describe('SessionAssistantPanel — game without a rulebook (#4729)', () => {
     expect(rulesNotice()).toHaveTextContent(/non c'è ancora un regolamento pronto/i);
     expect(rulesNotice()).toHaveTextContent(/non posso rispondere sulle regole/i);
     expect(rulesNotice()).toHaveTextContent(/indicizzazione/i);
+  });
+
+  // #4729: «Carica il PDF dalla scheda del gioco» pointed at a page without a way there. The notice now leads to the
+  // upload of the game's PDFs, the place the page of the game sends to (`GamePageLinks.upload`).
+  it('leads to the upload of the PDF of the game', async () => {
+    getAssistant.mockResolvedValue(panel({ rulesLoaded: false }));
+    renderPanel({ gameId: 'game-1' });
+
+    await waitFor(() => expect(rulesNotice()).not.toBeNull());
+    const link = within(rulesNotice() as HTMLElement).getByRole('link', {
+      name: 'Carica il PDF delle regole',
+    });
+    expect(link).toHaveAttribute('href', '/library/game-1/kb');
+    expect(rulesNotice()).not.toHaveTextContent(/scheda del gioco/i);
+  });
+
+  // #4729: the link leaves the live page, and the host comes back after the upload. With the app's defaults
+  // (`refetchOnMount: false`, five minutes of `staleTime`) the panel would keep the notice it had, for a PDF that may
+  // now be ready. A plain `new QueryClient()` refetches on mount and cannot see this: these two use `makeQueryClient`.
+  describe('coming back to the game, with the defaults of the app', () => {
+    it('while the notice is up, the panel reads the rules again', async () => {
+      const client = makeQueryClient();
+      getAssistant.mockResolvedValue(panel({ rulesLoaded: false }));
+      const first = renderPanel({ gameId: 'game-1' }, client);
+      await waitFor(() => expect(rulesNotice()).not.toBeNull());
+      first.unmount();
+
+      getAssistant.mockResolvedValue(panel({ rulesLoaded: true }));
+      renderPanel({ gameId: 'game-1' }, client);
+
+      await waitFor(() => expect(getAssistant).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(rulesNotice()).toBeNull());
+    });
+
+    it('with the rules ready, it keeps what it has: no second read', async () => {
+      const client = makeQueryClient();
+      getAssistant.mockResolvedValue(panel({ rulesLoaded: true }));
+      const first = renderPanel({ gameId: 'game-1' }, client);
+      await screen.findByText('Ecco la proposta.');
+      first.unmount();
+
+      renderPanel({ gameId: 'game-1' }, client);
+
+      await screen.findByText('Ecco la proposta.');
+      expect(getAssistant).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('without the id of the game it still says what is missing, with no link to nowhere', async () => {
+    getAssistant.mockResolvedValue(panel({ rulesLoaded: false }));
+    renderPanel({ gameId: null });
+
+    await waitFor(() => expect(rulesNotice()).not.toBeNull());
+    expect(rulesNotice()).toHaveTextContent(/non posso rispondere sulle regole/i);
+    expect(within(rulesNotice() as HTMLElement).queryByRole('link')).toBeNull();
+    expect(rulesNotice()).not.toHaveTextContent(/scheda del gioco/i);
   });
 
   it('says nothing when the game has a rulebook', async () => {

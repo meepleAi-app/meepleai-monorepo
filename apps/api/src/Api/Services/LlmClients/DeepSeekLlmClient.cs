@@ -50,6 +50,13 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
     /// </summary>
     public bool IsLocal => false;
 
+    /// <summary>
+    /// #5476 D1: the selector never adds it to a fallback by itself. What still names it is listed on
+    /// <see cref="ILlmClient.RequiresExplicitChoice"/>: until the defaults change (#5476, second PR of 1/3), the Balanced
+    /// strategy and the mechanic extractor do.
+    /// </summary>
+    public bool RequiresExplicitChoice => true;
+
     public DeepSeekLlmClient(
         IHttpClientFactory httpClientFactory,
         IServiceScopeFactory scopeFactory,

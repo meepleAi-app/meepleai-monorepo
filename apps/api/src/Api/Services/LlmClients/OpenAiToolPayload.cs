@@ -15,7 +15,8 @@ internal static class OpenAiToolPayload
         IReadOnlyList<LlmToolDefinition> tools,
         double temperature,
         int maxTokens,
-        bool disableThinking = false)
+        bool disableThinking = false,
+        bool openRouterDataPolicy = false)
     {
         var payload = new Dictionary<string, object>(StringComparer.Ordinal)
         {
@@ -32,6 +33,12 @@ internal static class OpenAiToolPayload
         if (disableThinking)
         {
             DisableThinking(payload);
+        }
+
+        // #5476: le preferenze di instradamento di OpenRouter; DeepSeek non le riceve.
+        if (openRouterDataPolicy)
+        {
+            OpenRouterDataPolicy.Apply(payload);
         }
 
         if (tools.Count > 0)

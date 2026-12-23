@@ -57,7 +57,7 @@ public sealed class LlmClientLocalityTests
     /// una dipendenza che qui manca fa fallire il test, e la dipendenza va aggiunta qui. Un client che decidesse la
     /// località dalla configurazione va provato anche con quella.
     /// </summary>
-    private static ServiceProvider Dependencies()
+    internal static ServiceProvider Dependencies()
     {
         var services = new ServiceCollection();
         services.AddLogging();

@@ -99,6 +99,12 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     public Guid? CostCapOverrideBy { get; private set; }
     public string? CostCapOverrideReason { get; private set; }
 
+    /// <summary>
+    /// #5515: l'override del tetto è applicato quando ha un'ora. <see cref="CostCapOverrideBy"/> non lo dice: la sua
+    /// chiave verso users è SET NULL, e l'override di un admin che ha cancellato l'account resta, senza autore.
+    /// </summary>
+    public bool IsCostCapOverridden => CostCapOverrideAt is not null;
+
     // === T5 takedown kill-switch ===
 
     public bool IsSuppressed { get; private set; }

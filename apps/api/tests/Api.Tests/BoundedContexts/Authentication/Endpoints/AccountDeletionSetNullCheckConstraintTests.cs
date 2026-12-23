@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text.Json;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -16,24 +18,31 @@ using Xunit;
 namespace Api.Tests.BoundedContexts.Authentication.Endpoints;
 
 /// <summary>
-/// #5515: <c>mechanic_analyses.suppressed_by</c> e <c>mechanic_analyses.cost_cap_override_by</c> hanno una chiave
-/// <c>SET NULL</c> verso <c>users</c>: l'analisi resta, senza l'admin del takedown o dell'override. I due check constraint
-/// della tabella chiedevano però l'autore quando la soppressione o l'override sono applicati, e la cancellazione di
-/// quell'admin si fermava con 23514. Qui un admin ha soppresso un'analisi e ne ha alzato il tetto di costo di un'altra, e
-/// le due strade di cancellazione devono riuscire lasciando le due azioni applicate, senza autore.
+/// #5515: una chiave <c>SET NULL</c> porta a <c>NULL</c> la colonna quando la riga a cui punta se ne va, e un check
+/// constraint che chiede quella colonna rifiuta la <c>UPDATE</c> con 23514: la cancellazione dell'account si ferma.
+/// Qui, per ogni caso che il gate <c>SetNullColumnCheckConstraintArchitectureTests</c> ha trovato, le due strade di
+/// cancellazione (<c>DELETE /users/me</c> e <c>DELETE /admin/users/{id}</c>) devono riuscire.
 /// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item><c>mechanic_analyses.suppressed_by</c> e <c>cost_cap_override_by</c> (chiavi della 1/3): l'admin che ha
+/// soppresso un'analisi o ne ha alzato il tetto di costo se ne va, e le due azioni restano applicate, senza autore.</item>
+/// <item><c>user_library_entries.private_game_id</c>: il gioco privato se ne va con il suo proprietario, e la voce di
+/// libreria che lo nomina non può restare senza gioco (<c>CK_UserLibraryEntry_GameSource</c>).</item>
+/// </list>
+/// </remarks>
 [Collection("Integration-GroupB")]
 [Trait("Category", TestCategories.Integration)]
 [Trait("Dependency", "PostgreSQL")]
 [Trait("BoundedContext", "Authentication")]
 [Trait("Issue", "5515")]
-public sealed class AccountDeletionMechanicAnalysisAuthorTests
+public sealed class AccountDeletionSetNullCheckConstraintTests
     : IClassFixture<AccountDeletionHostFixture>, IAsyncLifetime
 {
     private readonly AccountDeletionHostFixture _hostFixture;
     private WebApplicationFactory<Program> _factory = null!;
 
-    public AccountDeletionMechanicAnalysisAuthorTests(AccountDeletionHostFixture hostFixture)
+    public AccountDeletionSetNullCheckConstraintTests(AccountDeletionHostFixture hostFixture)
     {
         _hostFixture = hostFixture;
     }
@@ -117,6 +126,82 @@ public sealed class AccountDeletionMechanicAnalysisAuthorTests
         status.GetProperty("costCapOverrideApplied").GetBoolean().Should().BeTrue(
             "the override is still applied: the state is read from when it happened, not from who did it");
         status.GetProperty("costCapOverrideBy").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Theory]
+    [InlineData(DeletionPath.Self)]
+    [InlineData(DeletionPath.FromTheAdminPanel)]
+    public async Task DeletingAUserWithAPrivateGameInTheLibrary_TakesBothAway(DeletionPath path)
+    {
+        // AddPrivateGame mette il gioco nella libreria del proprietario: ogni utente con un gioco privato ha questa riga.
+        var (departing, departingToken) = await WithDbAsync(db => TestSessionHelper.CreateUserSessionAsync(db));
+        var (_, adminToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
+        var privateGameId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        await WithDbAsync(async db =>
+        {
+            db.PrivateGames.Add(new PrivateGameEntity
+            {
+                Id = privateGameId,
+                OwnerId = departing,
+                Title = "Il gioco di casa",
+                MinPlayers = 2,
+                MaxPlayers = 4,
+                Source = PrivateGameSource.Manual,
+            });
+            db.UserLibraryEntries.Add(new UserLibraryEntryEntity
+            {
+                Id = entryId,
+                UserId = departing,
+                PrivateGameId = privateGameId,
+            });
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        await ShouldHaveDeletedAsync(await DeleteAsync(path, departing, departingToken, adminToken), departing);
+
+        (await WithDbAsync(db => db.PrivateGames.IgnoreQueryFilters().AnyAsync(g => g.Id == privateGameId, Ct)))
+            .Should().BeFalse("the private game goes with its owner");
+        (await WithDbAsync(db => db.UserLibraryEntries.IgnoreQueryFilters().AnyAsync(e => e.Id == entryId, Ct)))
+            .Should().BeFalse("the library entry goes with its game and its user");
+    }
+
+    [Fact]
+    public async Task DeletingAPrivateGameRow_TakesItsLibraryEntryAlong()
+    {
+        // The test above passes because Postgres happens to run the cascade users → user_library_entries before
+        // users → private_games: the order of the two triggers, that is of the two keys' creation. Deleting the game
+        // row alone shows the key without that luck. With SET NULL the entry would stay without a game, which
+        // CK_UserLibraryEntry_GameSource refuses (23514): the only rule the check admits is CASCADE.
+        var (owner, _) = await WithDbAsync(db => TestSessionHelper.CreateUserSessionAsync(db));
+        var privateGameId = Guid.NewGuid();
+        var entryId = Guid.NewGuid();
+        await WithDbAsync(async db =>
+        {
+            db.PrivateGames.Add(new PrivateGameEntity
+            {
+                Id = privateGameId,
+                OwnerId = owner,
+                Title = "Il gioco di casa",
+                MinPlayers = 2,
+                MaxPlayers = 4,
+                Source = PrivateGameSource.Manual,
+            });
+            db.UserLibraryEntries.Add(new UserLibraryEntryEntity { Id = entryId, UserId = owner, PrivateGameId = privateGameId });
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        await using (var connection = new NpgsqlConnection(_hostFixture.CurrentConnectionString))
+        {
+            await connection.OpenAsync(Ct);
+            await using var delete = new NpgsqlCommand("DELETE FROM private_games WHERE id = @id", connection);
+            delete.Parameters.AddWithValue("id", privateGameId);
+            var act = async () => await delete.ExecuteNonQueryAsync(Ct);
+            await act.Should().NotThrowAsync("a library entry cannot stay without its game");
+        }
+
+        (await WithDbAsync(db => db.UserLibraryEntries.IgnoreQueryFilters().AnyAsync(e => e.Id == entryId, Ct)))
+            .Should().BeFalse("the entry goes with its game");
     }
 
     // ---- seeding ----

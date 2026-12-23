@@ -82,7 +82,9 @@ internal sealed class GetMechanicAnalysisStatusQueryHandler
             TotalTokensUsed: analysis.TotalTokensUsed,
             EstimatedCostUsd: analysis.EstimatedCostUsd,
             CostCapUsd: analysis.CostCapUsd,
-            CostCapOverrideApplied: analysis.CostCapOverrideBy is not null,
+            // #5515: dall'ora, non dall'autore: la chiave di cost_cap_override_by è SET NULL, e l'override di un admin
+            // che ha cancellato l'account resta applicato.
+            CostCapOverrideApplied: analysis.CostCapOverrideAt is not null,
             CostCapOverrideAt: analysis.CostCapOverrideAt,
             CostCapOverrideBy: analysis.CostCapOverrideBy,
             CostCapOverrideReason: analysis.CostCapOverrideReason,

@@ -15,7 +15,11 @@ public class SessionCheckpoint
     public string Name { get; private set; } = string.Empty;
 
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
-    public Guid CreatedBy { get; private set; }
+    /// <summary>
+    /// Chi l'ha salvato. #5515: <c>null</c> quando quel giocatore ha cancellato l'account (chiave SET NULL verso users):
+    /// il checkpoint resta alla sessione. Un checkpoint nuovo ha sempre l'autore (<see cref="Create"/>).
+    /// </summary>
+    public Guid? CreatedBy { get; private set; }
     public string SnapshotData { get; private set; } = "{}";
     public int DiaryEventCount { get; private set; }
     public bool IsDeleted { get; private set; }

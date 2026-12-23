@@ -113,6 +113,22 @@ internal class RoleClassifierService : IRoleClassifierService
         return results;
     }
 
+    public Task<IReadOnlyList<GameBookRole>> ClassifyByHeadingsAsync(
+        IReadOnlyList<ChunkInput> chunks,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(chunks);
+
+        var results = new GameBookRole[chunks.Count];
+        for (var i = 0; i < chunks.Count; i++)
+        {
+            var role = ApplyRules(chunks[i].HeadingPath);
+            results[i] = role == GameBookRole.None ? GameBookRole.RulesReference : role;
+        }
+
+        return Task.FromResult<IReadOnlyList<GameBookRole>>(results);
+    }
+
     private static GameBookRole ApplyRules(string headingPath)
     {
         if (string.IsNullOrWhiteSpace(headingPath))

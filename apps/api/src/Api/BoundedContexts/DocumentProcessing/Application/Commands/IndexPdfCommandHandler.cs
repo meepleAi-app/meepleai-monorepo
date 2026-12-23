@@ -119,8 +119,9 @@ internal class IndexPdfCommandHandler : ICommandHandler<IndexPdfCommand, Indexin
             // Previously classification ran only in SaveTextChunksToPostgresAsync (after the vector
             // COPY), leaving pgvector_embeddings.role_tags at 0 — so the vector-arm role-match boost
             // (hybrid + semantic) had no data. Classifier faults degrade to None per chunk.
+            // #5477: the model only for a public PDF's chunks (ADR-101 §12).
             var chunkRoles = await TextChunkRoleClassifier
-                .ClassifyRolesAsync(_roleClassifier, documentChunks!, _logger, cancellationToken)
+                .ClassifyRolesAsync(_roleClassifier, documentChunks!, pdf.IsPublic, _logger, cancellationToken)
                 .ConfigureAwait(false);
 
             // #4384: every chunk gets its id here, so the pgvector row and the text_chunks row of the

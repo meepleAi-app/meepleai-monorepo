@@ -292,10 +292,12 @@ public sealed class GraphRagExtractionTests : IDisposable
         };
         _db.SharedGames.Add(game);
 
+        // #5477: public, so its text may go to the entity extractor's model.
         var pdfDoc = new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
             SharedGameId = _gameId,
+            IsPublic = true,
             FileName = "Catan Rules.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",

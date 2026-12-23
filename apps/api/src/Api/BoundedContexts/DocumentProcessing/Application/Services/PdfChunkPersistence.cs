@@ -14,7 +14,8 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Services;
 
 /// <summary>
 /// #4395: il salvataggio dei passaggi e delle righe vettoriali di un PDF, comune ai due caricamenti
-/// fatti in processo (<c>/ingest/pdf</c> e <c>/ingest/pdf/chunked/complete</c>).
+/// fatti in processo (<c>/ingest/pdf</c> e <c>/ingest/pdf/chunked/complete</c>). Oggi ci passa solo il
+/// primo: il caricamento a pezzi mette il PDF in coda alla pipeline (<c>EnqueuePdfCommand</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -99,7 +100,10 @@ internal static class PdfChunkPersistence
         // Phase D4: role_tags is populated on insert, so the pgvector rows can copy it. Classified here, before
         // the transaction: the classifier may call an LLM for every chunk, and neither the open transaction nor a
         // retry of it should wait for, or repeat, that (same rule as the queued pipeline, #4660).
-        var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(roleClassifier, chunks, logger, cancellationToken)
+        // #5477: the model only for a public PDF's chunks (ADR-101 §12). The /ingest/pdf uploads processed here are born
+        // private: a user's upload on a catalog game, and every private game's (a staff upload on a catalog game is
+        // queued, and so are the rulebook and the chunked uploads).
+        var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(roleClassifier, chunks, pdfDoc.IsPublic, logger, cancellationToken)
             .ConfigureAwait(false);
 
         try

@@ -210,6 +210,13 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
                     "RebuildRaptor job {JobId}: error rebuilding PDF {PdfId} — continuing",
                     jobId, pdfId);
             }
+            finally
+            {
+                // #5477: a failed save leaves its rows in the tracker (the new summaries Added, the stale ones Deleted),
+                // and the next PDF's save would send them again and fail too. Nothing tracked outlives one PDF: the ids
+                // and the chunk texts are plain values, read with AsNoTracking.
+                _db.ChangeTracker.Clear();
+            }
         }
 
         _logger.LogInformation(

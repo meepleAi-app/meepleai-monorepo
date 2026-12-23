@@ -194,9 +194,11 @@ public sealed class RaptorPipelineIntegrationTests : IDisposable
         // Arrange — PDF without PrivateGameId or SharedGameId.
         // Without a games-table peer, RAPTOR.RaptorSummaries.GameId would
         // violate FK_RaptorSummaries_games_GameId, so the pipeline must skip.
+        // Public (#5477), so the missing game is the only reason to skip.
         var pdfDoc = new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
+            IsPublic = true,
             FileName = "test.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",
@@ -236,10 +238,12 @@ public sealed class RaptorPipelineIntegrationTests : IDisposable
         // Arrange — SharedGame PDF whose SharedGameId has NO matching games row.
         // Reproduces the FK violation observed during Nanolith dogfood seed:
         // FK_RaptorSummaries_games_GameId would fail at SaveChangesAsync.
+        // Public (#5477), so the missing game is the only reason to skip.
         var sharedGameId = Guid.NewGuid();
         var pdfDoc = new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
+            IsPublic = true,
             FileName = "test.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",
@@ -302,12 +306,13 @@ public sealed class RaptorPipelineIntegrationTests : IDisposable
 
     private PdfDocumentEntity SeedPdfDocument(string state)
     {
-        // Use PrivateGameId so PdfGameIdResolver returns _gameId directly without a games-table lookup.
-        // SharedGameId path is exercised by dedicated tests below.
+        // #5477: a public PDF of a catalog game, the only kind RAPTOR sends to the model: its summaries point to
+        // shared_games, and the text of a PDF that is not public stays in the system.
         var pdfDoc = new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
-            PrivateGameId = _gameId,
+            SharedGameId = _gameId,
+            IsPublic = true,
             FileName = "test.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",

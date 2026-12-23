@@ -74,6 +74,17 @@ describe('border-border-* utilities (#5352)', () => {
     }
   });
 
+  it('no brace inside @theme inline but the opening one, comments included', () => {
+    // `components/ui/entity-tokens.test.ts` ends the block at its first `}`: the comment of #5352 quoted the base rule
+    // `* { border-color: … }`, and that test stopped seeing every --color-entity-* after it (shard 3/4 of PR #5572).
+    // On the file as it is: GLOBALS has its comments taken out, and a guard on it would see nothing.
+    const raw = readFileSync(join(STYLES, 'globals.css'), 'utf8');
+    const start = raw.indexOf('@theme inline {');
+    const body = raw.slice(raw.indexOf('{', start) + 1, raw.indexOf('\n}', start));
+    expect(body).toContain('--color-entity-game:');
+    expect(body).not.toMatch(/[{}]/);
+  });
+
   it('--border-strong and --border-light are the canonical ones, in both themes, and globals.css does not redefine them', () => {
     // A redefinition in globals.css loses on <html> (`:root[data-theme=…]` is more specific) but wins inside a nested
     // dark scope such as the admin shell, where `[data-theme="dark"]` ties and globals.css comes later: there the

@@ -541,8 +541,9 @@
      an invalid colour, and every border-border fell back to currentColor, the colour of the text. */
   --color-border: var(--border);
   /* #5352: an utility exists only for a variable of @theme. Without these two lines border-border-strong and
-     border-border-light produced no CSS, and the border fell back to the base `* { border-color: var(--border) }`.
-     Both are canonical rgba() (design-tokens-canonical.css), read directly as --border is. */
+     border-border-light produced no CSS, and the border fell back to the base rule, border-color: var(--border) on
+     every element. Both are canonical rgba() (design-tokens-canonical.css), read directly as --border is. No braces in
+     a comment here: components/ui/entity-tokens.test.ts ends this block at its first closing brace. */
   --color-border-strong: var(--border-strong);
   --color-border-light: var(--border-light);
   --color-input: hsl(var(--input));

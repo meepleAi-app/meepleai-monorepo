@@ -51,8 +51,8 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
     public bool IsLocal => false;
 
     /// <summary>
-    /// #5476 D1: off the default destinations until it is measured, so the automatic fallback never picks it. A model id,
-    /// an active catalog row or <c>AI:FallbackChain</c> that names it still reaches it.
+    /// #5476 D1: off the default destinations until it is measured, so the selector never adds it by itself. What still
+    /// reaches it is listed on <see cref="ILlmClient.RequiresExplicitChoice"/>.
     /// </summary>
     public bool RequiresExplicitChoice => true;
 

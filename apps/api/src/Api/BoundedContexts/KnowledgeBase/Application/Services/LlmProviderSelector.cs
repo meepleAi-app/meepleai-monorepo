@@ -364,20 +364,19 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
             _logger.LogError(ex, "Failed to query active models from DB, falling back to config");
         }
 
-        if (order.Count == 0)
-        {
-            var configuredFallback = _aiSettings.Value.FallbackChain?
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .ToList();
+        // #5476 D1: AI:FallbackChain follows the catalog even when the catalog is not empty, as the operations manual
+        // describes. It is one of the choices that reach a client which the append below leaves out.
+        var configuredFallback = _aiSettings.Value.FallbackChain?
+            .Where(p => !string.IsNullOrWhiteSpace(p) && !order.Contains(p, StringComparer.OrdinalIgnoreCase))
+            .ToList();
 
-            if ((configuredFallback?.Count ?? 0) > 0)
-            {
-                order.AddRange(configuredFallback!);
-            }
+        if ((configuredFallback?.Count ?? 0) > 0)
+        {
+            order.AddRange(configuredFallback!);
         }
 
-        // #5476 D1: every registered client joins the fallback by itself, except one that has to be chosen. The catalog
-        // and AI:FallbackChain above are such choices.
+        // #5476 D1: every other registered client joins the fallback by itself, except one that has to be chosen. The
+        // catalog and AI:FallbackChain above are such choices.
         order.AddRange(_clients
             .Where(c => !c.RequiresExplicitChoice)
             .Select(c => c.ProviderName)

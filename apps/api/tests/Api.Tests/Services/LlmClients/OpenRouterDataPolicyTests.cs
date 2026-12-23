@@ -21,11 +21,13 @@ namespace Api.Tests.Services.LlmClients;
 /// preferenze OpenRouter non instrada verso un endpoint che non le rispetta: se non ne trova, rifiuta la richiesta.
 /// </summary>
 /// <remarks>
-/// Il criterio è il corpo che arriva al gestore HTTP, non il costruttore della richiesta: si chiama ogni metodo di
-/// <see cref="ILlmClient"/> che manda un corpo. <see cref="EveryMethodOfTheInterface_IsCalledHereOrDeclaredWithoutBody"/>
-/// tiene l'elenco completo: un metodo nuovo dell'interfaccia lo fa fallire finché qui non ha una riga. DeepSeek
-/// condivide con OpenRouter la chat con strumenti (<see cref="OpenAiToolPayload"/>), quindi lo stesso elenco prova
-/// anche il verso opposto: le preferenze di OpenRouter non vanno a DeepSeek.
+/// Il criterio è il corpo che arriva al gestore HTTP, non il costruttore della richiesta: si chiama ogni metodo che
+/// manda un corpo, di ogni interfaccia che un client implementa (<see cref="ILlmClient"/> e, per DeepSeek,
+/// <see cref="ILlmReasoningSwitch"/>, il suo percorso delle risposte).
+/// <see cref="EveryMethodOfTheClientInterfaces_IsCalledHereOrDeclaredWithoutBody"/> tiene l'elenco completo: un metodo
+/// nuovo, o un'interfaccia nuova di un client, lo fa fallire finché qui non ha una riga. DeepSeek condivide con OpenRouter
+/// <see cref="OpenAiToolPayload"/> (la chat con strumenti e lo spegnimento del ragionamento), quindi la seconda teoria
+/// prova il verso opposto su ogni suo metodo: le preferenze di OpenRouter non gli arrivano.
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -38,34 +40,42 @@ public sealed class OpenRouterDataPolicyTests
     private static readonly JsonElement ToolSchema =
         JsonDocument.Parse("""{"type":"object","properties":{"giocatore":{"type":"string"}}}""").RootElement;
 
-    /// <summary>Ogni metodo dell'interfaccia che manda un corpo, con una chiamata che arriva alla richiesta HTTP.</summary>
-    private static readonly IReadOnlyDictionary<string, Func<ILlmClient, string, CancellationToken, Task>> Calls =
-        new Dictionary<string, Func<ILlmClient, string, CancellationToken, Task>>(StringComparer.Ordinal)
+    /// <summary>
+    /// Ogni metodo che manda un corpo, con una chiamata che arriva alla richiesta HTTP. La chiave porta l'interfaccia:
+    /// una teoria esegue solo le righe delle interfacce che il suo client implementa.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<object, string, CancellationToken, Task>> Calls =
+        new Dictionary<string, Func<object, string, CancellationToken, Task>>(StringComparer.Ordinal)
         {
-            ["GenerateCompletionAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                client.GenerateCompletionAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct),
-            ["GenerateCompletionStreamAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                DrainAsync(client.GenerateCompletionStreamAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct), ct),
-            ["GenerateCompletionAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                client.GenerateCompletionAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct),
-            ["GenerateCompletionStreamAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                DrainAsync(client.GenerateCompletionStreamAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct), ct),
-            ["ChatAsync(String, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                client.ChatAsync(model, [new LlmChatMessage(LlmChatRoles.User, "Marco fa 5 punti")],
+            ["ILlmClient.GenerateCompletionAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                ((ILlmClient)client).GenerateCompletionAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct),
+            ["ILlmClient.GenerateCompletionStreamAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                DrainAsync(((ILlmClient)client).GenerateCompletionStreamAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct), ct),
+            ["ILlmClient.GenerateCompletionAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                ((ILlmClient)client).GenerateCompletionAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct),
+            ["ILlmClient.GenerateCompletionStreamAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                DrainAsync(((ILlmClient)client).GenerateCompletionStreamAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct), ct),
+            ["ILlmClient.ChatAsync(String, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                ((ILlmClient)client).ChatAsync(model, [new LlmChatMessage(LlmChatRoles.User, "Marco fa 5 punti")],
                     [new LlmToolDefinition("proponi_punteggio", "Propone un punteggio", ToolSchema)], 0.2, 100, ct),
+            ["ILlmReasoningSwitch.GenerateCompletionWithoutReasoningAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                ((ILlmReasoningSwitch)client).GenerateCompletionWithoutReasoningAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct),
+            ["ILlmReasoningSwitch.GenerateCompletionStreamWithoutReasoningAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
+                DrainAsync(((ILlmReasoningSwitch)client).GenerateCompletionStreamWithoutReasoningAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct), ct),
         };
 
-    /// <summary>I metodi dell'interfaccia che non mandano un corpo, con il motivo.</summary>
+    /// <summary>I metodi che non mandano un corpo, con il motivo.</summary>
     private static readonly IReadOnlyDictionary<string, string> WithoutBody = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["SupportsModel(String)"] = "decide dal nome del modello, nessuna richiesta",
-        ["CheckHealthAsync(CancellationToken)"] = "una GET senza corpo su /models (o sul saldo)",
+        ["ILlmClient.SupportsModel(String)"] = "decide dal nome del modello, nessuna richiesta",
+        ["ILlmClient.CheckHealthAsync(CancellationToken)"] = "una GET senza corpo su /models (o sul saldo)",
     };
 
-    public static TheoryData<string> CallNames() => new(Calls.Keys);
+    public static TheoryData<string> CallsOf(Type clientType) =>
+        new(Calls.Keys.Where(key => InterfacesOf(clientType).Any(i => key.StartsWith(i.Name + ".", StringComparison.Ordinal))));
 
     [Theory]
-    [MemberData(nameof(CallNames))]
+    [MemberData(nameof(CallsOf), typeof(OpenRouterLlmClient))]
     public async Task OpenRouter_EveryGenerationRequest_AsksForZeroRetentionAndNoDataCollection(string call)
     {
         var handler = new RecordingHandler();
@@ -81,7 +91,7 @@ public sealed class OpenRouterDataPolicyTests
     }
 
     [Theory]
-    [MemberData(nameof(CallNames))]
+    [MemberData(nameof(CallsOf), typeof(DeepSeekLlmClient))]
     public async Task DeepSeek_NoRequest_CarriesTheOpenRouterPreferences(string call)
     {
         var handler = new RecordingHandler();
@@ -95,20 +105,27 @@ public sealed class OpenRouterDataPolicyTests
     }
 
     [Fact]
-    public void EveryMethodOfTheInterface_IsCalledHereOrDeclaredWithoutBody()
+    public void EveryMethodOfTheClientInterfaces_IsCalledHereOrDeclaredWithoutBody()
     {
-        var methods = typeof(ILlmClient).GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .Where(m => !m.IsSpecialName)
-            .Select(Signature)
+        var clients = typeof(ILlmClient).Assembly.GetTypes()
+            .Where(t => typeof(ILlmClient).IsAssignableFrom(t) && t is { IsInterface: false, IsAbstract: false });
+        var methods = clients.SelectMany(InterfacesOf).Distinct()
+            .SelectMany(i => i.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .Where(m => !m.IsSpecialName)
+                .Select(m => $"{i.Name}.{Signature(m)}"))
             .ToList();
 
         methods.Should().OnlyHaveUniqueItems("two methods with the same row would share one call");
         Calls.Keys.Intersect(WithoutBody.Keys, StringComparer.Ordinal).Should().BeEmpty("a method either sends a body or does not");
         methods.Except(Calls.Keys.Concat(WithoutBody.Keys), StringComparer.Ordinal).Should().BeEmpty(
-            "a new method of ILlmClient needs a row here: in Calls if it sends a body to the provider, in WithoutBody if not");
+            "a new method of a client interface needs a row here: in Calls if it sends a body to the provider, in WithoutBody if not");
         Calls.Keys.Concat(WithoutBody.Keys).Except(methods, StringComparer.Ordinal).Should().BeEmpty(
-            "a row names a method the interface no longer has");
+            "a row names a method no client interface has any more");
     }
+
+    /// <summary>Le interfacce del repository che un client implementa: <see cref="ILlmClient"/> e quelle accanto.</summary>
+    private static IEnumerable<Type> InterfacesOf(Type clientType) =>
+        clientType.GetInterfaces().Where(i => i.Namespace?.StartsWith("Api.", StringComparison.Ordinal) == true);
 
     private static string Signature(MethodInfo method) =>
         $"{method.Name}({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType)))})";

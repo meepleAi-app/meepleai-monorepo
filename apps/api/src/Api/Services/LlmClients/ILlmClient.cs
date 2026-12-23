@@ -23,10 +23,13 @@ internal interface ILlmClient
     bool IsLocal { get; }
 
     /// <summary>
-    /// #5476 D1: whether the provider is used only when something names it: a model id, an active catalog row or
-    /// <c>AI:FallbackChain</c>. <c>LlmProviderSelector</c> leaves such a provider out of the fallbacks nobody configures,
-    /// that is the registered clients it appends after the catalog and the chain, and the other clients it tries when a
-    /// circuit is open and no chain is configured.
+    /// #5476 D1: whether the provider is used only when something names it. <c>LlmProviderSelector</c> never adds such a
+    /// provider by itself: it leaves it out of the registered clients it appends to the retry fallback after the catalog
+    /// and <c>AI:FallbackChain</c>, and out of the other clients it tries when a circuit is open and no chain is
+    /// configured.
+    /// What still names it: the routing decision or a model id; in the retry fallback, an active catalog row or
+    /// <c>AI:FallbackChain</c>; with a circuit open, <c>AI:FallbackChain</c>. The emergency pick of the first registered
+    /// client (Ollama, in <c>KnowledgeBaseServiceExtensions</c>) does not look at it.
     /// No default body, as for <see cref="IsLocal"/>: <c>LlmClientExplicitChoiceTests</c> holds the value of every client.
     /// </summary>
     bool RequiresExplicitChoice { get; }

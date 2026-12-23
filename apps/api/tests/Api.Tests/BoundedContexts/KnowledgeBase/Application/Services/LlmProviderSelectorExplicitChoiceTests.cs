@@ -26,8 +26,9 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
 /// Il selettore ha due fallback che nessuno configura: <c>BuildFallbackOrderAsync</c> accoda ogni client registrato
 /// dopo il catalogo e <c>AI:FallbackChain</c>, e <c>GetClientWithCircuitBreaker</c>, senza una catena configurata,
 /// prova ogni altro client. Tutti e due lasciano fuori un provider che chiede una scelta esplicita. Il catalogo e la
-/// catena configurata restano scelte esplicite: se nominano DeepSeek, il selettore lo usa. In ogni test il provider
-/// che chiede la scelta è disponibile, quindi solo la regola lo tiene fuori.
+/// catena configurata restano scelte esplicite: nel fallback dei ritentativi lo raggiungono entrambi, anche con un
+/// catalogo non vuoto come quello del seed; a circuito aperto lo raggiunge la catena. In ogni test il provider che
+/// chiede la scelta è disponibile, quindi solo la regola lo tiene fuori.
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -77,6 +78,18 @@ public sealed class LlmProviderSelectorExplicitChoiceTests
         var next = await sut.GetNextFallbackAsync("Ollama", Attempted("OpenRouter", "Ollama"), TestContext.Current.CancellationToken);
 
         next.Client!.ProviderName.Should().Be("DeepSeek");
+    }
+
+    [Fact]
+    public async Task NextFallback_UsesTheProviderThatNeedsAChoice_WhenAI_FallbackChainNamesIt_AfterANonEmptyCatalog()
+    {
+        _catalog.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Active(OpenRouterModel, "OpenRouter")]);
+        var sut = CreateSut(chain: ["DeepSeek"]);
+
+        var next = await sut.GetNextFallbackAsync("OpenRouter", Attempted("OpenRouter"), TestContext.Current.CancellationToken);
+
+        next.Client!.ProviderName.Should().Be("DeepSeek",
+            "the seeded catalog is never empty, and the chain follows it before the clients the selector adds by itself");
     }
 
     [Fact]

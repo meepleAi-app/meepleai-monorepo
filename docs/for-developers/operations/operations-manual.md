@@ -2379,7 +2379,7 @@ Trade-off: brief (~5s) API unavailability while container restarts. No data loss
 
 #### Option B — Force-trip a single circuit manually
 
-Not currently supported. ⚠️ The procedure documented here until #4169 — editing `fallbackChainJson` in `/admin/ai` — **never worked**: the runtime does not read that field. The real fallback order comes from the active models of the model catalog (`AiModelConfiguration`, by `Priority`), then `AI:FallbackChain` in appsettings, then any other registered client. Deactivating a provider's models moves it to the back, it does not eject it. To eject a provider whose key may be compromised, **revoke the key in the provider's console**: its calls fail, the circuit opens, and the fallback moves on.
+Not currently supported. ⚠️ The procedure documented here until #4169 — editing `fallbackChainJson` in `/admin/ai` — **never worked**: the runtime does not read that field. The real fallback order comes from the active models of the model catalog (`AiModelConfiguration`, by `Priority`), then `AI:FallbackChain` in appsettings, then any other registered client that does not need an explicit choice. Deactivating a provider's models moves it to the back, it does not eject it. DeepSeek is the exception since #5476: it needs an explicit choice (`ILlmClient.RequiresExplicitChoice`), so with no active catalog row and no `AI:FallbackChain` entry it is out of the order. To eject a provider whose key may be compromised, **revoke the key in the provider's console**: its calls fail, the circuit opens, and the fallback moves on.
 
 #### Verify recovery
 

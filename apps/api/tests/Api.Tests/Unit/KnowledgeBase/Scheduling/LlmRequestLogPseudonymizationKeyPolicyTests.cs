@@ -9,13 +9,16 @@ using Xunit;
 namespace Api.Tests.Unit.KnowledgeBase.Scheduling;
 
 /// <summary>
-/// #5476 D5: outside Development, Testing and CI the key of the log pseudonyms must be a secret that the repository
-/// does not hold. An empty, short or repository value refuses the start; in the three local environments an empty
-/// value means the development key, so a checkout, a test host and CI run without one.
+/// #5476 D5: outside Development, Testing and CI the key of the log pseudonyms must be set, at least 32 characters
+/// long, and not one of the two keys written in the code. In the three local environments an empty value means the
+/// development key, so a checkout, a test host and CI run without one.
 /// </summary>
 /// <remarks>
-/// Each input breaks one rule only: the long values are longer than <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/>,
-/// the short one is not in the repository, and every rejected value is tried in a non-local environment.
+/// Each refusal asserts the message of its rule, so a rule that stops refusing is seen even when another one still
+/// catches the input. Each input breaks one rule only, except the empty key, which is also shorter than the minimum:
+/// its message tells which rule refused it. The 31- and 32-character keys are literals, not slices of
+/// <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/>: they pin the 32 that the template and the
+/// operations manual promise.
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -24,9 +27,16 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
 {
     private const string ServerKey = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
 
+    private const string NotSet = "is not set";
+    private const string TooShort = "is shorter than 32 characters";
+    private const string CodeKey = "is one of the two keys written in the code";
+
     public static TheoryData<string> LocalEnvironments => new() { "Development", "Testing", "CI", "development" };
 
-    /// <summary><see cref="NoHost"/> stands for a container with no <see cref="IHostEnvironment"/>, which counts as a server.</summary>
+    /// <summary>
+    /// <see cref="NoHost"/> builds the policy with no <see cref="IHostEnvironment"/> at all (a container without a
+    /// host, as in a test), which counts as a server.
+    /// </summary>
     public static TheoryData<string> ServerEnvironments => new() { "Integration", "Staging", "Production", NoHost };
 
     private const string NoHost = "(no host)";
@@ -50,7 +60,7 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
 
     [Theory]
     [MemberData(nameof(ServerEnvironments))]
-    public void ServerEnvironment_AcceptsALongKeyThatIsNotInTheRepository(string environment)
+    public void ServerEnvironment_AcceptsALongKeyThatIsNotOneOfTheCodeKeys(string environment)
     {
         var options = PostConfigured(environment, salt: ServerKey);
 
@@ -60,36 +70,43 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
 
     [Theory]
     [MemberData(nameof(ServerEnvironments))]
+    public void ServerEnvironment_AcceptsAKeyOfExactlyThirtyTwoCharacters(string environment)
+    {
+        Validate(environment, PostConfigured(environment, salt: "a3f1c9e07b5d24f86e0c1b9a7d3f5e21"))
+            .Succeeded.Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerEnvironments))]
     public void ServerEnvironment_WithNoKey_IsRefused_AndNotGivenTheDevelopmentKey(string environment)
     {
         var options = PostConfigured(environment, salt: "");
 
         options.Salt.Should().BeEmpty("the development key is a fallback of the local environments only");
-        Validate(environment, options).Failed.Should().BeTrue();
+        Refusal(environment, options).Should().Contain(NotSet);
     }
 
     [Theory]
     [MemberData(nameof(ServerEnvironments))]
     public void ServerEnvironment_WithAWhitespaceKey_IsRefused(string environment)
     {
-        Validate(environment, PostConfigured(environment, salt: "    ")).Failed.Should().BeTrue();
+        // Longer than the minimum, so only the "not set" rule applies to it.
+        Refusal(environment, PostConfigured(environment, salt: new string(' ', 40))).Should().Contain(NotSet);
     }
 
     [Theory]
     [MemberData(nameof(ServerEnvironments))]
-    public void ServerEnvironment_WithAShortKey_IsRefused(string environment)
+    public void ServerEnvironment_WithAThirtyOneCharacterKey_IsRefused(string environment)
     {
-        var shortKey = ServerKey[..(LlmRequestLogPseudonymizationOptions.MinimumSaltLength - 1)];
-
-        Validate(environment, PostConfigured(environment, salt: shortKey)).Failed.Should().BeTrue();
+        Refusal(environment, PostConfigured(environment, salt: "a3f1c9e07b5d24f86e0c1b9a7d3f5e2")).Should().Contain(TooShort);
     }
 
     [Theory]
     [MemberData(nameof(ServerEnvironments))]
     public void ServerEnvironment_WithTheDevelopmentKey_IsRefused(string environment)
     {
-        Validate(environment, PostConfigured(environment, salt: LlmRequestLogPseudonymizationOptions.DevelopmentSalt))
-            .Failed.Should().BeTrue();
+        Refusal(environment, PostConfigured(environment, salt: LlmRequestLogPseudonymizationOptions.DevelopmentSalt))
+            .Should().Contain(CodeKey);
     }
 
     [Theory]
@@ -97,28 +114,26 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     public void ServerEnvironment_WithTheSaltThatWasInTheSource_IsRefused(string environment)
     {
         // The default of the class until #5476: public in the git history, so it is no secret.
-        Validate(environment, PostConfigured(environment, salt: "meepleai-gdpr-default-salt-change-in-production"))
-            .Failed.Should().BeTrue();
+        Refusal(environment, PostConfigured(environment, salt: "meepleai-gdpr-default-salt-change-in-production"))
+            .Should().Contain(CodeKey);
     }
 
     [Fact]
-    public void TheRepositoryKeys_AreLongEnough_SoOnlyTheEqualityRuleRefusesThem()
+    public void TheCodeKeys_AreLongEnough_SoOnlyTheEqualityRuleRefusesThem()
     {
-        LlmRequestLogPseudonymizationOptions.DevelopmentSalt.Length.Should()
-            .BeGreaterThanOrEqualTo(LlmRequestLogPseudonymizationOptions.MinimumSaltLength);
-        "meepleai-gdpr-default-salt-change-in-production".Length.Should()
-            .BeGreaterThanOrEqualTo(LlmRequestLogPseudonymizationOptions.MinimumSaltLength);
+        LlmRequestLogPseudonymizationOptions.DevelopmentSalt.Length.Should().BeGreaterThanOrEqualTo(32);
+        "meepleai-gdpr-default-salt-change-in-production".Length.Should().BeGreaterThanOrEqualTo(32);
     }
 
     [Fact]
     public void TheRefusal_NamesTheSecret_AndDoesNotRepeatTheValue()
     {
-        var shortKey = ServerKey[..20];
+        const string shortKey = "9f86d081884c7d659a2f";
 
-        var result = Validate("Production", PostConfigured("Production", salt: shortKey));
+        var message = Refusal("Production", PostConfigured("Production", salt: shortKey));
 
-        result.FailureMessage.Should().Contain("Gdpr__LogPseudonymization__Salt");
-        result.FailureMessage.Should().NotContain(shortKey, "a startup error ends up in logs");
+        message.Should().Contain("Gdpr__LogPseudonymization__Salt");
+        message.Should().NotContain(shortKey, "a startup error ends up in logs");
     }
 
     private static LlmRequestLogPseudonymizationOptions PostConfigured(string environment, string salt)
@@ -131,8 +146,15 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     private static ValidateOptionsResult Validate(string environment, LlmRequestLogPseudonymizationOptions options) =>
         Policy(environment).Validate(Options.DefaultName, options);
 
+    private static string Refusal(string environment, LlmRequestLogPseudonymizationOptions options)
+    {
+        var result = Validate(environment, options);
+        result.Failed.Should().BeTrue();
+        return result.FailureMessage ?? string.Empty;
+    }
+
     private static LlmRequestLogPseudonymizationKeyPolicy Policy(string environment) =>
-        new(environment is null ? null : new FakeHostEnvironment(environment));
+        new(environment == NoHost ? null : new FakeHostEnvironment(environment));
 
     private sealed class FakeHostEnvironment(string environmentName) : IHostEnvironment
     {

@@ -9,7 +9,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 /// The key is a secret: <c>Gdpr__LogPseudonymization__Salt</c> in <c>infra/secrets/gdpr.secret</c>, which compose gives to
 /// the api container. The class holds no value. In <see cref="LocalEnvironmentNames"/> an empty one means
 /// <see cref="DevelopmentSalt"/>; anywhere else <see cref="LlmRequestLogPseudonymizationKeyPolicy"/> refuses the start
-/// when it is empty, shorter than <see cref="MinimumSaltLength"/>, or a value written in this repository.
+/// when it is empty, shorter than <see cref="MinimumSaltLength"/>, or one of the two keys written in the code
+/// (<see cref="DevelopmentSalt"/> and <see cref="RetiredSourceSalt"/>).
 /// </remarks>
 public sealed class LlmRequestLogPseudonymizationOptions
 {

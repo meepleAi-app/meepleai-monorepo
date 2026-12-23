@@ -13,7 +13,9 @@ namespace Api.Tests.Unit.KnowledgeBase.Scheduling;
 /// <remarks>
 /// The expected values were computed outside the code under test, with Python's <c>hmac</c> and
 /// <c>uuid.UUID(bytes_le=…)</c> (the byte order of <c>new Guid(ReadOnlySpan&lt;byte&gt;)</c>): they fix the
-/// encoding of key and input, and a change to either changes every pseudonym already written.
+/// encoding of key and input, and a change to either changes every pseudonym already written. They also differ from
+/// what the two functions before it give for the same input (SHA-256 of id + salt, SHA-256 of the bare id), so no
+/// separate "is not the old hash" test is needed: it could not fail without these failing first.
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -41,20 +43,6 @@ public sealed class LogUserIdPseudonymTests
     {
         LogUserIdPseudonym.ForDatabase(OtherKey, UserId).Should().Be(Guid.Parse("e62ee5d8-5d44-fdec-55c0-b3e8dd65256a"));
         LogUserIdPseudonym.ForLogFile(OtherKey, UserId).Should().Be("d8e52ee6445decfd");
-    }
-
-    [Fact]
-    public void ForDatabase_IsNotTheHashThatPrecededIt()
-    {
-        // SHA-256 of the id followed by the salt, the function of the pseudonymization job until #5476.
-        LogUserIdPseudonym.ForDatabase(Key, UserId).Should().NotBe(Guid.Parse("4ab38fe9-3f69-7da7-1f5e-37a643569bca"));
-    }
-
-    [Fact]
-    public void ForLogFile_IsNotTheUnkeyedHashThatPrecededIt()
-    {
-        // SHA-256 of the bare id, what the JSONL file wrote until #5476: anyone with the users table could match it.
-        LogUserIdPseudonym.ForLogFile(Key, UserId).Should().NotBe("d1bfaf4aff653cb2");
     }
 
     [Theory]

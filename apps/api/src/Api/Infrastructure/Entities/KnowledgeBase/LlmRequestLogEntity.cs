@@ -33,7 +33,8 @@ public class LlmRequestLogEntity
 
     /// <summary>
     /// Pseudonymization flag.
-    /// When true, UserId has been replaced with the keyed HMAC pseudonym of #5476 D5 (LogUserIdPseudonym).
+    /// When true, UserId has been replaced with a pseudonym: the keyed HMAC of LogUserIdPseudonym since #5476 D5, the
+    /// SHA-256 of id + the salt of the source for rows pseudonymized before.
     /// </summary>
     public bool IsAnonymized { get; set; }
 

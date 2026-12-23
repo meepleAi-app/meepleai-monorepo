@@ -17,6 +17,14 @@ setup() {
     TEMPLATE="$REPO_ROOT/infra/secrets/gdpr.secret.example"
 }
 
+# Prints the block of the `api` service of a compose file: from `  api:` to the next service or top-level key.
+# A list line elsewhere (web, cloudflared, orchestration-service also have env_file) does not deliver the key to the api.
+api_block() {
+    awk '/^  api:[[:space:]]*$/ { inside = 1; next }
+         inside && /^(  )?[A-Za-z0-9_.-]+:/ { exit }
+         inside { print }' "$1"
+}
+
 @test "il template di gdpr esiste (è la sola fonte di gdpr.secret)" {
     [ -f "$TEMPLATE" ]
 }
@@ -28,8 +36,10 @@ setup() {
 }
 
 @test "il valore è VUOTO: un placeholder diventerebbe la chiave degli pseudonimi" {
-    value=$(grep -E '^Gdpr__LogPseudonymization__Salt=' "$TEMPLATE" | head -1 | cut -d= -f2-)
-    [ -z "$value" ]
+    line=$(grep -E '^Gdpr__LogPseudonymization__Salt=' "$TEMPLATE" | head -1)
+    # Senza la riga il valore risulterebbe vuoto per niente.
+    [ -n "$line" ]
+    [ -z "${line#*=}" ]
 }
 
 @test "il template non ha altre assegnazioni" {
@@ -38,14 +48,26 @@ setup() {
     [ "$output" = "1" ]
 }
 
-@test "compose.staging.yml passa gdpr.secret all'api" {
-    run grep -nE '^\s+- \./secrets/gdpr\.secret\s*$' "$REPO_ROOT/infra/compose.staging.yml"
+@test "api_block legge il blocco dell'api e si ferma al servizio dopo" {
+    # Controllo dell'aiuto stesso. Se non si fermasse al servizio dopo, i test sotto conterebbero anche le righe di
+    # web, cloudflared o orchestration-service, e passerebbero per il motivo sbagliato.
+    run api_block "$REPO_ROOT/infra/compose.staging.yml"
     [ "$status" -eq 0 ]
+    echo "$output" | grep -qE '^\s+ASPNETCORE_ENVIRONMENT: Staging\s*$'
+    # `! cmd` non fa fallire un test bats: si conta.
+    [ "$(echo "$output" | grep -cE '^  [A-Za-z0-9_.-]+:')" = "0" ]
+}
+
+@test "compose.staging.yml passa gdpr.secret all'api" {
+    api_block "$REPO_ROOT/infra/compose.staging.yml" | grep -qE '^\s+- \./secrets/gdpr\.secret\s*$'
 }
 
 @test "compose.prod.yml passa secrets/prod/gdpr.secret all'api" {
-    run grep -nE '^\s+- \./secrets/prod/gdpr\.secret\s*$' "$REPO_ROOT/infra/compose.prod.yml"
-    [ "$status" -eq 0 ]
+    api_block "$REPO_ROOT/infra/compose.prod.yml" | grep -qE '^\s+- \./secrets/prod/gdpr\.secret\s*$'
+}
+
+@test "compose.integration.yml passa gdpr.secret all'api (Integration non è esente)" {
+    api_block "$REPO_ROOT/infra/compose.integration.yml" | grep -qE '^\s+- \./secrets/gdpr\.secret\s*$'
 }
 
 @test "il .secret reale non è tracciato da git" {

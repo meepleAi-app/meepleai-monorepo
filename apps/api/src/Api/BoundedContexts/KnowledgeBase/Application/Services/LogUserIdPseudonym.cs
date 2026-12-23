@@ -10,9 +10,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 /// <remarks>
 /// Without the key the pseudonym cannot be recomputed from the users table. The two functions before it could: the
 /// JSONL file wrote the SHA-256 of the bare id, and the database the SHA-256 of the id followed by a salt that sat in
-/// the source. Both forms use the same key, so the same user has the same pseudonym prefix in the database and in the
-/// file: an analyst can follow a user across the two logs, not find out who it is. A new key changes every pseudonym
-/// written after it; the ones already written stay as they are.
+/// the source. Both forms come from the same HMAC, so an analyst can follow a user across the two logs, not find out
+/// who it is. The match is on bytes, not on text: the file carries the first eight bytes in order, while the database
+/// Guid prints its first three groups in reversed byte order (the layout of <c>new Guid(ReadOnlySpan&lt;byte&gt;)</c>).
+/// A new key changes every pseudonym written after it; the ones already written stay as they are.
 /// </remarks>
 internal static class LogUserIdPseudonym
 {

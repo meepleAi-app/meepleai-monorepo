@@ -6,8 +6,11 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 /// <summary>
 /// #5476 D5: what the key of the log pseudonyms may be in each environment. In Development, Testing and CI an empty key
 /// becomes <see cref="LlmRequestLogPseudonymizationOptions.DevelopmentSalt"/>, so a checkout, a test host and CI run
-/// without a secret. Anywhere else, Integration included because it reads the staging data, the key must be one the
-/// repository does not hold: the options fail validation, and <c>ValidateOnStart</c> turns that into a refused start.
+/// without a secret. Anywhere else, Integration included because it reads the staging data, the key must be set, at
+/// least <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/> characters long, and not one of the two
+/// keys written in the code: otherwise the options fail validation, and <c>ValidateOnStart</c> turns that into a
+/// refused start. Any other value passes, a key copied from a test or an example included: the policy cannot tell it
+/// from a secret, so the template and the operations manual ask to generate it.
 /// </summary>
 /// <param name="environment">
 /// <c>null</c> (a container with no host, as in a test) counts as a server, like <c>PublicBaseUrlProvider</c> does.
@@ -40,7 +43,7 @@ internal sealed class LlmRequestLogPseudonymizationKeyPolicy(IHostEnvironment? e
             return Fail("is not set");
         }
 
-        if (salt.Trim().Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
+        if (salt.Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
         {
             return Fail($"is shorter than {LlmRequestLogPseudonymizationOptions.MinimumSaltLength} characters");
         }
@@ -48,7 +51,7 @@ internal sealed class LlmRequestLogPseudonymizationKeyPolicy(IHostEnvironment? e
         if (string.Equals(salt, LlmRequestLogPseudonymizationOptions.DevelopmentSalt, StringComparison.Ordinal)
             || string.Equals(salt, LlmRequestLogPseudonymizationOptions.RetiredSourceSalt, StringComparison.Ordinal))
         {
-            return Fail("is a value written in the repository");
+            return Fail("is one of the two keys written in the code");
         }
 
         return ValidateOptionsResult.Success;

@@ -12,7 +12,7 @@ namespace Api.Tests.Unit.KnowledgeBase.Scheduling;
 
 /// <summary>
 /// Unit tests for LlmRequestLogPseudonymizationJob — GDPR log pseudonymization.
-/// Issue #5511: Verifies daily job pseudonymizes UserId after 7 days.
+/// Verifies daily job pseudonymizes UserId after 7 days.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]

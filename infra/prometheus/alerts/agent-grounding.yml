@@ -12,9 +12,9 @@
 #              ChatWithSessionAgentCommandHandler was retired by #4448 (A7).
 #   - image -> no producer since #5467 retired the vision path; old series may still carry it.
 #
-# CALIBRATION: the answers without the rulebook (retrieval_profile=none) and the old image
-# series are ungrounded 100% by design, so this alert scopes to the RAG-capable path ONLY
-# (path=text, retrieval_profile=live_session). A high ungrounded rate THERE means the
+# CALIBRATION: the answers without the rulebook (retrieval_profile=none) are ungrounded 100%
+# by design, and the old image series are another input path, so this alert scopes to the
+# RAG-capable text path ONLY (path=text, retrieval_profile=live_session). A high ungrounded rate THERE means the
 # retrieval is silently failing to cite — the exact trust-critical failure the #3397 audit
 # named ("a system honest intermittently is less trustworthy than one never honest").
 # Since #4481 "ungrounded" also counts the refusal ("not available in the rulebook") even

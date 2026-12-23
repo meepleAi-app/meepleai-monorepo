@@ -147,7 +147,11 @@ internal class AskSessionAgentCommandHandler : IRequestHandler<AskSessionAgentCo
 
     private const string NoticeSeparator = "\n\n";
 
-    /// <summary>#5467: the code of the 422 that refuses a photo. The agent no longer reads images.</summary>
+    /// <summary>
+    /// #5467: the code of the handler's own refusal of a photo. Over HTTP a client never sees it: the validator runs
+    /// first in the pipeline and answers 422 <c>validation_error</c> on <c>Images</c>. It is for a construction that
+    /// skips the pipeline.
+    /// </summary>
     internal const string PhotosNotSupportedErrorCode = "agent_photos_not_supported";
 
     /// <summary>

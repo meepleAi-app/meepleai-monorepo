@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SessionTracking;
 using Api.Services;
@@ -50,8 +51,13 @@ public sealed class AskSessionAgentPhotoRefusalHostFixture(SharedTestcontainersF
 /// (com'era il client) sia dal corpo JSON (che lega <c>images</c> al comando): non riceve una risposta che ignora la foto.
 /// <para>
 /// Ogni rifiuto viola una sola regola, la foto: chi chiama è il proprietario e scrive come il suo posto al tavolo, e la
-/// domanda è quella che il caso positivo accetta. Il caso positivo, la stessa domanda senza foto, prova anche che il
-/// gestore si compone dal contenitore vero dopo il ritiro dell'estrattore: nessun altro test lo risolve da lì.
+/// domanda è quella che il caso positivo accetta. Ogni forma della richiesta ha il suo caso positivo, la stessa domanda
+/// senza foto, che prova anche che il gestore si compone dal contenitore vero dopo il ritiro dell'estrattore.
+/// </para>
+/// <para>
+/// Sul filo il rifiuto è quello del validatore, che nella pipeline gira prima del gestore: 422 <c>validation_error</c>
+/// con un solo errore, su <c>Images</c>. Il rifiuto del gestore (<c>agent_photos_not_supported</c>) vale per chi lo
+/// chiama fuori dalla pipeline, e lo prova il suo test unitario.
 /// </para>
 /// </summary>
 [Collection("Integration-GroupC")]
@@ -80,7 +86,7 @@ public sealed class AskSessionAgentPhotoRefusalIntegrationTests
 
         var response = await _client.SendAsync(FormRequest(table, question, withPhoto: true));
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync());
+        await ShouldBeRefusedOnThePhotosAsync(response);
         (await CountMessagesAsync(table.SessionId)).Should().Be(0, "la domanda rifiutata non entra nella chat del tavolo");
         AskedTheModel(question).Should().BeFalse();
     }
@@ -90,25 +96,29 @@ public sealed class AskSessionAgentPhotoRefusalIntegrationTests
     {
         var table = await SeedTableAsync();
         var question = AQuestion();
-        var request = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Post, Route(table), table.OwnerToken);
-        request.Content = JsonContent.Create(new
-        {
-            sessionId = table.SessionId,
-            senderId = table.OwnerSeat,
-            question,
-            turnNumber = 1,
-            images = new[] { new { data = Convert.ToBase64String([1, 2, 3]), mediaType = "image/jpeg", fileName = "plancia.jpg" } },
-        });
 
-        var response = await _client.SendAsync(request);
+        var response = await _client.SendAsync(JsonRequest(table, question, withPhoto: true));
 
-        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync());
+        await ShouldBeRefusedOnThePhotosAsync(response);
         (await CountMessagesAsync(table.SessionId)).Should().Be(0, "la domanda rifiutata non entra nella chat del tavolo");
         AskedTheModel(question).Should().BeFalse();
     }
 
     [Fact]
-    public async Task TheSameQuestionWithoutAPhoto_IsAnswered()
+    public async Task TheSameQuestionWithoutAPhoto_InTheJsonBody_IsAnswered()
+    {
+        var table = await SeedTableAsync();
+        var question = AQuestion();
+
+        var response = await _client.SendAsync(JsonRequest(table, question, withPhoto: false));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await CountMessagesAsync(table.SessionId)).Should().Be(2, "la domanda e la risposta");
+        AskedTheModel(question).Should().BeTrue("è il doppio su cui il caso con la foto conta le chiamate");
+    }
+
+    [Fact]
+    public async Task TheSameQuestionWithoutAPhoto_FromTheForm_IsAnswered()
     {
         var table = await SeedTableAsync();
         var question = AQuestion();
@@ -117,7 +127,7 @@ public sealed class AskSessionAgentPhotoRefusalIntegrationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         (await CountMessagesAsync(table.SessionId)).Should().Be(2, "la domanda e la risposta");
-        AskedTheModel(question).Should().BeTrue("è il doppio su cui gli altri due test contano le chiamate");
+        AskedTheModel(question).Should().BeTrue("è il doppio su cui il caso con la foto conta le chiamate");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -128,8 +138,35 @@ public sealed class AskSessionAgentPhotoRefusalIntegrationTests
 
     private static string Route(Table table) => $"/api/v1/game-sessions/{table.SessionId}/chat/ask-agent";
 
+    /// <summary>Il rifiuto del validatore, e solo per la foto: un 422 per un altro campo non prova niente.</summary>
+    private static async Task ShouldBeRefusedOnThePhotosAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, body);
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("error").GetString().Should().Be("validation_error", body);
+        json.RootElement.GetProperty("errors").EnumerateObject().Select(p => p.Name)
+            .Should().ContainSingle(body).Which.Should().Be("Images", body);
+    }
+
     private bool AskedTheModel(string question) =>
         _host.Llm.Invocations.Any(i => i.Arguments.OfType<string>().Any(a => a.Contains(question, StringComparison.Ordinal)));
+
+    private static HttpRequestMessage JsonRequest(Table table, string question, bool withPhoto)
+    {
+        var request = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Post, Route(table), table.OwnerToken);
+        request.Content = JsonContent.Create(new
+        {
+            sessionId = table.SessionId,
+            senderId = table.OwnerSeat,
+            question,
+            turnNumber = 1,
+            images = withPhoto
+                ? new[] { new { data = Convert.ToBase64String([1, 2, 3]), mediaType = "image/jpeg", fileName = "plancia.jpg" } }
+                : null,
+        });
+        return request;
+    }
 
     private static HttpRequestMessage FormRequest(Table table, string question, bool withPhoto)
     {

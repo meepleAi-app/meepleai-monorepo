@@ -13,7 +13,7 @@ internal record ImageProcessingOptions(
     long MaxSizeBytes = 5_000_000, bool ConvertToJpeg = true);
 
 /// <summary>
-/// Preprocesses images for LLM vision input (resize, compress, format conversion).
+/// Preprocesses the board photos of a session (resize, compress, format conversion). No model reads them (#5467).
 /// </summary>
 internal interface IImagePreprocessor
 {

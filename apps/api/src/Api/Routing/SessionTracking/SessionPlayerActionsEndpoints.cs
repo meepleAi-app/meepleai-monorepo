@@ -606,7 +606,7 @@ internal static class SessionPlayerActionsEndpoints
                 int? turnNumber = int.TryParse(form["turnNumber"].ToString(), System.Globalization.CultureInfo.InvariantCulture, out var tn) ? tn : null;
 
                 // #5467: a photo is refused (422), never ignored. The files go into the command only so that the
-                // refusal sees them: their bytes are not read.
+                // refusal sees them: their bytes are not copied into it.
                 var images = new List<ChatImageAttachment>();
                 foreach (var file in form.Files)
                 {

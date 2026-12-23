@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace Api.Services.ImageProcessing;
 
 /// <summary>
-/// SkiaSharp-based image preprocessor for LLM vision input.
+/// SkiaSharp-based preprocessor for the board photos of a session.
 /// Handles resize, JPEG conversion, and size enforcement.
 /// </summary>
 internal class SkiaImagePreprocessor : IImagePreprocessor

@@ -171,6 +171,8 @@ public class AskSessionAgentCommandHandlerTests
     private readonly Mock<ISessionChatRepository> _mockChatRepo;
     private readonly Mock<IMediator> _mockMediator;
     private readonly Mock<ILlmService> _mockLlmService;
+    private readonly Mock<IAnswerPreconditions> _gate = OpenGate();
+    private readonly Mock<ISessionAccessGuard> _access = OpenAccess();
     private readonly AskSessionAgentCommandHandler _handler;
 
     public AskSessionAgentCommandHandlerTests()
@@ -190,7 +192,7 @@ public class AskSessionAgentCommandHandlerTests
             _mockChatRepo.Object,
             _mockMediator.Object,
             _mockLlmService.Object,
-            OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object);
+            _gate.Object, _access.Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object);
     }
 
     /// <summary>The ownership gate (ADR-096) letting everyone through: the tests that are not about it.</summary>
@@ -310,6 +312,8 @@ public class AskSessionAgentCommandHandlerTests
 
         (await act.Should().ThrowAsync<UnprocessableEntityException>())
             .Which.ErrorCode.Should().Be(AskSessionAgentCommandHandler.PhotosNotSupportedErrorCode);
+        _access.VerifyNoOtherCalls();
+        _gate.VerifyNoOtherCalls();
         _mockSessionRepo.VerifyNoOtherCalls();
         _mockChatRepo.VerifyNoOtherCalls();
         _mockLlmService.VerifyNoOtherCalls();
@@ -317,7 +321,7 @@ public class AskSessionAgentCommandHandlerTests
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // #3390 Slice 1: structured grounding observability (image / text-only path)
+    // #3390 Slice 1: structured grounding observability
     // ──────────────────────────────────────────────────────────────────────────
 
     private const string AgentGroundingName = "meepleai.agent.response.grounding";
@@ -356,7 +360,7 @@ public class AskSessionAgentCommandHandlerTests
     }
 
     // ──────────────────────────────────────────────────────────────────────────
-    // #3390 Slice 2: grounded retrieval on the image/text path (feature-gated, with fallback)
+    // #3390 Slice 2: grounded retrieval (feature-gated, with fallback)
     // ──────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -915,10 +919,6 @@ public class AskSessionAgentCommandHandlerTests
         saved.Count(m => m.MessageType == SessionChatMessageType.Text).Should().Be(1);
         saved.Count(m => m.MessageType == SessionChatMessageType.AgentResponse).Should().Be(1);
     }
-
-    // ──────────────────────────────────────────────────────────────────────────
-    // #3390 Slice 3: vision-derived retrieval query for empty-text turns
-    // ──────────────────────────────────────────────────────────────────────────
 
     private static MeterListener BuildCounterListener(
         string metricName,

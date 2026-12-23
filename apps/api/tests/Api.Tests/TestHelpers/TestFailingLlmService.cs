@@ -47,8 +47,6 @@ internal sealed class TestFailingLlmService : ILlmService
         RequestSource source = RequestSource.Manual, CancellationToken ct = default) where T : class
         => Task.FromResult<T?>(null);
 
-
-
     public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(
         string explicitModel, string systemPrompt, string userPrompt,
         RequestSource source = RequestSource.Manual, int? maxTokens = null, CancellationToken ct = default)

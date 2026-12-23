@@ -14,7 +14,7 @@ internal static partial class MeepleAiMetrics
     // grounding signal as invisible to ops ("painted gauge"): no metric distinguished a grounded
     // (cited) answer from a silently ungrounded one, and none carried the input path.
     //
-    // Two producers, one contract (mirrors the #3388 GroundingStatus wire contract):
+    // One contract (mirrors the #3388 GroundingStatus wire contract), one producer left:
     //   - text  -> AskSessionAgentCommandHandler (SessionTracking), the only producer since the legacy
     //              session-agent chat was retired by #4448 (A7). retrieval_profile=live_session when the
     //              grounded RAG query ran (flag rag.live-image-retrieval), or none when it fell back to the
@@ -66,8 +66,8 @@ internal static partial class MeepleAiMetrics
         public const string Ungrounded = "ungrounded";
 
         /// <summary>
-        /// Maps the wire grounding string ("Grounded"/"Partial"/"Ungrounded", produced by both
-        /// in-session handlers) to the bounded lowercase tag value. Unknown -> <see cref="Ungrounded"/>
+        /// Maps the wire grounding string ("Grounded"/"Partial"/"Ungrounded", produced by the
+        /// in-session agent's grounded answer) to the bounded lowercase tag value. Unknown -> <see cref="Ungrounded"/>
         /// (fail-safe: never fabricate a grounded label from an unexpected value).
         /// </summary>
         public static string FromWire(string? wire) => wire switch

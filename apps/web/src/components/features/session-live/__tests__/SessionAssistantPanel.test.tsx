@@ -75,7 +75,7 @@ function flattenMessages(obj: Record<string, unknown>, prefix = ''): Record<stri
 
 const FLAT_IT = flattenMessages(itMessages as Record<string, unknown>);
 
-function renderPanel() {
+function renderPanel(props: { gameId?: string | null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -86,7 +86,7 @@ function renderPanel() {
       </QueryClientProvider>
     );
   }
-  return render(<SessionAssistantPanel sessionId="live-1" />, { wrapper: Wrapper });
+  return render(<SessionAssistantPanel sessionId="live-1" {...props} />, { wrapper: Wrapper });
 }
 
 function deferred<T>() {
@@ -514,6 +514,30 @@ describe('SessionAssistantPanel — game without a rulebook (#4729)', () => {
     expect(rulesNotice()).toHaveTextContent(/non c'è ancora un regolamento pronto/i);
     expect(rulesNotice()).toHaveTextContent(/non posso rispondere sulle regole/i);
     expect(rulesNotice()).toHaveTextContent(/indicizzazione/i);
+  });
+
+  // #4729: «Carica il PDF dalla scheda del gioco» pointed at a page without a way there. The notice now leads to the
+  // upload of the game's PDFs, the place the page of the game sends to (`GamePageLinks.upload`).
+  it('leads to the upload of the PDF of the game', async () => {
+    getAssistant.mockResolvedValue(panel({ rulesLoaded: false }));
+    renderPanel({ gameId: 'game-1' });
+
+    await waitFor(() => expect(rulesNotice()).not.toBeNull());
+    const link = within(rulesNotice() as HTMLElement).getByRole('link', {
+      name: 'Carica il PDF delle regole',
+    });
+    expect(link).toHaveAttribute('href', '/library/game-1/kb');
+    expect(rulesNotice()).not.toHaveTextContent(/scheda del gioco/i);
+  });
+
+  it('without the id of the game it still says what is missing, with no link to nowhere', async () => {
+    getAssistant.mockResolvedValue(panel({ rulesLoaded: false }));
+    renderPanel({ gameId: null });
+
+    await waitFor(() => expect(rulesNotice()).not.toBeNull());
+    expect(rulesNotice()).toHaveTextContent(/non posso rispondere sulle regole/i);
+    expect(within(rulesNotice() as HTMLElement).queryByRole('link')).toBeNull();
+    expect(rulesNotice()).not.toHaveTextContent(/scheda del gioco/i);
   });
 
   it('says nothing when the game has a rulebook', async () => {

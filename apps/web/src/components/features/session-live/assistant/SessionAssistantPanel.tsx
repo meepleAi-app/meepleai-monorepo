@@ -12,6 +12,8 @@
 
 import { useId, useState, type FormEvent, type JSX } from 'react';
 
+import Link from 'next/link';
+
 import { RuleSourceCard } from '@/components/chat-unified/RuleSourceCard';
 import { Button } from '@/components/ui/primitives/button';
 import { useSessionAssistant } from '@/hooks/queries/useSessionAssistant';
@@ -51,6 +53,12 @@ const MAX_QUESTION_LENGTH = 2000;
 
 export interface SessionAssistantPanelProps {
   readonly sessionId: string;
+  /**
+   * The game of the session (#4729): the notice that it has no rulebook ready leads to the upload of its PDFs. The
+   * server sends that notice only for a catalog game (`rulesLoaded` is null otherwise), whose documents are at
+   * `/library/<id>/kb`, where the page of the game sends too. Without it the notice has no link.
+   */
+  readonly gameId?: string | null;
   /** Tighter spacing for the mobile main column. */
   readonly compact?: boolean;
   readonly className?: string;
@@ -58,6 +66,7 @@ export interface SessionAssistantPanelProps {
 
 export function SessionAssistantPanel({
   sessionId,
+  gameId = null,
   compact = false,
   className,
 }: SessionAssistantPanelProps): JSX.Element {
@@ -176,6 +185,17 @@ export function SessionAssistantPanel({
           className="rounded-md border border-border bg-muted px-2 py-1.5 text-xs text-foreground"
         >
           {t('pages.sessionLive.assistant.rulesMissing')}
+          {gameId ? (
+            <>
+              {' '}
+              <Link
+                href={`/library/${encodeURIComponent(gameId)}/kb`}
+                className="font-semibold underline underline-offset-2"
+              >
+                {t('pages.sessionLive.assistant.rulesMissingUpload')}
+              </Link>
+            </>
+          ) : null}
         </p>
       ) : null}
 

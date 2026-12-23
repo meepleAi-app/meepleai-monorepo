@@ -393,16 +393,12 @@ function addSecurityHeaders(response: NextResponse, requestOrigin?: string): Nex
 }
 
 /**
- * Proxy function that runs on every request
- * Checks authentication status and redirects as needed
- */
-/**
  * #5354: where an already-authenticated visit to `/login?from=…` goes back to, or null for the
  * default landing. `from` carries the query of the page that was asked for, so the protected-route
  * check runs on the parsed pathname. Parsing alone would accept `//evil.com/library` (pathname
  * `/library`, another host): the raw value must first pass `isSafeRelativeLink`, the check the
- * login page applies too. A value it accepts — one leading `/`, no `//`, no `\`, no control
- * characters, also once decoded — resolves on this origin.
+ * login page applies too. A value it accepts — a single leading `/` not followed by `/` or `\`,
+ * also once decoded, and no control characters — resolves on this origin.
  */
 function resolveReturnUrl(fromParam: string | null, request: NextRequest): URL | null {
   if (!fromParam || !isSafeRelativeLink(fromParam)) return null;
@@ -410,6 +406,10 @@ function resolveReturnUrl(fromParam: string | null, request: NextRequest): URL |
   return isProtectedPath(url.pathname) ? url : null;
 }
 
+/**
+ * Proxy function that runs on every request
+ * Checks authentication status and redirects as needed
+ */
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestOrigin = request.nextUrl.origin;

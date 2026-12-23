@@ -8,6 +8,11 @@ describe('isSafeRelativeLink', () => {
       ['/sessions/abc-123/scores'],
       ['/games?tab=discover'],
       ['/profile#settings'],
+      // #5354: a `:` in the query or the fragment is not a scheme, even on a one-segment path.
+      ['/discover?sort=date:desc'],
+      ['/library?at=10:30'],
+      ['/library#t=10:30'],
+      ['/library/g1?at=10:30'],
       ['/'],
     ])('accepts safe relative path: %s', input => {
       expect(isSafeRelativeLink(input)).toBe(true);
@@ -38,6 +43,15 @@ describe('isSafeRelativeLink', () => {
     ])('rejects %s (%s)', (input, _label) => {
       expect(isSafeRelativeLink(input)).toBe(false);
     });
+  });
+
+  describe('UNSAFE inputs — `:` in the path before the second `/`', () => {
+    it.each([['/javascript:alert(1)'], ['/x:y?z=1'], ['/data:text/html,x#a']])(
+      'rejects %s',
+      input => {
+        expect(isSafeRelativeLink(input)).toBe(false);
+      }
+    );
   });
 
   describe('UNSAFE inputs — double-encoding bypass', () => {

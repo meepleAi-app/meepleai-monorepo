@@ -478,15 +478,17 @@ describe('proxy() — la query della pagina chiesta passa dal login (#5354)', ()
     expect(res.headers.get('location')).toBe('http://localhost/login?from=%2Flibrary%2Fg1');
   });
 
-  it.each([['/library?play=1'], ['/library/g1?play=1'], ['/sessions/s1/join?token=abc-123']])(
-    'con una sessione, /login?from=%s torna lì con la query',
-    async target => {
-      const { proxy } = await import('@/proxy');
-      const res = await proxy(signedIn(loginPathOf(target)));
+  it.each([
+    ['/library?play=1'],
+    ['/library/g1?play=1'],
+    ['/sessions/s1/join?token=abc-123'],
+    ['/discover?sort=date:desc'],
+  ])('con una sessione, /login?from=%s torna lì con la query', async target => {
+    const { proxy } = await import('@/proxy');
+    const res = await proxy(signedIn(loginPathOf(target)));
 
-      expect(res.headers.get('location')).toBe(`http://localhost${target}`);
-    }
-  );
+    expect(res.headers.get('location')).toBe(`http://localhost${target}`);
+  });
 
   it.each([
     ['protocol-relative', '//evil.com/library'],

@@ -10,7 +10,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 /// the api container. The class holds no value. In <see cref="LocalEnvironmentNames"/> an empty one means
 /// <see cref="DevelopmentSalt"/>; anywhere else <see cref="LlmRequestLogPseudonymizationKeyPolicy"/> refuses the start
 /// when it is empty, shorter than <see cref="MinimumSaltLength"/>, or one of the two keys written in the code
-/// (<see cref="DevelopmentSalt"/> and <see cref="RetiredSourceSalt"/>).
+/// (<see cref="DevelopmentSalt"/> and <see cref="RetiredSourceSalt"/>). The policy removes the whitespace at the ends
+/// first, so <see cref="Salt"/> never carries it.
 /// </remarks>
 public sealed class LlmRequestLogPseudonymizationOptions
 {

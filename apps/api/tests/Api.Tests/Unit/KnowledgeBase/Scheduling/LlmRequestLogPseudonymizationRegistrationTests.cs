@@ -37,6 +37,15 @@ public sealed class LlmRequestLogPseudonymizationRegistrationTests
     }
 
     [Fact]
+    public void TheConfiguredKey_ReachesTheOptions_WithoutTheWhitespaceAtItsEnds()
+    {
+        // The logger and the job read this value: they get the key without the CR of a file saved with CRLF.
+        using var provider = BuildProvider("Production", new Dictionary<string, string?> { [SaltKey] = ServerKey + "\r" });
+
+        provider.GetRequiredService<IOptions<LlmRequestLogPseudonymizationOptions>>().Value.Salt.Should().Be(ServerKey);
+    }
+
+    [Fact]
     public void AServerWithoutTheKey_FailsTheStartupValidation()
     {
         using var provider = BuildProvider("Production");

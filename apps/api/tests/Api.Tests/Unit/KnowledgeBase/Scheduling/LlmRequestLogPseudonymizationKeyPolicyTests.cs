@@ -9,14 +9,14 @@ using Xunit;
 namespace Api.Tests.Unit.KnowledgeBase.Scheduling;
 
 /// <summary>
-/// #5476 D5: outside Development, Testing and CI the key of the log pseudonyms must be set, at least 32 characters
-/// long without the spaces at its ends, and not one of the two keys written in the code. In the three local environments an empty value means the
-/// development key, so a checkout, a test host and CI run without one.
+/// #5476 D5: the whitespace at the ends of the key is removed first. Then, outside Development, Testing and CI, the
+/// key must be set, at least 32 characters long, and not one of the two keys written in the code. In the three local
+/// environments an empty value means the development key, so a checkout, a test host and CI run without one.
 /// </summary>
 /// <remarks>
 /// Each refusal asserts the message of its rule, so a rule that stops refusing is seen even when another one still
-/// catches the input. Each input breaks one rule only, except the empty key and the key of spaces, which are also
-/// shorter than the minimum once trimmed: their message tells that the "not set" rule, checked first, refused them.
+/// catches the input. Each input breaks one rule only, except the empty key and the key of whitespace, which are also
+/// shorter than the minimum: their message tells that the "not set" rule, checked first, refused them.
 /// The 31- and 32-character keys are literals, not slices of
 /// <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/>: they pin the 32 that the template and the
 /// operations manual promise. No test checks that the two code keys are long enough: a code key shorter than the
@@ -51,6 +51,16 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
 
         options.Salt.Should().Be(LlmRequestLogPseudonymizationOptions.DevelopmentSalt);
         Validate(environment, options).Succeeded.Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(LocalEnvironments))]
+    [MemberData(nameof(ServerEnvironments))]
+    public void TheWhitespaceAtTheEndsOfTheKey_IsRemoved(string environment)
+    {
+        // A tab and a space before, a space and the CR of a file saved with CRLF after: the policy and the HMAC must
+        // see the key the owner wrote, whichever way the file reached the process.
+        PostConfigured(environment, salt: "\t " + ServerKey + " \r").Salt.Should().Be(ServerKey);
     }
 
     [Theory]
@@ -107,8 +117,8 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     [MemberData(nameof(ServerEnvironments))]
     public void ServerEnvironment_WithAKeyPaddedWithSpaces_IsRefused(string environment)
     {
-        // 32 characters, 16 of them spaces: the spaces at the ends do not count.
-        Refusal(environment, PostConfigured(environment, salt: "0123456789abcdef                "))
+        // 32 characters, 16 of them spaces, eight on each side: the whitespace at the ends does not count.
+        Refusal(environment, PostConfigured(environment, salt: "        0123456789abcdef        "))
             .Should().Contain(TooShort);
     }
 
@@ -117,6 +127,15 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     public void ServerEnvironment_WithTheDevelopmentKey_IsRefused(string environment)
     {
         Refusal(environment, PostConfigured(environment, salt: LlmRequestLogPseudonymizationOptions.DevelopmentSalt))
+            .Should().Contain(CodeKey);
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerEnvironments))]
+    public void ServerEnvironment_WithTheDevelopmentKeyFollowedByACarriageReturn_IsRefused(string environment)
+    {
+        // The line of a gdpr.secret saved with CRLF, as integration-start.sh exports it.
+        Refusal(environment, PostConfigured(environment, salt: LlmRequestLogPseudonymizationOptions.DevelopmentSalt + "\r"))
             .Should().Contain(CodeKey);
     }
 

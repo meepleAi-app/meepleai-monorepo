@@ -4,13 +4,19 @@ using Microsoft.Extensions.Options;
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 
 /// <summary>
-/// #5476 D5: what the key of the log pseudonyms may be in each environment. In Development, Testing and CI an empty key
-/// becomes <see cref="LlmRequestLogPseudonymizationOptions.DevelopmentSalt"/>, so a checkout, a test host and CI run
-/// without a secret. Anywhere else, Integration included because it reads the staging data, the key must be set, at
-/// least <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/> characters long, and not one of the two
-/// keys written in the code; spaces at the ends do not count toward the length. Otherwise the options fail validation, and <c>ValidateOnStart</c> turns that into a
-/// refused start. Any other value passes, a key copied from a test or an example included: the policy cannot tell it
-/// from a secret, so the template and the operations manual ask to generate it.
+/// #5476 D5: what the key of the log pseudonyms may be in each environment.
+/// <list type="bullet">
+/// <item>Everywhere, the whitespace at the ends of the key is removed first: the CR of a file saved with CRLF, a space
+/// after the value. The policy and the HMAC then see the same key, whichever way the file reached the process.</item>
+/// <item>In Development, Testing and CI an empty key becomes
+/// <see cref="LlmRequestLogPseudonymizationOptions.DevelopmentSalt"/>, so a checkout, a test host and CI run without a
+/// secret.</item>
+/// <item>Anywhere else, Integration included because it reads the staging data, the key must be set, at least
+/// <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/> characters long, and not one of the two keys
+/// written in the code. Otherwise the options fail validation, and <c>ValidateOnStart</c> turns that into a refused
+/// start. Any other value passes, a key copied from a test or an example included: the policy cannot tell it from a
+/// secret, so the template and the operations manual ask to generate it.</item>
+/// </list>
 /// </summary>
 /// <param name="environment">
 /// <c>null</c> (a container with no host, as in a test) counts as a server, like <c>PublicBaseUrlProvider</c> does.
@@ -23,7 +29,8 @@ internal sealed class LlmRequestLogPseudonymizationKeyPolicy(IHostEnvironment? e
 
     public void PostConfigure(string? name, LlmRequestLogPseudonymizationOptions options)
     {
-        if (_isLocal && string.IsNullOrWhiteSpace(options.Salt))
+        options.Salt = string.IsNullOrWhiteSpace(options.Salt) ? string.Empty : options.Salt.Trim();
+        if (_isLocal && options.Salt.Length == 0)
         {
             options.Salt = LlmRequestLogPseudonymizationOptions.DevelopmentSalt;
         }
@@ -36,16 +43,17 @@ internal sealed class LlmRequestLogPseudonymizationKeyPolicy(IHostEnvironment? e
             return ValidateOptionsResult.Success;
         }
 
-        // The messages never repeat the value: a startup error ends up in the logs.
+        // PostConfigure has already removed the whitespace at the ends. The messages never repeat the value: a startup
+        // error ends up in the logs.
         var salt = options.Salt;
         if (string.IsNullOrWhiteSpace(salt))
         {
             return Fail("is not set");
         }
 
-        if (salt.Trim().Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
+        if (salt.Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
         {
-            return Fail($"is shorter than {LlmRequestLogPseudonymizationOptions.MinimumSaltLength} characters, spaces at the ends not counted");
+            return Fail($"is shorter than {LlmRequestLogPseudonymizationOptions.MinimumSaltLength} characters, whitespace at the ends not counted");
         }
 
         if (string.Equals(salt, LlmRequestLogPseudonymizationOptions.DevelopmentSalt, StringComparison.Ordinal)

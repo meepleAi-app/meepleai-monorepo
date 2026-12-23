@@ -10,8 +10,9 @@
 # Secrets: infra/secrets/*.secret (synced from staging)
 #   Required: database.secret, redis.secret, jwt.secret,
 #             openrouter.secret, admin.secret, services-auth.secret,
-#             gdpr.secret (#5476: Integration is not exempt, the API refuses to start with an empty key,
-#             one shorter than 32 characters or one of the two keys written in the code)
+#             gdpr.secret (#5476: Integration is not exempt. Whitespace at the ends removed, the API
+#             refuses to start with an empty key, one shorter than 32 characters or one of the two keys
+#             written in the code)
 
 services:
   # Dummy postgres/redis — integration uses remote via SSH tunnel

@@ -35,6 +35,9 @@ public sealed class LlmRequestLogPseudonymizationOptions
     /// <summary>Where an empty key means <see cref="DevelopmentSalt"/>. Compared case-insensitively.</summary>
     internal static readonly string[] LocalEnvironmentNames = ["Development", "Testing", "CI"];
 
-    /// <summary>The HMAC key, as configured. Changing it changes every pseudonym written after the change.</summary>
+    /// <summary>
+    /// The HMAC key, as the policy leaves it: without the whitespace at the ends, and the development key in a local
+    /// environment that configured none. Changing it changes every pseudonym written after the change.
+    /// </summary>
     public string Salt { get; set; } = string.Empty;
 }

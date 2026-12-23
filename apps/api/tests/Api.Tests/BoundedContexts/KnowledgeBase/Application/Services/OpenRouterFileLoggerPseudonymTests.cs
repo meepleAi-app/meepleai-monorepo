@@ -65,7 +65,9 @@ public sealed class OpenRouterFileLoggerPseudonymTests : IDisposable
         services.AddLogging();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [LlmRequestLogPseudonymizationOptions.SectionName + ":Salt"] = ServerKey,
+            // With the CR of a file saved with CRLF: the logger must use the key the policy cleaned, the one the
+            // database job uses too, not the raw value of the configuration.
+            [LlmRequestLogPseudonymizationOptions.SectionName + ":Salt"] = ServerKey + "\r",
             ["OPENROUTER_LOG_PATH"] = _directory,
         }).Build());
         services.AddSingleton<IHostEnvironment>(new FakeHostEnvironment("Production"));

@@ -55,6 +55,18 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
 
     [Theory]
     [MemberData(nameof(LocalEnvironments))]
+    public void LocalEnvironment_WithAKeyOfWhitespace_UsesTheDevelopmentKey(string environment)
+    {
+        // The empty line of a file saved with CRLF: after the whitespace is removed the key is empty, so a local host
+        // gets the development key, not a key the logger and the HMAC would refuse.
+        var options = PostConfigured(environment, salt: " \t\r");
+
+        options.Salt.Should().Be(LlmRequestLogPseudonymizationOptions.DevelopmentSalt);
+        Validate(environment, options).Succeeded.Should().BeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(LocalEnvironments))]
     [MemberData(nameof(ServerEnvironments))]
     public void TheWhitespaceAtTheEndsOfTheKey_IsRemoved(string environment)
     {

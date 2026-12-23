@@ -39,7 +39,8 @@ public sealed class LlmRequestLogPseudonymizationRegistrationTests
     [Fact]
     public void TheConfiguredKey_ReachesTheOptions_WithoutTheWhitespaceAtItsEnds()
     {
-        // The logger and the job read this value: they get the key without the CR of a file saved with CRLF.
+        // The CR of a file saved with CRLF does not reach the options. That the registered logger reads the key from
+        // here is pinned by OpenRouterFileLoggerPseudonymTests.TheRegisteredLogger_UsesTheConfiguredKey.
         using var provider = BuildProvider("Production", new Dictionary<string, string?> { [SaltKey] = ServerKey + "\r" });
 
         provider.GetRequiredService<IOptions<LlmRequestLogPseudonymizationOptions>>().Value.Salt.Should().Be(ServerKey);

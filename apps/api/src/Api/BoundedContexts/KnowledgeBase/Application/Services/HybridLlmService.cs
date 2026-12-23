@@ -158,7 +158,7 @@ internal class HybridLlmService : ILlmService
             // successivo; un tetto o una quota raggiunti fermano la richiesta, perché il fallback
             // spenderebbe dallo stesso budget.
             var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-                effectiveSystemPrompt.Length + effectiveUserPrompt.Length, DefaultMaxTokens, 0, cancellationToken).ConfigureAwait(false);
+                effectiveSystemPrompt.Length + effectiveUserPrompt.Length, DefaultMaxTokens, cancellationToken).ConfigureAwait(false);
             if (!admission.IsAllowed && admission.Rejection != LlmBudgetRejection.ModelNotInCatalog)
             {
                 return Refused(admission);
@@ -357,7 +357,7 @@ internal class HybridLlmService : ILlmService
         var (effectiveSystemPrompt, effectiveUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
 
         var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-            effectiveSystemPrompt.Length + effectiveUserPrompt.Length, DefaultMaxTokens, 0, cancellationToken).ConfigureAwait(false);
+            effectiveSystemPrompt.Length + effectiveUserPrompt.Length, DefaultMaxTokens, cancellationToken).ConfigureAwait(false);
         if (!admission.IsAllowed)
         {
             yield return RefusedChunk(admission);
@@ -485,7 +485,7 @@ internal class HybridLlmService : ILlmService
 
             var attempt = prepare(client, model);
             var admission = await AdmitAsync(plan.Source, model, client.ProviderName,
-                attempt.PromptCharacters, plan.MaxTokens, 0, ct).ConfigureAwait(false);
+                attempt.PromptCharacters, plan.MaxTokens, ct).ConfigureAwait(false);
             if (!admission.IsAllowed)
             {
                 // Un tetto o una quota fermano la risposta: la riserva spenderebbe dallo stesso budget.
@@ -626,7 +626,7 @@ internal class HybridLlmService : ILlmService
 
             var (systemPrompt, userPrompt) = RedactFor(client, request.SystemPrompt, request.UserPrompt);
             var admission = await AdmitAsync(request.Source, model, client.ProviderName,
-                systemPrompt.Length + userPrompt.Length, request.MaxTokens, 0, ct).ConfigureAwait(false);
+                systemPrompt.Length + userPrompt.Length, request.MaxTokens, ct).ConfigureAwait(false);
             if (!admission.IsAllowed)
             {
                 if (admission.Rejection != LlmBudgetRejection.ModelNotInCatalog)
@@ -1031,20 +1031,6 @@ internal class HybridLlmService : ILlmService
             ? (_piiDetector!.ScanAndRedact(systemPrompt), _piiDetector.ScanAndRedact(userPrompt))
             : (systemPrompt, userPrompt);
 
-    /// <summary>
-    /// #5462 per il ramo visione: si ripuliscono le parti di testo di ogni messaggio; le immagini passano come
-    /// sono, perché una regex non le può leggere. Foto e consenso sono in #5467.
-    /// </summary>
-    private IReadOnlyList<LlmMessage> RedactFor(ILlmClient client, IReadOnlyList<LlmMessage> messages) =>
-        RedactsFor(client)
-            ? messages.Select(m => m with
-                {
-                    Content = m.Content
-                        .Select(part => part is TextContentPart text ? text with { Text = _piiDetector!.ScanAndRedact(text.Text) } : part)
-                        .ToList(),
-                }).ToList()
-            : messages;
-
     /// <summary>Il resoconto di un tentativo di streaming, letto dal chiamante dopo l'enumerazione.</summary>
     private sealed class AnswerStreamAttempt(string provider, string model, int promptCharacters)
     {
@@ -1160,7 +1146,7 @@ internal class HybridLlmService : ILlmService
 
         var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
         var admission = await AdmitAsync(source, explicitModel, providerName,
-            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, ct).ConfigureAwait(false);
         if (!admission.IsAllowed)
         {
             return Refused(admission);
@@ -1257,7 +1243,7 @@ internal class HybridLlmService : ILlmService
 
         var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
         var admission = await AdmitAsync(source, explicitModel, client.ProviderName,
-            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, ct).ConfigureAwait(false);
         if (!admission.IsAllowed)
         {
             yield return RefusedChunk(admission);
@@ -1327,7 +1313,7 @@ internal class HybridLlmService : ILlmService
             {
                 var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
                 var admission = await AdmitAsync(source, currentModel, client.ProviderName,
-                    sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+                    sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, ct).ConfigureAwait(false);
                 if (!admission.IsAllowed && admission.Rejection != LlmBudgetRejection.ModelNotInCatalog)
                 {
                     return Refused(admission);
@@ -1404,179 +1390,6 @@ internal class HybridLlmService : ILlmService
         return lastFailure ?? LlmCompletionResult.CreateFailure("Provider error: No providers available");
     }
 
-    /// <inheritdoc/>
-    public async Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
-        IReadOnlyList<LlmMessage> messages,
-        RequestSource source = RequestSource.Manual,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(messages);
-        if (messages.Count == 0)
-        {
-            return LlmCompletionResult.CreateFailure("No messages provided");
-        }
-
-        var needsVision = messages.Any(m => m.HasImages);
-
-        // Try to find a vision-capable provider first
-        if (needsVision)
-        {
-            var visionClient = _clients.FirstOrDefault(c => c.SupportsVision);
-            if (visionClient != null)
-            {
-                var selection = await _providerSelector.SelectProviderAsync(
-                    LlmUserContext.Anonymous, RagStrategy.Balanced, source, ct).ConfigureAwait(false);
-                var decision = selection.Decision;
-
-                // Prefer the routed provider if it supports vision, else use first vision provider
-                var client = selection.Client?.SupportsVision == true ? selection.Client : visionClient;
-
-                _logger.LogInformation(
-                    "Generating multimodal completion via {Provider} ({Model})",
-                    client.ProviderName, decision.ModelId);
-
-                var sentMessages = RedactFor(client, messages);
-                var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-                    TextCharacters(sentMessages), DefaultMaxTokens, ImageCount(sentMessages), ct).ConfigureAwait(false);
-                if (!admission.IsAllowed)
-                {
-                    return Refused(admission);
-                }
-
-                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                var actualCost = 0m;
-                try
-                {
-                    var result = await client.GenerateCompletionAsync(
-                        decision.ModelId, sentMessages, DefaultTemperature, DefaultMaxTokens, ct).ConfigureAwait(false);
-
-                    stopwatch.Stop();
-
-                    if (result.Success)
-                    {
-                        actualCost = result.Cost.TotalCost;
-                        _providerSelector.RecordSuccess(client.ProviderName, decision.ModelId, stopwatch.ElapsedMilliseconds, result);
-                        await _costService.LogSuccessAsync(result, AttributeCost(LlmUserContext.Anonymous), stopwatch.ElapsedMilliseconds, source, CancellationToken.None).ConfigureAwait(false);
-                        return result;
-                    }
-
-                    _providerSelector.RecordFailure(client.ProviderName, decision.ModelId, stopwatch.ElapsedMilliseconds, result);
-                    await _costService.LogFailureAsync(result.ErrorMessage, AttributeCost(LlmUserContext.Anonymous), stopwatch.ElapsedMilliseconds, source, CancellationToken.None).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    stopwatch.Stop();
-                    _logger.LogError(ex, "Error generating multimodal completion with {Provider}", client.ProviderName);
-                    _providerSelector.RecordFailure(client.ProviderName, decision.ModelId, stopwatch.ElapsedMilliseconds);
-                    await _costService.LogFailureAsync(ex.Message, AttributeCost(LlmUserContext.Anonymous), stopwatch.ElapsedMilliseconds, source, CancellationToken.None).ConfigureAwait(false);
-                }
-                finally
-                {
-                    CompleteAdmission(admission, actualCost);
-                }
-            }
-            else
-            {
-                _logger.LogWarning("No vision-capable provider available, falling back to text-only");
-            }
-        }
-
-        // Fallback: extract text from messages and use standard text-only completion
-        var systemParts = messages.Where(m => string.Equals(m.Role, "system", StringComparison.Ordinal))
-            .SelectMany(m => m.Content.OfType<TextContentPart>().Select(t => t.Text));
-        var userParts = messages.Where(m => string.Equals(m.Role, "user", StringComparison.Ordinal))
-            .SelectMany(m => m.Content.OfType<TextContentPart>().Select(t => t.Text));
-
-        var systemPrompt = string.Join("\n", systemParts);
-        var userPrompt = string.Join("\n", userParts);
-
-        if (string.IsNullOrWhiteSpace(userPrompt))
-        {
-            return LlmCompletionResult.CreateFailure("No text content found in messages");
-        }
-
-        return await GenerateCompletionAsync(systemPrompt, userPrompt, source, ct).ConfigureAwait(false);
-    }
-
-    /// <inheritdoc/>
-#pragma warning disable S3400 // Methods should not return constants - async iterator pattern requires this signature
-#pragma warning disable S4456 // Parameter validation on async iterator - validated before yield
-    public async IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-        IReadOnlyList<LlmMessage> messages,
-        RequestSource source = RequestSource.Manual,
-        [EnumeratorCancellation] CancellationToken ct = default)
-#pragma warning restore S4456
-#pragma warning restore S3400
-    {
-        ArgumentNullException.ThrowIfNull(messages);
-        if (messages.Count == 0)
-        {
-            _logger.LogWarning("No messages provided for multimodal streaming");
-            yield break;
-        }
-
-        var needsVision = messages.Any(m => m.HasImages);
-
-        if (needsVision)
-        {
-            var visionClient = _clients.FirstOrDefault(c => c.SupportsVision);
-            if (visionClient != null)
-            {
-                var selection = await _providerSelector.SelectProviderAsync(
-                    LlmUserContext.Anonymous, RagStrategy.Balanced, source, ct).ConfigureAwait(false);
-                var decision = selection.Decision;
-
-                var client = selection.Client?.SupportsVision == true ? selection.Client : visionClient;
-
-                _logger.LogInformation(
-                    "Starting multimodal streaming via {Provider} ({Model})",
-                    client.ProviderName, decision.ModelId);
-
-                var sentMessages = RedactFor(client, messages);
-                var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-                    TextCharacters(sentMessages), DefaultMaxTokens, ImageCount(sentMessages), ct).ConfigureAwait(false);
-                if (!admission.IsAllowed)
-                {
-                    yield return RefusedChunk(admission);
-                    yield break;
-                }
-
-                var stream = client.GenerateCompletionStreamAsync(
-                    decision.ModelId, sentMessages, DefaultTemperature, DefaultMaxTokens, ct);
-
-                await foreach (var chunk in WithCostLoggingAsync(stream, AttributeCost(LlmUserContext.Anonymous), source, admission, ct)
-                    .ConfigureAwait(false))
-                {
-                    yield return chunk;
-                }
-
-                yield break;
-            }
-
-            _logger.LogWarning("No vision-capable provider available for streaming, falling back to text-only");
-        }
-
-        // Fallback: extract text and use standard streaming
-        var systemParts = messages.Where(m => string.Equals(m.Role, "system", StringComparison.Ordinal))
-            .SelectMany(m => m.Content.OfType<TextContentPart>().Select(t => t.Text));
-        var userParts = messages.Where(m => string.Equals(m.Role, "user", StringComparison.Ordinal))
-            .SelectMany(m => m.Content.OfType<TextContentPart>().Select(t => t.Text));
-
-        var systemPrompt = string.Join("\n", systemParts);
-        var userPrompt = string.Join("\n", userParts);
-
-        if (string.IsNullOrWhiteSpace(userPrompt))
-        {
-            _logger.LogWarning("No text content found in messages for streaming");
-            yield break;
-        }
-
-        await foreach (var chunk in GenerateCompletionStreamAsync(systemPrompt, userPrompt, source, ct).ConfigureAwait(false))
-        {
-            yield return chunk;
-        }
-    }
-
     /// <summary>
     /// #4164 (ADR-095 fetta 1b): a chi va il costo. Il contesto usato per instradare resta quello
     /// ricevuto; per il registro, se non porta un utente, si usa l'utente della richiesta in corso.
@@ -1594,12 +1407,11 @@ internal class HybridLlmService : ILlmService
         string provider,
         int promptCharacters,
         int maxOutputTokens,
-        int imageCount,
         CancellationToken cancellationToken) =>
         _budgetGate is null
             ? Task.FromResult(LlmBudgetAdmission.Unchecked(LlmBudgetClassification.For(source)))
             : _budgetGate.AdmitAsync(
-                new LlmBudgetRequest(source, modelId, provider, promptCharacters, maxOutputTokens, imageCount),
+                new LlmBudgetRequest(source, modelId, provider, promptCharacters, maxOutputTokens),
                 cancellationToken);
 
     private void CompleteAdmission(LlmBudgetAdmission admission, decimal actualCostUsd) =>
@@ -1609,7 +1421,7 @@ internal class HybridLlmService : ILlmService
     /// #4166 (ADR-095 D6): fra la soglia di degrado e il tetto, una risposta instradata passa al
     /// modello di riserva della versione pubblicata del profilo, se la riserva è nel catalogo e costa
     /// meno del modello instradato. Il background a quel punto è già fermo nel gate; le chiamate a
-    /// modello esplicito e quelle multimodali tengono il loro modello.
+    /// modello esplicito tengono il loro modello.
     /// </summary>
     private async Task<(ILlmClient Client, LlmRoutingDecision Decision)> ApplyBudgetDegradeAsync(
         ILlmClient client,
@@ -1677,12 +1489,6 @@ internal class HybridLlmService : ILlmService
     /// </summary>
     private static StreamChunk RefusedChunk(LlmBudgetAdmission admission) =>
         new(Content: null, IsFinal: true, ErrorCode: admission.ErrorCode, ErrorMessage: admission.Message);
-
-    private static int TextCharacters(IReadOnlyList<LlmMessage> messages) =>
-        messages.Sum(m => m.Content.OfType<TextContentPart>().Sum(t => t.Text.Length));
-
-    private static int ImageCount(IReadOnlyList<LlmMessage> messages) =>
-        messages.Sum(m => m.Content.Count(part => part is ImageContentPart));
 
     /// <summary>
     /// #4164: registra il costo di uno stream, che prima non finiva mai nel registro. Il costo arriva

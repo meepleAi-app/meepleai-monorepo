@@ -14,11 +14,12 @@ internal static partial class MeepleAiMetrics
     // grounding signal as invisible to ops ("painted gauge"): no metric distinguished a grounded
     // (cited) answer from a silently ungrounded one, and none carried the input path.
     //
-    // Two producers, one contract (mirrors the #3388 GroundingStatus wire contract):
-    //   - text  -> the legacy session-agent chat (KnowledgeBase), retired by #4448 (A7): no producer today
-    //   - image -> AskSessionAgentCommandHandler       (SessionTracking). Since #3390 Slice 2 this path
-    //              can be grounded too: retrieval_profile=live_session when the grounded RAG query ran
-    //              (flag rag.live-image-retrieval), or none when it fell back to multimodal-only.
+    // One contract (mirrors the #3388 GroundingStatus wire contract), one producer left:
+    //   - text  -> AskSessionAgentCommandHandler (SessionTracking), the only producer since the legacy
+    //              session-agent chat was retired by #4448 (A7). retrieval_profile=live_session when the
+    //              grounded RAG query ran (flag rag.live-image-retrieval), or none when it fell back to the
+    //              answer without the rulebook.
+    //   - image -> no producer since #5467 retired the vision path; the value stays in old series.
     //
     // Cardinality rule (see MeepleAiMetrics.Rag.cs): tags are bounded sets ONLY — no
     // session/user/game ids. citation_count is NOT a tag (unbounded) -> separate histogram.
@@ -47,13 +48,12 @@ internal static partial class MeepleAiMetrics
         description: "Number of citations per in-session agent response, by input path");
 
     /// <summary>
-    /// Bounded set of in-session agent input paths. The seam #3390 unifies:
-    /// <c>text</c> already flows through retrieval (grounded-capable); <c>image</c> does not (yet).
+    /// Bounded set of in-session agent input paths. Only <c>text</c> since #5467 retired the vision path: the
+    /// tag stays, because the alert on the grounding rate filters on it.
     /// </summary>
     public static class AgentResponsePaths
     {
         public const string Text = "text";
-        public const string Image = "image";
     }
 
     /// <summary>
@@ -66,8 +66,8 @@ internal static partial class MeepleAiMetrics
         public const string Ungrounded = "ungrounded";
 
         /// <summary>
-        /// Maps the wire grounding string ("Grounded"/"Partial"/"Ungrounded", produced by both
-        /// in-session handlers) to the bounded lowercase tag value. Unknown -> <see cref="Ungrounded"/>
+        /// Maps the wire grounding string ("Grounded"/"Partial"/"Ungrounded", produced by the
+        /// in-session agent's grounded answer) to the bounded lowercase tag value. Unknown -> <see cref="Ungrounded"/>
         /// (fail-safe: never fabricate a grounded label from an unexpected value).
         /// </summary>
         public static string FromWire(string? wire) => wire switch
@@ -80,8 +80,8 @@ internal static partial class MeepleAiMetrics
 
     /// <summary>
     /// Bounded set of retrieval-profile tag values. <c>none</c> marks a response produced with
-    /// no retrieval at all (today's image/text multimodal path). Slices 2-4 will emit
-    /// <c>live_session</c> from the image path once retrieval is wired.
+    /// no retrieval at all (the answer without the rulebook); <c>live_session</c> one produced by the
+    /// grounded RAG query of the in-session agent.
     /// </summary>
     public static class AgentRetrievalProfiles
     {

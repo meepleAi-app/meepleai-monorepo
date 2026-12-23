@@ -205,24 +205,6 @@ public sealed class HybridLlmServiceBudgetGateTests
     }
 
     [Fact]
-    public async Task Multimodal_OverTheCap_DoesNotReachTheVisionProvider()
-    {
-        _deepSeek.Setup(c => c.SupportsVision).Returns(true);
-        Refuse("deepseek-flash", LlmBudgetRejection.DailyCapReached);
-        var messages = new List<LlmMessage>
-        {
-            new("user", [new TextContentPart("What is on this card?"), new ImageContentPart("aGVsbG8=", "image/png")]),
-        };
-
-        var result = await CreateSut().GenerateMultimodalCompletionAsync(messages, RequestSource.Manual);
-
-        result.Success.Should().BeFalse();
-        _gate.Verify(g => g.AdmitAsync(It.Is<LlmBudgetRequest>(r => r.ImageCount == 1), It.IsAny<CancellationToken>()), Times.Once);
-        _deepSeek.Verify(c => c.GenerateCompletionAsync(
-            It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
     public async Task ExplicitModel_OverTheCap_DoesNotReachTheProvider()
     {
         Refuse("deepseek-flash", LlmBudgetRejection.MonthlyCapReached);

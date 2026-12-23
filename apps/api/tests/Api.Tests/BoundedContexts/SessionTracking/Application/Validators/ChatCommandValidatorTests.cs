@@ -101,16 +101,28 @@ public class AskSessionAgentCommandValidatorTests
         result.IsValid.Should().BeFalse();
     }
 
+    // #5467: the agent no longer reads photos. A request that carries one is refused, never answered without it.
+    private static List<ChatImageAttachment> APhoto() => [new(new byte[] { 1, 2, 3 }, "image/jpeg", "board.jpg")];
+
     [Fact]
-    public void Validate_EmptyQuestion_WithImage_ShouldPass()
+    public void Validate_AQuestionWithAPhoto_IsRefusedOnThePhotos()
     {
-        // #3390 Slice 3: an image turn may omit the question — the retrieval query is derived from
-        // the vision board-state. This is the guard the endpoint previously rejected upstream.
-        var cmd = new AskSessionAgentCommand(
-            Guid.NewGuid(), Guid.NewGuid(), "", 1,
-            new List<ChatImageAttachment> { new(new byte[] { 1, 2, 3 }, "image/jpeg", "board.jpg") });
+        var cmd = new AskSessionAgentCommand(Guid.NewGuid(), Guid.NewGuid(), "What are the rules?", 1, APhoto());
+
         var result = _validator.Validate(cmd);
-        result.IsValid.Should().BeTrue("an image turn may omit the question");
+
+        result.Errors.Should().ContainSingle().Which.PropertyName.Should().Be(nameof(AskSessionAgentCommand.Images));
+    }
+
+    [Fact]
+    public void Validate_AnEmptyQuestionWithAPhoto_IsRefusedOnTheQuestionToo()
+    {
+        // The photo no longer stands in for the question: the empty one is an error of its own.
+        var cmd = new AskSessionAgentCommand(Guid.NewGuid(), Guid.NewGuid(), "", 1, APhoto());
+
+        var result = _validator.Validate(cmd);
+
+        result.Errors.Select(e => e.PropertyName).Should().Contain(nameof(AskSessionAgentCommand.Question));
     }
 }
 

@@ -77,9 +77,6 @@ internal static class SessionTrackingServiceExtensions
         services.AddSingleton<IAutoSaveHealthTracker, AutoSaveHealthTracker>();
         services.AddHostedService<AutoSaveHealthLoggerService>();
 
-        // Session Vision AI
-        services.AddScoped<IGameStateExtractor, GameStateExtractor>();
-
         // Iter 1.B — Libro Game photo storage (EXIF strip adapter over IBlobStorageService)
         services.AddScoped<IGamebookPhotoStorage, GamebookPhotoStorageService>(); // Iter 1.B
 

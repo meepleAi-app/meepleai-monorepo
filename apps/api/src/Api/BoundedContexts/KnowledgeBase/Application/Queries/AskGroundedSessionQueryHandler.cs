@@ -10,7 +10,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 
 /// <summary>
 /// Thrown when the grounded generation step fails (LLM unavailable/error). SessionTracking
-/// catches this to degrade to its multimodal-only path (which stays Ungrounded, #3388).
+/// catches this to degrade to its answer without the rulebook (which stays Ungrounded, #3388).
 /// </summary>
 public sealed class GroundedSessionGenerationException : Exception
 {
@@ -36,9 +36,7 @@ public sealed class GroundedSessionGenerationException : Exception
 /// Owns the retrieval + generation shape (assemble RAG prompt under <c>RetrievalPolicy.LiveSession</c>
 /// → resolve copyright tiers → generate text-only); delegates the shared finalize (copyright leak
 /// guard → paraphrase → citation mapping → grounding → confidence) to <see cref="IGroundedAnswerService"/>
-/// (#3490 / ADR-090), the same seam the SSE text path uses. The vision board-state
-/// (<c>GameStateContext</c>) is injected as prompt context; pixels are NOT re-sent (they were already
-/// distilled by GameStateExtractor).
+/// (#3490 / ADR-090), the same seam the SSE text path uses.
 /// </summary>
 internal sealed class AskGroundedSessionQueryHandler
     : IQueryHandler<AskGroundedSessionQuery, GroundedSessionAnswerDto>
@@ -85,28 +83,22 @@ internal sealed class AskGroundedSessionQueryHandler
             .ResolveAsync(assembled.Citations, request.UserId, cancellationToken)
             .ConfigureAwait(false);
 
-        // 3. Inject the vision board-state as CONTEXT (not a rulebook bypass). Text-only from here.
-        var systemPrompt = assembled.SystemPrompt;
-        if (!string.IsNullOrWhiteSpace(request.GameStateContext))
-        {
-            systemPrompt += $"\n\nCurrent game state from board analysis:\n{request.GameStateContext}";
-        }
-
-        // #4751: the caller's persona/answer format goes to generation only — never into the question,
+        // 3. #4751: the caller's persona/answer format goes to generation only — never into the question,
         // which is the retrieval query.
+        var systemPrompt = assembled.SystemPrompt;
         if (!string.IsNullOrWhiteSpace(request.ResponseInstructions))
         {
             systemPrompt += $"\n\n{request.ResponseInstructions}";
         }
 
-        // 4. Generate the answer (text-only; pixels already distilled into GameStateContext).
+        // 4. Generate the answer.
         var completion = await _llmService
             .GenerateCompletionAsync(systemPrompt, assembled.UserPrompt, RequestSource.AgentTask, cancellationToken)
             .ConfigureAwait(false);
 
         if (!completion.Success)
         {
-            // Let SessionTracking degrade to the multimodal-only path (stays Ungrounded, #3388).
+            // Let SessionTracking degrade to the answer without the rulebook (stays Ungrounded, #3388).
             // The gateway's error_code travels with it, for callers that show the failure (#4751).
             throw new GroundedSessionGenerationException(
                 completion.ErrorMessage,

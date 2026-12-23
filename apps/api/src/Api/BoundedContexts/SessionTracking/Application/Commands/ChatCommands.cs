@@ -35,19 +35,19 @@ public record SendSystemEventCommand(
 ) : IRequest<SendChatMessageResult>;
 
 /// <summary>
-/// Image attachment for the ask-agent command (multipart upload).
+/// A photo sent to the ask-agent command. #5467: the agent no longer reads photos; the type exists so that a request
+/// that carries one, from the form or in the JSON body, is refused instead of answered without it.
 /// </summary>
 public record ChatImageAttachment(byte[] Data, string MediaType, string? FileName);
 
 /// <summary>
-/// Command to ask the RAG agent a question in session context.
-/// Supports optional image attachments for vision-based game state analysis.
+/// Command to ask the RAG agent a question in session context. Text only (#5467).
 /// </summary>
 /// <param name="SessionId">The session the question is asked in.</param>
 /// <param name="SenderId">The participant the message is written as. Chosen by the client, so it says nothing about who is asking.</param>
-/// <param name="Question">The question. May be empty on a vision turn with an image.</param>
+/// <param name="Question">The question. Required.</param>
 /// <param name="TurnNumber">The turn of the game the question belongs to, if any.</param>
-/// <param name="Images">Optional board photos for vision-based game state analysis.</param>
+/// <param name="Images">Photos: always refused (#5467). Kept so that the refusal sees them.</param>
 /// <param name="RequestedBy">
 /// The authenticated caller (#4776): set by the endpoint from the principal, overriding whatever the body carried.
 /// The RAG ownership gate (ADR-096) and the copyright tier are judged on THIS user, never on the user behind

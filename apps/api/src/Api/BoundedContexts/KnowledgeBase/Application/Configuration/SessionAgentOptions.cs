@@ -19,9 +19,9 @@ internal sealed class SessionAgentOptions
     public double LlmPerChunkTimeoutSeconds { get; set; } = 30.0;
 
     /// <summary>
-    /// #3390 Slice 2 — latency budget (in milliseconds) for the grounded RAG retrieval on the
-    /// in-session IMAGE path (embedding + pgvector + rerank). When it expires, the handler
-    /// degrades to the multimodal-only path (which stays Ungrounded, #3388) instead of making
+    /// #3390 Slice 2 — latency budget (in milliseconds) for the grounded RAG retrieval of the
+    /// in-session agent (embedding + pgvector + rerank). When it expires, the handler
+    /// degrades to the answer without the rulebook (which stays Ungrounded, #3388) instead of making
     /// the user wait. The retrieval respects the caller's CancellationToken end-to-end, so the
     /// budget is enforced caller-side via a linked CTS + CancelAfter.
     /// Default: 700 ms.
@@ -37,7 +37,7 @@ internal sealed class SessionAgentOptions
     /// #4751 — time budget (in milliseconds) for the whole grounded answer of a rule dispute (the Arbitro):
     /// retrieval, generation and the copyright scan. When it expires the verdict is given without the
     /// rulebook and says so. A separate key from <see cref="RetrievalBudgetMs"/> on purpose: that one is
-    /// sized for the live image path and, by its own documentation, below the retrieval latency observed
+    /// sized for the live chat path and, by its own documentation, below the retrieval latency observed
     /// there; the chat applies it only behind a feature flag that is off by default. Copied here it would
     /// put almost every verdict on the no-rulebook branch. A value of 0 or less disables the budget.
     ///

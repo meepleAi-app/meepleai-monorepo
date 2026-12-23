@@ -1381,17 +1381,7 @@ internal sealed class RecordingLlmService : ILlmService
         where T : class
         => Task.FromResult<T?>(null);
 
-    public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
-        IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-        => Task.FromResult(LlmCompletionResult.CreateFailure("Not scripted"));
 
-    public async IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-        IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual,
-        [EnumeratorCancellation] CancellationToken ct = default)
-    {
-        await Task.CompletedTask;
-        yield break;
-    }
 
     public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(
         string explicitModel, string systemPrompt, string userPrompt,

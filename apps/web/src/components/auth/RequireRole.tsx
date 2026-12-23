@@ -5,7 +5,7 @@
  * Issue #1608: Frontend Route Protection
  *
  * Client-side role-based access control component that works with E2E tests.
- * Uses getCurrentUser() action which is mockable by Playwright.
+ * Reads the user through useCurrentUser (getCurrentUser() underneath), which is mockable by Playwright.
  *
  * Security Pattern (defense in depth):
  * - Layer 1: The edge middleware — `apps/web/src/proxy.ts` (Next.js 16 renamed
@@ -30,13 +30,12 @@
 
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import { getCurrentUser } from '@/actions/auth';
-import { logger } from '@/lib/logger';
+import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import type { AuthUser } from '@/types/auth';
 
 interface RequireRoleProps {
@@ -73,16 +72,51 @@ function loginRedirectUrl(unauthenticatedRedirect: string): string {
   return `${unauthenticatedRedirect}?from=${encodeURIComponent(currentPath)}`;
 }
 
+type Verdict = 'checking' | 'authorized' | 'unauthorized' | 'unauthenticated';
+
+/**
+ * What the guard does with the user `useCurrentUser` has: `undefined` while nothing was read, `null` for an
+ * anonymous visitor. A first read that failed (network down, 5xx: `useCurrentUser` has tried twice) sends to the login,
+ * as before #5358; a later read that fails keeps the user already read, as `AuthProvider` does (#4190).
+ *
+ * Only a user who passes is let in on what the cache holds. A refusal waits for the read of this mount (`rereading`):
+ * the cache may hold an anonymous visitor who has signed in since, or a role granted since, and before #5358 the guard
+ * always decided on a fresh read.
+ */
+function verdictFor(
+  user: AuthUser | null | undefined,
+  readFailed: boolean,
+  rereading: boolean,
+  allowedRoles: readonly string[]
+): Verdict {
+  if (user === undefined) return readFailed ? 'unauthenticated' : 'checking';
+  if (user !== null) {
+    // Issue #372: SuperAdmin has all permissions — inherits every role
+    const userRole = user.role.toLowerCase();
+    if (userRole === 'superadmin' || allowedRoles.some(role => role.toLowerCase() === userRole)) {
+      return 'authorized';
+    }
+  }
+  if (rereading) return 'checking';
+  return user === null ? 'unauthenticated' : 'unauthorized';
+}
+
 /**
  * Client Component that enforces role-based access control
  *
  * This component:
- * 1. Fetches current user via getCurrentUser() action
- * 2. Shows loading state during auth check
+ * 1. Reads the current user from `useCurrentUser`, the query `AuthProvider` keeps for the whole app
+ * 2. Shows loading state only while no user was read yet
  * 3. Redirects if unauthenticated or unauthorized
  * 4. Renders children only if authorized
  *
- * Compatible with E2E tests using Playwright mocks
+ * #5358: with the user already read, the children are in the first render. Back and Forward run the navigation inside
+ * the `popstate` (React commits it there), and the browser restores the scroll right after: a guard that showed its
+ * loading state then left a page as tall as the window, and the scroll went back to 0. The query reads the session
+ * again on every mount (`refetchOnMount`, `staleTime: 0`), so a session gone meanwhile still sends to the login; and a
+ * refusal waits for that read, so a session or a role that arrived meanwhile is not turned away on a stale cache.
+ *
+ * Compatible with E2E tests using Playwright mocks (`GET /api/v1/auth/me`)
  */
 export function RequireRole({
   allowedRoles,
@@ -91,58 +125,18 @@ export function RequireRole({
   unauthenticatedRedirect = '/login',
 }: RequireRoleProps) {
   const router = useRouter();
-  const [_user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
-  const hasChecked = useRef(false);
+  const { data: user, isError, isFetching } = useCurrentUser();
+  const verdict = verdictFor(user, isError, isFetching, allowedRoles);
 
   useEffect(() => {
-    // Prevent duplicate checks
-    if (hasChecked.current) return;
-    hasChecked.current = true;
-
-    async function checkAuth() {
-      try {
-        const result = await getCurrentUser();
-
-        // Not authenticated
-        if (!result.success || !result.user) {
-          router.replace(loginRedirectUrl(unauthenticatedRedirect));
-          return;
-        }
-
-        // Check authorization (role-based with hierarchy)
-        // Issue #372: SuperAdmin has all permissions — inherits every role
-        const userRole = result.user.role.toLowerCase();
-        const isSuperAdmin = userRole === 'superadmin';
-        const hasRequiredRole =
-          isSuperAdmin || allowedRoles.some(role => role.toLowerCase() === userRole);
-
-        if (!hasRequiredRole) {
-          // Authenticated but not authorized
-          router.replace(unauthorizedRedirect);
-          return;
-        }
-
-        // User is authenticated and authorized
-        setUser(result.user);
-        setLoading(false);
-      } catch (error) {
-        logger.error(
-          'Auth check failed',
-          error instanceof Error ? error : new Error(String(error)),
-          { component: 'RequireRole' }
-        );
-        router.replace(loginRedirectUrl(unauthenticatedRedirect));
-      }
-    }
-
-    checkAuth();
-  }, [allowedRoles, router, unauthorizedRedirect, unauthenticatedRedirect]);
+    if (verdict === 'unauthenticated') router.replace(loginRedirectUrl(unauthenticatedRedirect));
+    else if (verdict === 'unauthorized') router.replace(unauthorizedRedirect);
+  }, [verdict, router, unauthenticatedRedirect, unauthorizedRedirect]);
 
   // Show loading state while checking authentication
   // Note: We render a minimal loading indicator that doesn't hide the parent layout
   // This allows the navbar/layout to remain visible during auth check
-  if (loading) {
+  if (verdict !== 'authorized') {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="text-center">

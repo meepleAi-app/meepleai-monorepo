@@ -28,6 +28,7 @@ import { NextResponse } from 'next/server';
 
 import * as metrics from '@/lib/metrics/session-cache-metrics';
 import { isAdminPath, isProtectedPath } from '@/lib/routing/protected-routes';
+import { isSafeRelativeLink } from '@/lib/url-safety';
 import { isAdminRole } from '@/lib/utils/roles';
 
 import type { NextRequest } from 'next/server';
@@ -395,6 +396,20 @@ function addSecurityHeaders(response: NextResponse, requestOrigin?: string): Nex
  * Proxy function that runs on every request
  * Checks authentication status and redirects as needed
  */
+/**
+ * #5354: where an already-authenticated visit to `/login?from=…` goes back to, or null for the
+ * default landing. `from` carries the query of the page that was asked for, so the protected-route
+ * check runs on the parsed pathname. Parsing alone would accept `//evil.com/library` (pathname
+ * `/library`, another host): the raw value must first pass `isSafeRelativeLink`, the check the
+ * login page applies too. A value it accepts — one leading `/`, no `//`, no `\`, no control
+ * characters, also once decoded — resolves on this origin.
+ */
+function resolveReturnUrl(fromParam: string | null, request: NextRequest): URL | null {
+  if (!fromParam || !isSafeRelativeLink(fromParam)) return null;
+  const url = new URL(fromParam, request.url);
+  return isProtectedPath(url.pathname) ? url : null;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestOrigin = request.nextUrl.origin;
@@ -539,8 +554,10 @@ export async function proxy(request: NextRequest) {
   // Redirect unauthenticated users from protected routes to login
   if (isProtectedRoute && !isAuthenticated) {
     const loginUrl = new URL('/login', request.url);
-    // Preserve the intended destination for redirect after login
-    loginUrl.searchParams.set('from', pathname);
+    // Preserve the intended destination for redirect after login. #5354: the query is part of
+    // it — `/library/<id>?play=1` opens the «Chi gioca?» sheet, `/sessions/<id>/join?token=…`
+    // carries the invite. The login page validates `from` again before navigating.
+    loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
     const response = NextResponse.redirect(loginUrl);
     return addSecurityHeaders(response, requestOrigin);
   }
@@ -557,10 +574,7 @@ export async function proxy(request: NextRequest) {
     // Check if there's a 'from' parameter to redirect back to
     const fromParam = request.nextUrl.searchParams.get('from');
     const defaultDest = isAdminViewMode ? '/admin' : '/library';
-    const redirectUrl =
-      fromParam && isProtectedPath(fromParam)
-        ? new URL(fromParam, request.url)
-        : new URL(defaultDest, request.url);
+    const redirectUrl = resolveReturnUrl(fromParam, request) ?? new URL(defaultDest, request.url);
     const response = NextResponse.redirect(redirectUrl);
     return addSecurityHeaders(response, requestOrigin);
   }

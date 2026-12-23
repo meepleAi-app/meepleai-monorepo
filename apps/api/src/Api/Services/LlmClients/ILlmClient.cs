@@ -28,7 +28,8 @@ internal interface ILlmClient
     /// and <c>AI:FallbackChain</c>, and out of the other clients it tries when a circuit is open and no chain is
     /// configured.
     /// What still names it: the routing decision or a model id; in the retry fallback, an active catalog row or
-    /// <c>AI:FallbackChain</c>; with a circuit open, <c>AI:FallbackChain</c>. The emergency pick of the first registered
+    /// <c>AI:FallbackChain</c>; with a circuit open, <c>AI:FallbackChain</c>. A chain entry needs its own
+    /// <c>AI:Providers</c> section, or validation fails at startup. The emergency pick of the first registered
     /// client (Ollama, in <c>KnowledgeBaseServiceExtensions</c>) does not look at it.
     /// No default body, as for <see cref="IsLocal"/>: <c>LlmClientExplicitChoiceTests</c> holds the value of every client.
     /// </summary>

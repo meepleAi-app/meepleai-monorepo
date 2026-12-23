@@ -16,16 +16,18 @@ using Xunit;
 namespace Api.Tests.Services.LlmClients;
 
 /// <summary>
-/// #5476 D1: ogni richiesta di generazione diretta a OpenRouter chiede solo endpoint a conservazione zero
-/// (<c>provider.zdr</c>) che non trattengono i dati per sé (<c>provider.data_collection = deny</c>). Con le due
-/// preferenze OpenRouter non instrada verso un endpoint che non le rispetta: se non ne trova, rifiuta la richiesta.
+/// #5476 D1: ogni richiesta di generazione che l'API manda a OpenRouter porta le due preferenze di instradamento,
+/// <c>provider.zdr = true</c> e <c>provider.data_collection = deny</c>. Questi test fissano che le porti, non cosa ne
+/// fa OpenRouter: cosa la richiesta da sola non garantisce (la Safety Retention, che si esclude solo dall'account) è
+/// scritto su <see cref="OpenRouterDataPolicy"/>.
 /// </summary>
 /// <remarks>
 /// Il criterio è il corpo che arriva al gestore HTTP, non il costruttore della richiesta: si chiama ogni metodo che
 /// manda un corpo, di ogni interfaccia che un client implementa (<see cref="ILlmClient"/> e, per DeepSeek,
 /// <see cref="ILlmReasoningSwitch"/>, il suo percorso delle risposte).
 /// <see cref="EveryMethodOfTheClientInterfaces_IsCalledHereOrDeclaredWithoutBody"/> tiene l'elenco completo: un metodo
-/// nuovo, o un'interfaccia nuova di un client, lo fa fallire finché qui non ha una riga. DeepSeek condivide con OpenRouter
+/// nuovo, o un'interfaccia nuova del repository (<c>Api.*</c>) implementata da un client, lo fa fallire finché qui non
+/// ha una riga. DeepSeek condivide con OpenRouter
 /// <see cref="OpenAiToolPayload"/> (la chat con strumenti e lo spegnimento del ragionamento), quindi la seconda teoria
 /// prova il verso opposto su ogni suo metodo: le preferenze di OpenRouter non gli arrivano.
 /// </remarks>

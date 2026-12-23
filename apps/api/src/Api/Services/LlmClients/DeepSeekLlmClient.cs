@@ -51,8 +51,9 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
     public bool IsLocal => false;
 
     /// <summary>
-    /// #5476 D1: off the default destinations until it is measured, so the selector never adds it by itself. What still
-    /// reaches it is listed on <see cref="ILlmClient.RequiresExplicitChoice"/>.
+    /// #5476 D1: the selector never adds it to a fallback by itself. What still names it is listed on
+    /// <see cref="ILlmClient.RequiresExplicitChoice"/>: until the defaults change (#5476, second PR of 1/3), the Balanced
+    /// strategy and the mechanic extractor do.
     /// </summary>
     public bool RequiresExplicitChoice => true;
 

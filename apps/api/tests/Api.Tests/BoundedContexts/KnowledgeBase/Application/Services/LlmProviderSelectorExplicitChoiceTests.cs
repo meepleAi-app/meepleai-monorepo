@@ -93,6 +93,18 @@ public sealed class LlmProviderSelectorExplicitChoiceTests
     }
 
     [Fact]
+    public async Task NextFallback_PrefersAnActiveCatalogRow_ToTheChain()
+    {
+        _catalog.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Active("llama3:8b", "Ollama")]);
+        var sut = CreateSut(chain: ["DeepSeek"]);
+
+        var next = await sut.GetNextFallbackAsync("OpenRouter", Attempted("OpenRouter"), TestContext.Current.CancellationToken);
+
+        next.Client!.ProviderName.Should().Be("Ollama",
+            "the catalog comes first and the chain after it: with the default chain [\"OpenRouter\"] the other way round would put OpenRouter above every catalog priority");
+    }
+
+    [Fact]
     public async Task NextFallback_UsesTheProviderThatNeedsAChoice_WhenAnActiveCatalogRowNamesIt()
     {
         _catalog.Setup(r => r.GetActiveAsync(It.IsAny<CancellationToken>()))

@@ -8,10 +8,11 @@ namespace Api.Tests.Services.LlmClients;
 
 /// <summary>
 /// #5476 D1: un provider che si usa solo se qualcuno lo sceglie (<see cref="ILlmClient.RequiresExplicitChoice"/>) non
-/// entra nel fallback automatico di <c>LlmProviderSelector</c>, che altrimenti accoda ogni client registrato. Oggi è
-/// così solo DeepSeek: fuori dalle destinazioni predefinite finché la misura manca, e raggiungibile solo se lo nomina
-/// un modello, una riga attiva del catalogo o <c>AI:FallbackChain</c>. Come in <see cref="LlmClientLocalityTests"/>,
-/// ogni implementazione ha una riga: un client nuovo senza riga fa fallire il test.
+/// entra nei fallback che <c>LlmProviderSelector</c> aggiunge da sé, che altrimenti accodano ogni client registrato.
+/// Oggi è così solo DeepSeek: ciò che lo nomina lo raggiunge ancora (l'elenco è su
+/// <see cref="ILlmClient.RequiresExplicitChoice"/>), e finché la seconda PR della 1/3 non cambia le destinazioni
+/// predefinite lo nominano la strategia Balanced e l'estrattore delle meccaniche. Come in
+/// <see cref="LlmClientLocalityTests"/>, ogni implementazione ha una riga: un client nuovo senza riga fa fallire il test.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]

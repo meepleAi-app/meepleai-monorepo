@@ -589,6 +589,8 @@
       "theme": "Theme",
       "themeDark": "Dark",
       "themeLight": "Light",
+      "themeSwitchToDark": "Switch to dark theme",
+      "themeSwitchToLight": "Switch to light theme",
       "title": "You",
       "toolkit": "Toolkit",
       "wishlist": "Wishlist"

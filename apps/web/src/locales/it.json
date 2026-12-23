@@ -580,6 +580,8 @@
       "theme": "Tema",
       "themeDark": "Scuro",
       "themeLight": "Chiaro",
+      "themeSwitchToDark": "Attiva tema scuro",
+      "themeSwitchToLight": "Attiva tema chiaro",
       "title": "Tu",
       "toolkit": "Toolkit",
       "wishlist": "Wishlist"

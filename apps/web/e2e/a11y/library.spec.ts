@@ -82,7 +82,8 @@ test.describe('Library home — accessibility @a11y', () => {
   test('axe-core: no WCAG 2.1 AA violations on search with no results', async ({ page }) => {
     await gotoLibraryReady(page);
     await page.getByRole('searchbox', { name: 'Cerca un gioco' }).fill('zzzqwerty');
-    await expect(page.getByText('Nessun gioco trovato')).toBeVisible();
+    // #5487: by role, because a text match also finds the status sentence that starts with the same words.
+    await expect(page.getByRole('heading', { name: 'Nessun gioco trovato' })).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(WCAG_TAGS)

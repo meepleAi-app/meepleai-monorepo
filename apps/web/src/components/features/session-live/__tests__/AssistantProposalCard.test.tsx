@@ -6,6 +6,8 @@
  * the value of one round sent the host to check the wrong number.
  */
 
+import type { ComponentProps } from 'react';
+
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +37,9 @@ function proposal(overrides: Partial<AssistantProposalDto> = {}): AssistantPropo
   };
 }
 
-function card(overrides: Partial<AssistantProposalDto> = {}) {
+type CardProps = Partial<Omit<ComponentProps<typeof AssistantProposalCard>, 'proposal'>>;
+
+function card(overrides: Partial<AssistantProposalDto> = {}, props: CardProps = {}) {
   return (
     <AssistantProposalCard
       proposal={proposal(overrides)}
@@ -45,6 +49,7 @@ function card(overrides: Partial<AssistantProposalDto> = {}) {
       errorCode={null}
       onConfirm={vi.fn()}
       onReject={vi.fn()}
+      {...props}
     />
   );
 }
@@ -65,25 +70,27 @@ describe('AssistantProposalCard — the value of the cell (#4728)', () => {
   it('it does not call the value of one round a total', () => {
     renderCard();
 
+    expect(cellLine()).not.toBeNull();
     expect(screen.queryByText(/totale/i)).toBeNull();
   });
 
-  it('while the confirmation is applied it still says what is about to change', () => {
+  it('applied from another device it shows no value: its points may be a correction', () => {
     renderCard({ status: 'Applying' });
 
-    expect(cellLine()).toHaveTextContent('Da 5 a 8 alla conferma');
+    expect(cellLine()).toBeNull();
   });
 
-  it('once confirmed, it says what the cell was and what it is', () => {
+  // The card stays in the history: «ora 8» would stop being true at the next edit of the cell.
+  it('once confirmed, it says what was written in place of what', () => {
     renderCard({ status: 'Accepted' });
 
-    expect(cellLine()).toHaveTextContent('Era 5, ora 8');
+    expect(cellLine()).toHaveTextContent('Scritto 8 al posto di 5');
   });
 
   it('confirmed with a correction, the value is the corrected one', () => {
     renderCard({ status: 'Edited', confirmedPoints: 4, resultingValue: 9 });
 
-    expect(cellLine()).toHaveTextContent('Era 5, ora 9');
+    expect(cellLine()).toHaveTextContent('Scritto 9 al posto di 5');
   });
 
   it('an empty cell reads as 0, the value the totals give it', () => {
@@ -137,23 +144,56 @@ describe('AssistantProposalCard — the value of the cell (#4728)', () => {
       expect(cellLine()).toHaveTextContent('Da 5 a 35 alla conferma');
     });
 
+    it('a negative correction takes points away', () => {
+      renderCard();
+
+      fireEvent.change(startCorrecting(), { target: { value: '-30' } });
+
+      expect(cellLine()).toHaveTextContent('Da 5 a -25 alla conferma');
+    });
+
+    // The answer of a confirmation comes after a round trip, with the card still pending: on slow Wi-Fi the
+    // line must not go back to the proposed points, as if the correction had been dropped.
+    it('while the correction is on its way, the line keeps the corrected points', () => {
+      const onConfirm = vi.fn();
+      const { rerender } = render(card({}, { onConfirm }), { wrapper: ItalianIntl });
+      fireEvent.change(startCorrecting(), { target: { value: '30' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Conferma con correzione' }));
+      expect(onConfirm).toHaveBeenCalledWith(30);
+
+      rerender(card({}, { onConfirm, confirming: true }));
+      expect(cellLine()).toHaveTextContent('Da 5 a 35 alla conferma');
+
+      // Refused: the card is pending again, with the proposed points.
+      rerender(card({}, { onConfirm, errorCode: 'other' }));
+      expect(cellLine()).toHaveTextContent('Da 5 a 8 alla conferma');
+
+      // A plain confirmation after it is the proposed points, not the correction sent before.
+      fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+      rerender(card({}, { onConfirm, confirming: true }));
+      expect(cellLine()).toHaveTextContent('Da 5 a 8 alla conferma');
+    });
+
     it('confirmed meanwhile (another device), the value is the written one, not the draft', () => {
       const { rerender } = renderCard();
       fireEvent.change(startCorrecting(), { target: { value: '30' } });
 
       rerender(card({ status: 'Accepted' }));
 
-      expect(cellLine()).toHaveTextContent('Era 5, ora 8');
+      expect(cellLine()).toHaveTextContent('Scritto 8 al posto di 5');
     });
 
-    it('a correction that is not a whole number shows no value', () => {
-      renderCard();
-      const input = startCorrecting();
+    // The line stays where it is, so the buttons under it do not move while the host types.
+    it.each(['', '2.5', '100001'])(
+      'a correction that is not a valid number (%j) keeps the line, with no value after',
+      value => {
+        renderCard();
 
-      fireEvent.change(input, { target: { value: '' } });
+        fireEvent.change(startCorrecting(), { target: { value } });
 
-      expect(cellLine()).toBeNull();
-    });
+        expect(cellLine()).toHaveTextContent('Da 5 a … alla conferma');
+      }
+    );
   });
 
   it('in English too', () => {
@@ -162,6 +202,6 @@ describe('AssistantProposalCard — the value of the cell (#4728)', () => {
     unmount();
 
     renderCard({ status: 'Accepted' }, EnglishIntl);
-    expect(cellLine()).toHaveTextContent('Was 5, now 8');
+    expect(cellLine()).toHaveTextContent('Set to 8, replacing 5');
   });
 });

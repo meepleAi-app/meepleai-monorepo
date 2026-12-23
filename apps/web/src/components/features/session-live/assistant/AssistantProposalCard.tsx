@@ -11,8 +11,9 @@
  * being confirmed, this one cannot start a confirmation.
  *
  * A score card writes one cell (player, dimension, round), and `RecordScore` replaces it: the card
- * says what the cell is and what it becomes, then what it was and what it is (#4728). The value is
- * the cell's, not the player's total. A card that wrote nothing shows no value.
+ * says what the cell is and what it becomes, then what was written in place of what (#4728). The
+ * value is the cell's, not the player's total. A card that wrote nothing shows no value, and so does
+ * one being applied from another device: its points may be a correction this card does not know.
  */
 
 import { useId, useState, type FormEvent, type JSX } from 'react';
@@ -57,11 +58,29 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : `${points}`;
 }
 
-/** The states in which the cell is about to take the value of the card. */
-const ABOUT_TO_WRITE = new Set<string>([
-  ASSISTANT_PROPOSAL_STATUS.pending,
-  ASSISTANT_PROPOSAL_STATUS.applying,
-]);
+/** A correction being typed that is not a valid number yet. */
+const UNFINISHED = 'unfinished';
+
+/**
+ * What the cell becomes. While the host corrects, and while that correction is on its way, it is
+ * what the corrected points make of it: the server's value is the one of the proposed points. A
+ * correction that is not a number yet keeps the line, with no value after (`…`).
+ */
+function cellAfter({
+  before,
+  serverValue,
+  correction,
+}: {
+  before: number | null;
+  serverValue: number | null;
+  correction: number | typeof UNFINISHED | null;
+}): number | string | null {
+  if (correction === null) return serverValue;
+  if (before === null) return null;
+  if (correction === UNFINISHED) return '…';
+  return before + correction;
+}
+
 /** The states in which the card wrote the cell. */
 const WRITTEN = new Set<string>([
   ASSISTANT_PROPOSAL_STATUS.accepted,
@@ -81,6 +100,8 @@ export function AssistantProposalCard({
   const inputId = useId();
   const [correcting, setCorrecting] = useState(false);
   const [draft, setDraft] = useState('');
+  /** The corrected points this card sent: until the answer, the server's value is the proposed one. */
+  const [sentPoints, setSentPoints] = useState<number | null>(null);
 
   const isScore = proposal.kind === ASSISTANT_PROPOSAL_KIND.score;
   const isPending = proposal.status === ASSISTANT_PROPOSAL_STATUS.pending;
@@ -109,19 +130,16 @@ export function AssistantProposalCard({
     draft.trim() !== '' && Number.isInteger(parsedDraft) && Math.abs(parsedDraft) <= MAX_POINTS;
 
   const before = proposal.cellValueBefore ?? null;
-  const correctingNow = isPending && correcting;
-  // While correcting, the cell becomes what the corrected points make of it: the server's value is
-  // the one of the proposed points. An unfinished correction brings the cell nowhere yet.
-  const after = correctingNow
-    ? draftValid && before !== null
-      ? before + parsedDraft
-      : null
-    : (proposal.resultingValue ?? null);
-  const cellPhase = ABOUT_TO_WRITE.has(proposal.status)
-    ? 'cellAboutTo'
-    : WRITTEN.has(proposal.status)
-      ? 'cellWritten'
-      : null;
+  let correction: number | typeof UNFINISHED | null = null;
+  if (isPending && correcting) correction = draftValid ? parsedDraft : UNFINISHED;
+  else if (isPending && confirming) correction = sentPoints;
+  const after = cellAfter({ before, serverValue: proposal.resultingValue ?? null, correction });
+  const cellPhase =
+    proposal.status === ASSISTANT_PROPOSAL_STATUS.pending
+      ? 'cellAboutTo'
+      : WRITTEN.has(proposal.status)
+        ? 'cellWritten'
+        : null;
   const cellText =
     isScore && after !== null && cellPhase !== null
       ? before === null
@@ -133,6 +151,7 @@ export function AssistantProposalCard({
     event.preventDefault();
     if (!draftValid || !canConfirm) return;
     setCorrecting(false);
+    setSentPoints(parsedDraft);
     onConfirm(parsedDraft);
   }
 
@@ -208,7 +227,10 @@ export function AssistantProposalCard({
             size="sm"
             data-slot="assistant-proposal-confirm"
             disabled={!canConfirm}
-            onClick={() => onConfirm()}
+            onClick={() => {
+              setSentPoints(null);
+              onConfirm();
+            }}
           >
             {t('pages.sessionLive.assistant.card.confirm')}
           </Button>

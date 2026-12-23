@@ -4165,7 +4165,7 @@
           "score": "{points} {dimension} to {player}, round {round}",
           "resulting": "After confirming: {value}",
           "cellAboutTo": "From {before} to {after} on confirming",
-          "cellWritten": "Was {before}, now {after}",
+          "cellWritten": "Set to {after}, replacing {before}",
           "advanceTurn": "Pass the turn to the next player",
           "confirm": "Confirm",
           "correct": "Correct",

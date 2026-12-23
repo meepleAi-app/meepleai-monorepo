@@ -23,11 +23,6 @@ describe('LibraryContent', () => {
     expect(screen.getByTestId('library-home')).toBeInTheDocument();
   });
 
-  it('exposes a LibraryLoadingSkeleton for the Suspense fallback', async () => {
-    vi.resetModules();
-    const mod = await import('../_content');
-    const { container } = render(<mod.LibraryLoadingSkeleton />);
-    // The skeleton is a set of animated placeholder divs; we just verify it renders.
-    expect(container.firstChild).toBeTruthy();
-  });
+  // #5487: the Suspense fallback of the page is no longer here; it is LibraryHomeSkeleton, and
+  // library-skeletons.test.tsx proves it is the reading state of LibraryHome.
 });

@@ -74,6 +74,18 @@ function Message({ icon, title, children }: MessageProps): JSX.Element {
   );
 }
 
+/**
+ * Cosa dice la regione di stato quando ricerca e filtro non lasciano nulla (#5487): non cita la ricerca, che cambia a
+ * ogni tasto, e con lei il testo, e uno screen reader poteva annunciarlo ogni volta. La ricerca la cita il messaggio
+ * visibile, fuori dalla regione.
+ */
+function noResultStatus(filter: LibraryHomeFilter, searching: boolean): string {
+  if (!searching) return `Nessun gioco trovato. ${noResultMessage(filter, '')}`;
+  return filter === 'all'
+    ? "Nessun gioco trovato. Nella tua libreria non c'è un gioco con questo nome."
+    : "Nessun gioco trovato. In questo elenco non c'è un gioco con questo nome.";
+}
+
 /** Cosa dire quando ricerca e filtro non lasciano nulla. Con una ricerca, il catalogo è la via d'uscita. */
 function noResultMessage(filter: LibraryHomeFilter, query: string): string {
   if (query !== '') {
@@ -84,6 +96,52 @@ function noResultMessage(filter: LibraryHomeFilter, query: string): string {
   return filter === 'rules-ready'
     ? 'Nessuno dei tuoi giochi ha ancora le regole pronte.'
     : 'Non hai ancora giocato nessuno dei tuoi giochi.';
+}
+
+/** «I miei giochi», e «+ Aggiungi un gioco» quando la libreria ha già dei giochi. */
+function LibraryHomeHeader({ canAdd }: { readonly canAdd: boolean }): JSX.Element {
+  return (
+    <header className="flex items-center gap-3">
+      <h1 className="font-heading text-2xl font-extrabold text-foreground sm:text-3xl">
+        I miei giochi
+      </h1>
+      <span className="flex-1" />
+      {canAdd ? (
+        <Button asChild variant="outline" size="sm" className="font-extrabold">
+          <Link href={ADD_GAME_HREF}>+ Aggiungi un gioco</Link>
+        </Button>
+      ) : null}
+    </header>
+  );
+}
+
+const PAGE_CLASS = 'gap-4 pb-20 sm:pb-8';
+
+/** Le schede della libreria che si legge, al posto della griglia. Anche `library/loading.tsx` le usa (#5487). */
+export function LibraryHomeGridSkeleton(): JSX.Element {
+  return (
+    <div role="status" aria-busy="true" aria-label="Carico la tua libreria">
+      <div className={GRID_CLASS}>
+        {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+          <MeepleCardSkeleton key={index} variant="grid" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * La home della libreria mentre si legge: il fallback di `Suspense` della pagina `/library` (#5487), che prima aveva la
+ * forma dell'hub tolto da #5464. È lo stesso markup dello stato di lettura di `LibraryHome`, quindi il passaggio
+ * dall'uno all'altro non sposta niente.
+ */
+export function LibraryHomeSkeleton(): JSX.Element {
+  return (
+    <HubPageContainer data-slot="library-home" className={PAGE_CLASS}>
+      <LibraryHomeHeader canAdd={false} />
+      <LibraryHomeGridSkeleton />
+    </HubPageContainer>
+  );
 }
 
 export function LibraryHome(): JSX.Element {
@@ -102,27 +160,11 @@ export function LibraryHome(): JSX.Element {
   const trimmedQuery = query.trim();
 
   return (
-    <HubPageContainer data-slot="library-home" className="gap-4 pb-20 sm:pb-8">
-      <header className="flex items-center gap-3">
-        <h1 className="font-heading text-2xl font-extrabold text-foreground sm:text-3xl">
-          I miei giochi
-        </h1>
-        <span className="flex-1" />
-        {games.length > 0 ? (
-          <Button asChild variant="outline" size="sm" className="font-extrabold">
-            <Link href={ADD_GAME_HREF}>+ Aggiungi un gioco</Link>
-          </Button>
-        ) : null}
-      </header>
+    <HubPageContainer data-slot="library-home" className={PAGE_CLASS}>
+      <LibraryHomeHeader canAdd={games.length > 0} />
 
       {isPending ? (
-        <div role="status" aria-busy="true" aria-label="Carico la tua libreria">
-          <div className={GRID_CLASS}>
-            {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-              <MeepleCardSkeleton key={index} variant="grid" />
-            ))}
-          </div>
-        </div>
+        <LibraryHomeGridSkeleton />
       ) : failed ? (
         <div className="flex flex-col items-start gap-3">
           <div
@@ -200,21 +242,26 @@ export function LibraryHome(): JSX.Element {
           <div data-slot="library-home-results">
             {/* Un messaggio di stato si annuncia solo se la regione è già nel documento quando il testo compare
                 (WCAG 4.1.3): chi scrive nella ricerca, o cambia filtro, non vede il cambio. Per questo è sempre
-                montata, vuota finché c'è la griglia, e il box non ha altezza né spazio: la griglia sta come prima. */}
+                montata, vuota finché c'è la griglia, e il box non ha altezza né spazio: la griglia sta come prima.
+                #5487: il suo testo non cita la ricerca, che cambia a ogni tasto (`noResultStatus`); il messaggio
+                visibile, che la cita, sta fuori dalla regione. */}
             <div role="status">
               {visible.length === 0 ? (
-                <div className="flex flex-col items-center gap-3">
-                  <Message icon="🔍" title="Nessun gioco trovato">
-                    {noResultMessage(filter, trimmedQuery)}
-                  </Message>
-                  {trimmedQuery !== '' && filter === 'all' ? (
-                    <Button asChild variant="outline" size="lg" className="mt-1 font-extrabold">
-                      <Link href={CATALOG_HREF}>Cercalo nel catalogo</Link>
-                    </Button>
-                  ) : null}
-                </div>
+                <p className="sr-only">{noResultStatus(filter, trimmedQuery !== '')}</p>
               ) : null}
             </div>
+            {visible.length === 0 ? (
+              <div className="flex flex-col items-center gap-3">
+                <Message icon="🔍" title="Nessun gioco trovato">
+                  {noResultMessage(filter, trimmedQuery)}
+                </Message>
+                {trimmedQuery !== '' && filter === 'all' ? (
+                  <Button asChild variant="outline" size="lg" className="mt-1 font-extrabold">
+                    <Link href={CATALOG_HREF}>Cercalo nel catalogo</Link>
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {visible.length > 0 ? (
               <LibraryHomeGrid games={visible} filter={filter} now={now} />
             ) : null}

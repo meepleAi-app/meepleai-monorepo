@@ -22,13 +22,15 @@
 import { Suspense } from 'react';
 
 import { RequireRole } from '@/components/auth/RequireRole';
+import { LibraryHomeSkeleton } from '@/components/features/library-home';
 
-import { LibraryContent, LibraryLoadingSkeleton } from './_content';
+import { LibraryContent } from './_content';
 
 export default function LibraryPage() {
   return (
     <RequireRole allowedRoles={['User', 'Editor', 'Admin']}>
-      <Suspense fallback={<LibraryLoadingSkeleton />}>
+      {/* #5487: the reading state of LibraryHome, so the change to the page moves nothing. */}
+      <Suspense fallback={<LibraryHomeSkeleton />}>
         <LibraryContent />
       </Suspense>
     </RequireRole>

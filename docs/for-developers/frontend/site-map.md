@@ -1091,7 +1091,7 @@ _Route-group: `(authenticated)`_
 
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
-| `/library` | DesktopShell (via `(authenticated)/layout.tsx` → UserShellClient; nessun `library/layout.tsx`); la **home** dell'utente (#5464): `LibraryHome` («I miei giochi») + `AddGameDrawerController` | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from=/library` o `/`; superadmin bypassa) + Suspense `LibraryLoadingSkeleton` | loading · errore · vuota · default · nessun risultato (ricerca o filtro) |
+| `/library` | DesktopShell (via `(authenticated)/layout.tsx` → UserShellClient; nessun `library/layout.tsx`); la **home** dell'utente (#5464): `LibraryHome` («I miei giochi») + `AddGameDrawerController` | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from=/library` o `/`; superadmin bypassa) + Suspense `LibraryHomeSkeleton` (lo stato di lettura di `LibraryHome`, #5487) | loading · errore · vuota · default · nessun risultato (ricerca o filtro) |
 | `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default (`GamePage`, un solo montaggio a ogni larghezza) · redirect (#5315: catalogo non in libreria, privato, `?tab=aiChat`) |
 | `/library/[gameId]/agent` | DesktopShell + `[gameId]` layout (altezza della finestra sotto le barre, la chat scorre dentro) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · redirect (come la pagina del gioco: un gioco privato va alla sua chat, uno del catalogo fuori dalla libreria al catalogo) · cancello delle regole (in preparazione · da caricare · da dichiarare · lista dei desideri) · chat (conversazione nuova con le domande · conversazione aperta · risposta in arrivo · rinuncia · quota esaurita · errore) · pagina del manuale aperta da un riferimento. Il librogame monta la stessa chat (#5367) |
 | `/library/[gameId]/kb` | DesktopShell + `LibraryGameDetailLayout` (server → `KbHubContent` client) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error · empty · default · indexing-pending |
@@ -1290,7 +1290,7 @@ _Route-group: `(authenticated)`_
 
 | Componente | File | Ruolo |
 |---|---|---|
-| LibraryContent + LibraryLoadingSkeleton | `apps/web/src/app/(authenticated)/library/_content.tsx` | Orchestratore client: monta `LibraryHome` + `AddGameDrawerController`; push su useRecentsStore |
+| LibraryContent | `apps/web/src/app/(authenticated)/library/_content.tsx` | Orchestratore client: monta `LibraryHome` + `AddGameDrawerController`; push su useRecentsStore. Il fallback di `Suspense` della pagina è `LibraryHomeSkeleton` di `components/features/library-home` (#5487) |
 | LibraryHome | `apps/web/src/components/features/library-home/LibraryHome.tsx` | Home «I miei giochi»: testata, ricerca, tre filtri, stati loading / errore / vuota / nessun risultato (#5464) |
 | LibraryHomeGrid | `apps/web/src/components/features/library-home/LibraryHomeGrid.tsx` | Griglia di `MeepleCard`: una scheda è un `Link` alla pagina del gioco, del catalogo o privato |
 | AddGameDrawer + AddGameDrawerController | `apps/web/src/app/(authenticated)/library/AddGameDrawer.tsx` | Sheet destro `?action=add`: choice → manual (UserWizardClient compactMode) \| catalog (CatalogSearchStep) |

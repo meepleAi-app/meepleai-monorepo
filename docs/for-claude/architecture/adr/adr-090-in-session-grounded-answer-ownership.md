@@ -3,6 +3,8 @@
 **Date**: 2026-08-02
 **Status**: Accepted — ratifica la relazione Customer/Supplier già **in vigore** dopo #3390 Slice 2 e ne fissa la direzione di consolidamento (ritiro della duplicazione controllata).
 **Issue**: #3390 (epic "unificare la risposta dell'agente in-sessione dietro un unico contratto RAG grounded") Slice 5 — parte del programma-ombrello #3397; finding C1/C10 dell'audit `docs/for-developers/audits/2026-07-29-in-session-agent-grounding-audit.md`.
+> **Aggiornamento del 2026-12-23 (#5467).** Il path immagine non c'è più. `AskSessionAgentCommandHandler` risponde solo al testo e rifiuta una domanda con una foto (422, `agent_photos_not_supported`) prima di leggere, salvare o chiamare un modello. Sono stati tolti con lui l'estrazione dello stato del tavolo dalle istantanee (`GameStateExtractor`), la domanda derivata dalla visione (Slice 3, flag `rag.live-vision-query-expansion`), il ramo multimodale del gateway LLM e il fallback multimodale di §3. Il fallback resta, ma risponde senza manuale e solo col testo, sempre `Ungrounded`. La chiave `rag.live-image-retrieval` resta col suo nome storico: accende il percorso grounded di ogni turno. Il resto di questo ADR descrive lo stato del 2026-08-02.
+
 **Related**: ADR-089 (SSOT sessione/scoring — dichiara che #3390 possiede la *risposta grounded*, non lo scoring; **prerequisito di lettura**), ADR-083 (convergenza aggregati live; chat-RAG keyed su `LiveGameSession.Id`), #3388 (contratto `groundingStatus`), #3389 (`RetrievalPolicy.LiveSession`).
 
 ## Context

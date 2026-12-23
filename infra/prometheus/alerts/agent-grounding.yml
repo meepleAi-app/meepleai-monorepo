@@ -6,18 +6,20 @@
 #               retrieval_profile (live_session|default|none)
 #   - meepleai_agent_response_citation_count_citations (Histogram<int>, label: path)
 #
-# Emitted by the two in-session agent producers:
-#   - text  -> ChatWithSessionAgentCommandHandler (KnowledgeBase, RAG, retrieval_profile=live_session)
-#   - image -> AskSessionAgentCommandHandler       (SessionTracking, multimodal, retrieval_profile=none)
+# Emitted by one in-session agent producer today:
+#   - text  -> AskSessionAgentCommandHandler (SessionTracking), retrieval_profile=live_session when the
+#              grounded RAG query ran, none when it answered without the rulebook. The legacy
+#              ChatWithSessionAgentCommandHandler was retired by #4448 (A7).
+#   - image -> no producer since #5467 retired the vision path; old series may still carry it.
 #
-# CALIBRATION: the image path is ungrounded 100% by design until #3390 Slice 2 wires
-# retrieval into it, so this alert scopes to the RAG-capable path ONLY
+# CALIBRATION: the answers without the rulebook (retrieval_profile=none) and the old image
+# series are ungrounded 100% by design, so this alert scopes to the RAG-capable path ONLY
 # (path=text, retrieval_profile=live_session). A high ungrounded rate THERE means the
 # retrieval is silently failing to cite — the exact trust-critical failure the #3397 audit
 # named ("a system honest intermittently is less trustworthy than one never honest").
 # Since #4481 "ungrounded" also counts the refusal ("not available in the rulebook") even
 # when citations were found: zero citations is the citation_count histogram's le=0 bucket.
-# Do NOT drop the path/retrieval_profile filters or the image traffic will mask the signal.
+# Do NOT drop the path/retrieval_profile filters or the ungrounded-by-design traffic will mask the signal.
 groups:
   - name: meepleai_agent_grounding_alerts
     rules:

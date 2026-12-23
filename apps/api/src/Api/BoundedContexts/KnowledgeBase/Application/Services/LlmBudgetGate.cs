@@ -46,9 +46,6 @@ internal sealed class LlmBudgetGate : ILlmBudgetGate, ILlmBudgetStatus, IDisposa
     /// </summary>
     internal const int CharactersPerToken = 3;
 
-    /// <summary>Token stimati per un'immagine in una chiamata multimodale.</summary>
-    internal const int TokensPerImage = 1500;
-
     /// <summary>
     /// Dopo una lettura della spesa fallita, quanto si riusa la lettura precedente prima di
     /// riprovare: senza, ogni chiamata ripeterebbe la query contro un database lento.
@@ -256,8 +253,7 @@ internal sealed class LlmBudgetGate : ILlmBudgetGate, ILlmBudgetStatus, IDisposa
     /// <summary>Il costo massimo della chiamata, in USD.</summary>
     internal static decimal Estimate(LlmModelPricing pricing, LlmBudgetRequest request)
     {
-        var inputTokens = ((long)request.PromptCharacters + CharactersPerToken - 1) / CharactersPerToken
-            + (long)request.ImageCount * TokensPerImage;
+        var inputTokens = ((long)request.PromptCharacters + CharactersPerToken - 1) / CharactersPerToken;
         return (inputTokens * pricing.InputCostPer1M + request.MaxOutputTokens * pricing.OutputCostPer1M) / 1_000_000m;
     }
 

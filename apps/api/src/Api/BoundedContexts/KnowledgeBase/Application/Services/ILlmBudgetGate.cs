@@ -56,14 +56,12 @@ internal interface ILlmBudgetGate
 /// <param name="Provider">Il provider, per i modelli in casa che non hanno prezzo per token.</param>
 /// <param name="PromptCharacters">I caratteri del prompt (sistema e utente), da cui si stimano i token in ingresso.</param>
 /// <param name="MaxOutputTokens">La lunghezza massima della risposta: il costo in uscita si stima su questa.</param>
-/// <param name="ImageCount">Le immagini del messaggio, per le chiamate multimodali.</param>
 internal sealed record LlmBudgetRequest(
     RequestSource Source,
     string ModelId,
     string Provider,
     int PromptCharacters,
-    int MaxOutputTokens,
-    int ImageCount = 0);
+    int MaxOutputTokens);
 
 /// <summary>
 /// #4166: perché il gateway non fa partire una chiamata.

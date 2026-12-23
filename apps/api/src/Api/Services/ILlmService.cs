@@ -66,24 +66,6 @@ internal interface ILlmService
         CancellationToken ct = default) where T : class;
 
     /// <summary>
-    /// Generate a multimodal (text + images) completion response.
-    /// Falls back to text-only if no vision-capable provider is available.
-    /// </summary>
-    Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
-        IReadOnlyList<LlmMessage> messages,
-        RequestSource source = RequestSource.Manual,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Generate a streaming multimodal (text + images) completion response.
-    /// Falls back to text-only if no vision-capable provider is available.
-    /// </summary>
-    IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-        IReadOnlyList<LlmMessage> messages,
-        RequestSource source = RequestSource.Manual,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Issue #4332: Generate completion with explicit model (bypassing routing strategy).
     /// Used for multi-model ensemble evaluation requiring specific models.
     /// </summary>

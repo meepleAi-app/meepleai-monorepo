@@ -95,16 +95,8 @@ public sealed class ParseEncounterQueryHandlerTests
             yield break;
         }
 
-        public async IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-            IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
-        {
-            yield break;
-        }
 #pragma warning restore CS1998
 
-        public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-            => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));
 
         public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(string explicitModel, string systemPrompt, string userPrompt, RequestSource source = RequestSource.Manual, int? maxTokens = null, CancellationToken ct = default)
             => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));

@@ -7,8 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Routing;
 
 /// <summary>
-/// Vision snapshot endpoints for board photo capture and AI game state extraction.
-/// Session Vision AI feature.
+/// Vision snapshot endpoints for board photo capture. #5467 retired the AI extraction of the game state: nothing
+/// writes it any more, and the game-state route returns what an older version stored.
 /// <para>
 /// #5485: the session is a SessionTracking <c>Session</c>, despite the <c>/live-sessions/</c> prefix, and only its owner
 /// or a registered participant may use these routes: the handlers call <c>ISessionAccessGuard</c> with the caller taken

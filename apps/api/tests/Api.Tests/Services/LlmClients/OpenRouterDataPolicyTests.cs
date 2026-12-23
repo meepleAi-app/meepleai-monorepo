@@ -53,10 +53,6 @@ public sealed class OpenRouterDataPolicyTests
                 ((ILlmClient)client).GenerateCompletionAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct),
             ["ILlmClient.GenerateCompletionStreamAsync(String, String, String, Double, Int32, CancellationToken)"] = (client, model, ct) =>
                 DrainAsync(((ILlmClient)client).GenerateCompletionStreamAsync(model, "Sei l'arbitro.", "Quanti punti fa Marco?", 0.2, 100, ct), ct),
-            ["ILlmClient.GenerateCompletionAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                ((ILlmClient)client).GenerateCompletionAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct),
-            ["ILlmClient.GenerateCompletionStreamAsync(String, IReadOnlyList<LlmMessage>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
-                DrainAsync(((ILlmClient)client).GenerateCompletionStreamAsync(model, [LlmMessage.FromText("user", "Quanti punti fa Marco?")], 0.2, 100, ct), ct),
             ["ILlmClient.ChatAsync(String, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, Double, Int32, CancellationToken)"] = (client, model, ct) =>
                 ((ILlmClient)client).ChatAsync(model, [new LlmChatMessage(LlmChatRoles.User, "Marco fa 5 punti")],
                     [new LlmToolDefinition("proponi_punteggio", "Propone un punteggio", ToolSchema)], 0.2, 100, ct),

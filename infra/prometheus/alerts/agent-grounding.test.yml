@@ -58,8 +58,10 @@ tests:
         exp_alerts: []
 
   # 4. Scoping guard: only image traffic, 100% ungrounded by design (retrieval_profile=none).
-  #    The text/live_session series set is empty → alert must NOT fire. This is the calibration
-  #    invariant — dropping the path/retrieval_profile matchers would regress this to a firing.
+  #    Nothing emits path="image" since #5467, but old series may carry it, and the case still
+  #    proves the path filter. The text/live_session series set is empty → alert must NOT fire.
+  #    This is the calibration invariant — dropping the path/retrieval_profile matchers would
+  #    regress this to a firing.
   - interval: 1m
     input_series:
       - series: 'meepleai_agent_response_grounding_responses_total{path="image",retrieval_profile="none",grounding_status="ungrounded"}'

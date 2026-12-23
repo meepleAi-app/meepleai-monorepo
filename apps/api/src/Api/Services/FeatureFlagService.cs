@@ -24,13 +24,9 @@ public static class FeatureFlagConstants
     /// <summary>Orders injected Verified Rules by priority/override chain (spec 2026-10-08 §9, default off).</summary>
     public const string MechanicClaimsV3OrderingKey = "rag.mechanic-claims.v3-ordering";
 
-    // #3390 Slice 2: route the in-session IMAGE agent path through RAG retrieval (grounded, with
-    // citations) instead of the multimodal-only path. Default OFF (rollback-safe migration).
+    // #3390 Slice 2: route the in-session agent through RAG retrieval (grounded, with citations). The name is from
+    // when the agent also read photos: since #5467 it is text only, and the key stays (it is a stored row). Default OFF.
     public const string LiveImageRetrievalKey = "rag.live-image-retrieval";
-
-    // #3390 Slice 3: when the in-session turn has no text, derive the retrieval query (and the
-    // user-visible chat message) from the vision board-state. Default OFF.
-    public const string LiveVisionQueryExpansionKey = "rag.live-vision-query-expansion";
 
     public static readonly string[] RagEnhancements =
     [

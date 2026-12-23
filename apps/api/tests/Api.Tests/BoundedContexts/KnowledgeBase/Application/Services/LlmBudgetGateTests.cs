@@ -91,12 +91,12 @@ public sealed class LlmBudgetGateTests : IDisposable
         _gate.AdmitAsync(request, TestContext.Current.CancellationToken);
 
     [Fact]
-    public void Estimate_CountsThePromptTheImagesAndTheMaximumAnswer()
+    public void Estimate_CountsThePromptAndTheMaximumAnswer()
     {
-        var estimate = LlmBudgetGate.Estimate(PaidPricing, Call() with { ImageCount = 1 });
+        var estimate = LlmBudgetGate.Estimate(PaidPricing, Call());
 
-        // ingresso: 3000 / 3 + 1500 per l'immagine = 2500 token a 1 $; uscita: 1500 token a 2 $
-        estimate.Should().Be((2500m * 1m + 1500m * 2m) / 1_000_000m);
+        // ingresso: 3000 / 3 = 1000 token a 1 $; uscita: 1500 token a 2 $. Le immagini non si contano più (#5467).
+        estimate.Should().Be((1000m * 1m + 1500m * 2m) / 1_000_000m);
     }
 
     [Fact]

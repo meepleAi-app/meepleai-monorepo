@@ -7,7 +7,6 @@ using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.BoundedContexts.SessionTracking.Infrastructure.Services;
 using Api.Middleware.Exceptions;
 using Api.Services;
-using Api.Services.ImageProcessing;
 using Api.Services.LlmClients;
 using Api.SharedKernel.Domain.Enums;
 using Api.BoundedContexts.SessionTracking.Application.Services;
@@ -46,7 +45,6 @@ public sealed class AskSessionAgentAccessGuardTests
     private readonly Mock<ISessionChatRepository> _chat = new();
     private readonly Mock<IMediator> _mediator = new();
     private readonly Mock<ILlmService> _llm = new();
-    private readonly Mock<IGameStateExtractor> _extractor = new();
     private readonly Session _session;
 
     private void AddParticipant(Participant participant) =>
@@ -72,8 +70,6 @@ public sealed class AskSessionAgentAccessGuardTests
             _chat.Object,
             _mediator.Object,
             _llm.Object,
-            new Mock<IImagePreprocessor>().Object,
-            _extractor.Object,
             new Mock<IAnswerPreconditions>().Object,
             guard,
             new Mock<ILogger<AskSessionAgentCommandHandler>>().Object);
@@ -90,7 +86,6 @@ public sealed class AskSessionAgentAccessGuardTests
         _chat.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _llm.Verify(s => s.GenerateCompletionAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Never);
-        _extractor.Verify(e => e.ExtractIfNeededAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         _mediator.Verify(m => m.Publish(It.IsAny<SessionChatMessageSentEvent>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

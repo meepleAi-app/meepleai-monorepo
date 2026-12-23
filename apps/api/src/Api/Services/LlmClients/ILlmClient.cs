@@ -86,31 +86,6 @@ internal interface ILlmClient
     Task<bool> CheckHealthAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Whether this provider supports vision (image) content in messages.
-    /// </summary>
-    bool SupportsVision { get; }
-
-    /// <summary>
-    /// Generate a chat completion from multimodal messages (text + images).
-    /// </summary>
-    Task<LlmCompletionResult> GenerateCompletionAsync(
-        string model,
-        IReadOnlyList<LlmMessage> messages,
-        double temperature,
-        int maxTokens,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Generate a streaming chat completion from multimodal messages (text + images).
-    /// </summary>
-    IAsyncEnumerable<StreamChunk> GenerateCompletionStreamAsync(
-        string model,
-        IReadOnlyList<LlmMessage> messages,
-        double temperature,
-        int maxTokens,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// ADR-097: una chiamata di chat con strumenti, non in streaming. Il risultato porta il testo
     /// (vuoto se il modello chiede solo strumenti) e le chiamate in <see cref="LlmCompletionResult.ToolCalls"/>.
     /// </summary>

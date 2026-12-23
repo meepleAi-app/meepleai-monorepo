@@ -596,13 +596,8 @@ internal static class SessionPlayerActionsEndpoints
 
             if (httpRequest.HasFormContentType)
             {
-                // Multipart form: supports image attachments
+                // Multipart form. The question is required by AskSessionAgentCommandValidator.
                 var form = await httpRequest.ReadFormAsync(ct).ConfigureAwait(false);
-
-                // #3390 Slice 3: empty question is allowed on the multipart (image) path — the
-                // AskSessionAgentCommandValidator enforces "question required unless an image is
-                // attached", so the empty-text vision turn reaches the handler (and its
-                // vision-derived query) instead of being rejected here.
                 var questionStr = form["question"].ToString();
 
                 if (!Guid.TryParse(form["senderId"].ToString(), out var senderId))
@@ -610,16 +605,13 @@ internal static class SessionPlayerActionsEndpoints
 
                 int? turnNumber = int.TryParse(form["turnNumber"].ToString(), System.Globalization.CultureInfo.InvariantCulture, out var tn) ? tn : null;
 
+                // #5467: a photo is refused (422), never ignored. The files go into the command only so that the
+                // refusal sees them: their bytes are not read.
                 var images = new List<ChatImageAttachment>();
                 foreach (var file in form.Files)
                 {
                     if (file.Length == 0) continue;
-                    using var ms = new MemoryStream();
-                    await file.CopyToAsync(ms, ct).ConfigureAwait(false);
-                    images.Add(new ChatImageAttachment(
-                        ms.ToArray(),
-                        file.ContentType ?? "image/jpeg",
-                        file.FileName));
+                    images.Add(new ChatImageAttachment([], file.ContentType ?? "image/jpeg", file.FileName));
                 }
 
                 command = new AskSessionAgentCommand(
@@ -631,7 +623,7 @@ internal static class SessionPlayerActionsEndpoints
             }
             else
             {
-                // JSON body: backward-compatible text-only path
+                // JSON body. An `images` array binds to the command, and is refused like the form's files.
                 var jsonCommand = await httpRequest.ReadFromJsonAsync<AskSessionAgentCommand>(ct)
                     .ConfigureAwait(false);
                 if (jsonCommand is null)
@@ -653,11 +645,12 @@ internal static class SessionPlayerActionsEndpoints
         .WithName("AskSessionAgent")
         .WithTags("SessionTracking", "Chat", "AI")
         .WithSummary("Ask the RAG agent a question in session context")
-        .WithDescription("Sends a question to the AI agent which answers using the game's knowledge base and session context. Supports multipart form with image attachments for vision analysis, or JSON body for text-only questions.")
+        .WithDescription("Sends a question to the AI agent which answers using the game's knowledge base and session context. Multipart form or JSON body, text only: a request with a photo is refused with 422.")
         .Produces(200)
         .Produces(400)
         .Produces(401)
-        .Produces(404);
+        .Produces(404)
+        .Produces(422);
     }
 
     private static void MapDeleteChatMessageEndpoint(RouteGroupBuilder group)

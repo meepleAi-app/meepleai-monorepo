@@ -12,7 +12,6 @@ using Api.Middleware.Exceptions;
 using Api.Observability;
 using Api.Services;
 using Api.BoundedContexts.SessionTracking.Application.Services;
-using Api.Services.ImageProcessing;
 using Api.Services.LlmClients;
 using Api.SharedKernel.Domain.Enums;
 using Api.Tests.Constants;
@@ -191,8 +190,6 @@ public class AskSessionAgentCommandHandlerTests
             _mockChatRepo.Object,
             _mockMediator.Object,
             _mockLlmService.Object,
-            new Mock<IImagePreprocessor>().Object,
-            new Mock<IGameStateExtractor>().Object,
             OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object);
     }
 
@@ -296,6 +293,29 @@ public class AskSessionAgentCommandHandlerTests
         await act4.Should().ThrowAsync<NotFoundException>();
     }
 
+    [Fact]
+    public async Task Handle_WithAPhoto_IsRefused_BeforeAnythingIsReadSavedPaidOrPublished()
+    {
+        // #5467: the vision path is retired. A photo is refused, never ignored: an answer that silently drops it
+        // would read as an answer about it. Everything else in the request is what the text path accepts.
+        var sessionId = Guid.NewGuid();
+        var senderId = Guid.NewGuid();
+        _mockSessionRepo.Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateSessionWithParticipant(sessionId, senderId));
+        var command = new AskSessionAgentCommand(
+            sessionId, senderId, "What is on the board?", 1,
+            [new ChatImageAttachment([1, 2, 3], "image/jpeg", "board.jpg")], RequestedBy: Guid.NewGuid());
+
+        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<UnprocessableEntityException>())
+            .Which.ErrorCode.Should().Be(AskSessionAgentCommandHandler.PhotosNotSupportedErrorCode);
+        _mockSessionRepo.VerifyNoOtherCalls();
+        _mockChatRepo.VerifyNoOtherCalls();
+        _mockLlmService.VerifyNoOtherCalls();
+        _mockMediator.VerifyNoOtherCalls();
+    }
+
     // ──────────────────────────────────────────────────────────────────────────
     // #3390 Slice 1: structured grounding observability (image / text-only path)
     // ──────────────────────────────────────────────────────────────────────────
@@ -305,7 +325,7 @@ public class AskSessionAgentCommandHandlerTests
     [Fact]
     public async Task Handle_TextOnlyPath_EmitsGroundingMetricTextUngroundedNone()
     {
-        // Arrange — the text-only branch (no images) of the multimodal handler: no retrieval.
+        // Arrange — the handler with the retrieval flag off: no retrieval.
         var sessionId = Guid.NewGuid();
         var senderId = Guid.NewGuid();
         var session = CreateSessionWithParticipant(sessionId, senderId);
@@ -329,61 +349,10 @@ public class AskSessionAgentCommandHandlerTests
         tags["path"].Should().Be("text", "no images attached -> text branch");
         tags["grounding_status"].Should().Be("ungrounded", "this handler never retrieves, so it is always ungrounded (#3388)");
         tags["retrieval_profile"].Should().Be("none", "no retrieval on this path");
-    }
-
-    [Fact]
-    public async Task Handle_ImagePath_EmitsGroundingMetricImageUngroundedNone()
-    {
-        // Arrange — the vision branch: images attached, multimodal LLM, still no retrieval.
-        var sessionId = Guid.NewGuid();
-        var senderId = Guid.NewGuid();
-        var session = CreateSessionWithParticipant(sessionId, senderId);
-
-        var mockSessionRepo = new Mock<ISessionRepository>();
-        mockSessionRepo.Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(session);
-        var mockChatRepo = new Mock<ISessionChatRepository>();
-        mockChatRepo.SetupSequence(r => r.GetNextSequenceNumberAsync(sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1).ReturnsAsync(2);
-        var mockMediator = new Mock<IMediator>();
-
-        var mockImagePreprocessor = new Mock<IImagePreprocessor>();
-        mockImagePreprocessor
-            .Setup(p => p.ProcessAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions?>()))
-            .ReturnsAsync(new ProcessedImage(new byte[] { 1, 2, 3 }, "image/jpeg", 10, 10, 3));
-
-        var mockLlm = new Mock<ILlmService>();
-        mockLlm
-            .Setup(s => s.GenerateMultimodalCompletionAsync(
-                It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(LlmCompletionResult.CreateSuccess("I see a Catan board mid-game."));
-
-        var handler = new AskSessionAgentCommandHandler(
-            mockSessionRepo.Object,
-            mockChatRepo.Object,
-            mockMediator.Object,
-            mockLlm.Object,
-            mockImagePreprocessor.Object,
-            new Mock<IGameStateExtractor>().Object,
-            OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object);
-
-        var captures = new List<(long Value, Dictionary<string, object?> Tags)>();
-        using var listener = BuildCounterListener(AgentGroundingName, captures);
-
-        var command = new AskSessionAgentCommand(
-            sessionId, senderId, "What should I do?", 1,
-            new List<ChatImageAttachment> { new(new byte[] { 1, 2, 3 }, "image/jpeg", "board.jpg") });
-
-        // Act
-        await handler.Handle(command, TestContext.Current.CancellationToken);
-
-        // Assert
-        captures.Should().ContainSingle();
-        var (value, tags) = captures[0];
-        value.Should().Be(1L);
-        tags["path"].Should().Be("image", "images attached -> vision branch");
-        tags["grounding_status"].Should().Be("ungrounded");
-        tags["retrieval_profile"].Should().Be("none");
+        // #5467: the text is the only call the gateway gets.
+        _mockLlmService.Verify(s => s.GenerateCompletionAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockLlmService.VerifyNoOtherCalls();
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -420,7 +389,6 @@ public class AskSessionAgentCommandHandlerTests
 
         var handler = new AskSessionAgentCommandHandler(
             mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            new Mock<IImagePreprocessor>().Object, new Mock<IGameStateExtractor>().Object,
             OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
             mockFlags.Object);
 
@@ -443,7 +411,7 @@ public class AskSessionAgentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FlagOn_RetrievalThrows_FallsBackToMultimodalUngrounded()
+    public async Task Handle_FlagOn_RetrievalThrows_FallsBackToTheAnswerWithoutTheRulebook()
     {
         // Arrange — flag ON, but the grounded query fails (timeout/error). Must degrade fail-open.
         var sessionId = Guid.NewGuid();
@@ -462,7 +430,7 @@ public class AskSessionAgentCommandHandlerTests
         var mockLlm = new Mock<ILlmService>();
         mockLlm
             .Setup(l => l.GenerateCompletionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(LlmCompletionResult.CreateSuccess("Multimodal fallback answer"));
+            .ReturnsAsync(LlmCompletionResult.CreateSuccess("Fallback answer"));
 
         var mockFlags = new Mock<IFeatureFlagService>();
         mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveImageRetrievalKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>()))
@@ -470,7 +438,6 @@ public class AskSessionAgentCommandHandlerTests
 
         var handler = new AskSessionAgentCommandHandler(
             mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            new Mock<IImagePreprocessor>().Object, new Mock<IGameStateExtractor>().Object,
             OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
             mockFlags.Object);
 
@@ -482,7 +449,7 @@ public class AskSessionAgentCommandHandlerTests
             new AskSessionAgentCommand(sessionId, senderId, "How do I start?", 1),
             TestContext.Current.CancellationToken);
 
-        // Assert — degraded to multimodal-only: ungrounded, no citations, LLM WAS called (fallback).
+        // Assert — degraded to the answer without the rulebook: ungrounded, no citations, LLM WAS called (fallback).
         result.GroundingStatus.Should().Be(GroundingStatus.Ungrounded);
         result.CitationsJson.Should().BeNull();
         mockLlm.Verify(l => l.GenerateCompletionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -492,65 +459,10 @@ public class AskSessionAgentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FlagOn_ImageTurn_GroundedEmpty_FallsBackToMultimodal()
-    {
-        // Arrange — image attached, flag ON, but grounded retrieval finds 0 citations. The image
-        // must still be analyzed (multimodal fallback), not silently dropped for a text-only answer.
-        var sessionId = Guid.NewGuid();
-        var senderId = Guid.NewGuid();
-        var session = CreateSessionWithParticipant(sessionId, senderId);
-
-        var mockSessionRepo = new Mock<ISessionRepository>();
-        mockSessionRepo.Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
-        var mockChatRepo = new Mock<ISessionChatRepository>();
-        mockChatRepo.SetupSequence(r => r.GetNextSequenceNumberAsync(sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1).ReturnsAsync(2);
-        var mockMediator = new Mock<IMediator>();
-        mockMediator
-            .Setup(m => m.Send(It.IsAny<AskGroundedSessionQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GroundedSessionAnswerDto("Not in the rulebook.", new List<Api.Models.CitationDto>(), GroundingStatus.Ungrounded, null));
-        var mockImagePreprocessor = new Mock<IImagePreprocessor>();
-        mockImagePreprocessor
-            .Setup(p => p.ProcessAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions?>()))
-            .ReturnsAsync(new ProcessedImage(new byte[] { 1 }, "image/jpeg", 1, 1, 1));
-        var mockLlm = new Mock<ILlmService>();
-        mockLlm
-            .Setup(l => l.GenerateMultimodalCompletionAsync(It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(LlmCompletionResult.CreateSuccess("I see a board with red tokens."));
-
-        var mockFlags = new Mock<IFeatureFlagService>();
-        mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveImageRetrievalKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>()))
-            .ReturnsAsync(true);
-
-        var handler = new AskSessionAgentCommandHandler(
-            mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            mockImagePreprocessor.Object, new Mock<IGameStateExtractor>().Object,
-            OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
-            mockFlags.Object);
-
-        var captures = new List<(long Value, Dictionary<string, object?> Tags)>();
-        using var listener = BuildCounterListener(AgentGroundingName, captures);
-
-        var command = new AskSessionAgentCommand(
-            sessionId, senderId, "What should I do?", 1,
-            new List<ChatImageAttachment> { new(new byte[] { 1 }, "image/jpeg", "board.jpg") });
-
-        // Act
-        var result = await handler.Handle(command, TestContext.Current.CancellationToken);
-
-        // Assert — multimodal fallback ran (image analyzed), ungrounded, retrieval_profile=none.
-        mockLlm.Verify(l => l.GenerateMultimodalCompletionAsync(It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Once);
-        result.GroundingStatus.Should().Be(GroundingStatus.Ungrounded);
-        captures.Should().ContainSingle();
-        captures[0].Tags["path"].Should().Be("image");
-        captures[0].Tags["retrieval_profile"].Should().Be("none");
-    }
-
-    [Fact]
     public async Task Handle_FlagOn_ClientCancels_PropagatesWithoutFallback()
     {
         // Arrange — the client aborts the request. Cancellation must propagate; the handler must
-        // NOT fail-open into a wasted second (multimodal) LLM call.
+        // NOT fail-open into a wasted second LLM call.
         var sessionId = Guid.NewGuid();
         var senderId = Guid.NewGuid();
         var session = CreateSessionWithParticipant(sessionId, senderId);
@@ -576,17 +488,15 @@ public class AskSessionAgentCommandHandlerTests
 
         var handler = new AskSessionAgentCommandHandler(
             mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            new Mock<IImagePreprocessor>().Object, new Mock<IGameStateExtractor>().Object,
             OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
             mockFlags.Object);
 
         // Act — client-cancelled token.
         var act = () => handler.Handle(new AskSessionAgentCommand(sessionId, senderId, "Question", 1), cts.Token);
 
-        // Assert — cancellation propagates; no multimodal/text fallback LLM call.
+        // Assert — cancellation propagates; no fallback LLM call.
         await act.Should().ThrowAsync<OperationCanceledException>();
         mockLlm.Verify(l => l.GenerateCompletionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Never);
-        mockLlm.Verify(l => l.GenerateMultimodalCompletionAsync(It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -634,21 +544,11 @@ public class AskSessionAgentCommandHandlerTests
         flags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveImageRetrievalKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>()))
             .ReturnsAsync(retrievalFlagOn);
 
-        // The vision branch (a photo of the board): the processed image and the model's reply about it.
-        var imagePreprocessor = new Mock<IImagePreprocessor>();
-        imagePreprocessor
-            .Setup(p => p.ProcessAsync(It.IsAny<byte[]>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions?>()))
-            .ReturnsAsync(new ProcessedImage(new byte[] { 1, 2, 3 }, "image/jpeg", 10, 10, 3));
-        llm.Setup(l => l.GenerateMultimodalCompletionAsync(
-                It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(LlmCompletionResult.CreateSuccess("Answer about the photo"));
-
         var gate = OpenGate();
         configureGate?.Invoke(gate);
 
         var handler = new AskSessionAgentCommandHandler(
             sessionRepo.Object, chatRepo.Object, mediator.Object, llm.Object,
-            imagePreprocessor.Object, new Mock<IGameStateExtractor>().Object,
             gate.Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
             flags.Object);
 
@@ -659,15 +559,6 @@ public class AskSessionAgentCommandHandlerTests
     private static Task<AskSessionAgentResult> AskAs(GateRig rig, Guid caller) =>
         rig.Handler.Handle(
             new AskSessionAgentCommand(rig.SessionId, rig.SenderId, "How do I start my turn?", 1, RequestedBy: caller),
-            TestContext.Current.CancellationToken);
-
-    /// <summary>The same question with a photo of the board attached.</summary>
-    private static Task<AskSessionAgentResult> AskWithAPhotoAs(GateRig rig, Guid caller) =>
-        rig.Handler.Handle(
-            new AskSessionAgentCommand(
-                rig.SessionId, rig.SenderId, "What should I do?", 1,
-                new List<ChatImageAttachment> { new(new byte[] { 1, 2, 3 }, "image/jpeg", "board.jpg") },
-                RequestedBy: caller),
             TestContext.Current.CancellationToken);
 
     private static void DenyOwnership(Mock<IAnswerPreconditions> gate) => gate
@@ -749,38 +640,6 @@ public class AskSessionAgentCommandHandlerTests
 
         // Act
         var result = await AskAs(rig, Guid.NewGuid());
-
-        // Assert
-        result.Answer.Should().NotContain(AskSessionAgentCommandHandler.OwnershipNotDeclaredNotice);
-        result.Answer.Should().StartWith("I'm sorry");
-    }
-
-    [Fact]
-    public async Task Handle_FlagOn_OwnershipDenied_WithAPhoto_TheNoticeOpensTheAnswerAboutIt()
-    {
-        // Arrange — the vision branch is a different path to the same answer without the rulebook.
-        var rig = BuildGateRig(retrievalFlagOn: true, participantUserId: Guid.NewGuid(), configureGate: DenyOwnership);
-
-        // Act
-        var result = await AskWithAPhotoAs(rig, Guid.NewGuid());
-
-        // Assert
-        VerifyNoRetrieval(rig);
-        result.Answer.Should().Be(AskSessionAgentCommandHandler.OwnershipNotDeclaredNotice + "\n\nAnswer about the photo");
-    }
-
-    [Fact]
-    public async Task Handle_FlagOn_OwnershipDenied_WithAPhoto_ModelFails_TheApologyIsNotQualifiedByANotice()
-    {
-        // Arrange
-        var rig = BuildGateRig(retrievalFlagOn: true, participantUserId: Guid.NewGuid(), configureGate: DenyOwnership);
-        rig.Llm
-            .Setup(l => l.GenerateMultimodalCompletionAsync(
-                It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(LlmCompletionResult.CreateFailure("vision down"));
-
-        // Act
-        var result = await AskWithAPhotoAs(rig, Guid.NewGuid());
 
         // Assert
         result.Answer.Should().NotContain(AskSessionAgentCommandHandler.OwnershipNotDeclaredNotice);
@@ -1060,96 +919,6 @@ public class AskSessionAgentCommandHandlerTests
     // ──────────────────────────────────────────────────────────────────────────
     // #3390 Slice 3: vision-derived retrieval query for empty-text turns
     // ──────────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Handle_VisionExpansionOn_EmptyText_DerivesQueryFromVisionState()
-    {
-        // Arrange — empty turn text, vision-expansion + image-retrieval flags ON, a vision snapshot exists.
-        var sessionId = Guid.NewGuid();
-        var senderId = Guid.NewGuid();
-        var session = CreateSessionWithParticipant(sessionId, senderId);
-
-        var mockSessionRepo = new Mock<ISessionRepository>();
-        mockSessionRepo.Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
-        var mockChatRepo = new Mock<ISessionChatRepository>();
-        mockChatRepo.SetupSequence(r => r.GetNextSequenceNumberAsync(sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1).ReturnsAsync(2);
-        SessionChatMessage? capturedUserMessage = null;
-        mockChatRepo.Setup(r => r.AddAsync(It.IsAny<SessionChatMessage>(), It.IsAny<CancellationToken>()))
-            .Callback<SessionChatMessage, CancellationToken>((m, _) => capturedUserMessage ??= m)
-            .Returns(Task.CompletedTask);
-
-        var mockExtractor = new Mock<IGameStateExtractor>();
-        mockExtractor
-            .Setup(e => e.ExtractIfNeededAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync("{\"observations\":\"Red player has 3 settlements\",\"game_phase\":\"main\",\"visible_elements\":{\"resources\":[\"wood\",\"brick\"]}}");
-
-        var mockMediator = new Mock<IMediator>();
-        mockMediator
-            .Setup(m => m.Send(It.IsAny<AskGroundedSessionQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GroundedSessionAnswerDto("You can build. [Page 3]", new List<Api.Models.CitationDto> { new("d", 3, 0.9f, "s", "full") }, GroundingStatus.Grounded, 0.8));
-        var mockLlm = new Mock<ILlmService>();
-
-        var mockFlags = new Mock<IFeatureFlagService>();
-        mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveVisionQueryExpansionKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>())).ReturnsAsync(true);
-        mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveImageRetrievalKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>())).ReturnsAsync(true);
-
-        var handler = new AskSessionAgentCommandHandler(
-            mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            new Mock<IImagePreprocessor>().Object, mockExtractor.Object,
-            OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
-            mockFlags.Object);
-
-        // Act — empty turn text.
-        await handler.Handle(new AskSessionAgentCommand(sessionId, senderId, "", 1), TestContext.Current.CancellationToken);
-
-        // Assert — retrieval query derived from vision terms, and the user message shows the same query.
-        mockMediator.Verify(m => m.Send(
-            It.Is<AskGroundedSessionQuery>(q => q.Question.Contains("settlements") && q.Question.Contains("board state")),
-            It.IsAny<CancellationToken>()), Times.Once);
-        capturedUserMessage.Should().NotBeNull();
-        capturedUserMessage!.Content.Should().Contain("settlements", "the user message shows the vision-derived query (transparency)");
-    }
-
-    [Fact]
-    public async Task Handle_VisionExpansionOn_EmptyText_NoVision_UsesFallbackQuery()
-    {
-        // Arrange — empty turn text, flag ON, but no vision snapshot → deterministic fallback query.
-        var sessionId = Guid.NewGuid();
-        var senderId = Guid.NewGuid();
-        var session = CreateSessionWithParticipant(sessionId, senderId);
-
-        var mockSessionRepo = new Mock<ISessionRepository>();
-        mockSessionRepo.Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>())).ReturnsAsync(session);
-        var mockChatRepo = new Mock<ISessionChatRepository>();
-        mockChatRepo.SetupSequence(r => r.GetNextSequenceNumberAsync(sessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1).ReturnsAsync(2);
-        var mockExtractor = new Mock<IGameStateExtractor>(); // ExtractIfNeededAsync → null (no snapshot)
-
-        var mockMediator = new Mock<IMediator>();
-        mockMediator
-            .Setup(m => m.Send(It.IsAny<AskGroundedSessionQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new GroundedSessionAnswerDto("No match.", new List<Api.Models.CitationDto>(), GroundingStatus.Ungrounded, null));
-        var mockLlm = new Mock<ILlmService>();
-
-        var mockFlags = new Mock<IFeatureFlagService>();
-        mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveVisionQueryExpansionKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>())).ReturnsAsync(true);
-        mockFlags.Setup(f => f.IsEnabledAsync(FeatureFlagConstants.LiveImageRetrievalKey, It.IsAny<Api.Infrastructure.Entities.UserRole?>())).ReturnsAsync(true);
-
-        var handler = new AskSessionAgentCommandHandler(
-            mockSessionRepo.Object, mockChatRepo.Object, mockMediator.Object, mockLlm.Object,
-            new Mock<IImagePreprocessor>().Object, mockExtractor.Object,
-            OpenGate().Object, OpenAccess().Object, new Mock<ILogger<AskSessionAgentCommandHandler>>().Object,
-            mockFlags.Object);
-
-        // Act — whitespace text.
-        await handler.Handle(new AskSessionAgentCommand(sessionId, senderId, "   ", 1), TestContext.Current.CancellationToken);
-
-        // Assert — deterministic fallback retrieval query.
-        mockMediator.Verify(m => m.Send(
-            It.Is<AskGroundedSessionQuery>(q => q.Question == "What should I do now based on the current board state?"),
-            It.IsAny<CancellationToken>()), Times.Once);
-    }
 
     private static MeterListener BuildCounterListener(
         string metricName,

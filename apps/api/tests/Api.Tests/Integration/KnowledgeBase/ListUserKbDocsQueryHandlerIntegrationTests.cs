@@ -371,7 +371,9 @@ public sealed class ListUserKbDocsQueryHandlerIntegrationTests : IAsyncLifetime
         var processTime = DateTime.UtcNow.AddDays(-3);
         var editTime = DateTime.UtcNow.AddHours(-1);
 
+        // #5515: pdf_documents.updated_by ha una chiave verso users, quindi chi ha modificato il documento esiste.
         var editorId = Guid.NewGuid();
+        await SeedUserAsync(editorId);
         var doc = NewDoc(UserA, game.Id, "Ready", "catan-rulebook.pdf", uploadTime, processTime);
         doc.Title = "Catan 5th Edition";
         doc.Tags = new List<string> { "family", "strategy" };

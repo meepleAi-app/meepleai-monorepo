@@ -10,7 +10,7 @@ public record ListSessionCheckpointsQuery(
 public record ListSessionCheckpointsResult(IReadOnlyList<SessionCheckpointDto> Checkpoints);
 
 public record SessionCheckpointDto(
-    Guid Id, string Name, DateTime CreatedAt, Guid CreatedBy, int DiaryEventCount);
+    Guid Id, string Name, DateTime CreatedAt, Guid? CreatedBy, int DiaryEventCount);
 
 public class ListSessionCheckpointsQueryValidator : AbstractValidator<ListSessionCheckpointsQuery>
 {

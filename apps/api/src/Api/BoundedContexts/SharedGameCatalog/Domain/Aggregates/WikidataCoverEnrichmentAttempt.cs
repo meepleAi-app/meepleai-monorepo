@@ -76,8 +76,9 @@ public sealed class WikidataCoverEnrichmentAttempt : AggregateRoot<Guid>
 
     /// <summary>
     /// User id of the operator who acknowledged the dead-letter; <see langword="null"/> when not yet acknowledged.
-    /// Invariant pair with <see cref="AcknowledgedAt"/>: both fields are non-null iff the row has been acknowledged
-    /// (they are written atomically in <see cref="Acknowledge"/> and must be reconstituted together).
+    /// Written together with <see cref="AcknowledgedAt"/> in <see cref="Acknowledge"/>, but only
+    /// <see cref="AcknowledgedAt"/> says whether the row has been acknowledged: #5515 gave this column a SET NULL key
+    /// to users, so an acknowledgement stays, without its operator, when that operator deletes the account.
     /// </summary>
     public Guid? AcknowledgedBy { get; private set; }
 

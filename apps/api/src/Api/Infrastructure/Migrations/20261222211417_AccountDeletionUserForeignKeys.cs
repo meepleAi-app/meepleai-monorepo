@@ -673,6 +673,28 @@ namespace Api.Infrastructure.Migrations
                 principalColumn: "Id",
                 onDelete: ReferentialAction.SetNull);
 
+            // #5515: i due vincoli chiedevano l'admin quando l'override o la soppressione sono applicati, e la UPDATE
+            // qui sotto li violava (23514) su una riga di un admin già cancellato. Prima delle due UPDATE li si
+            // rilassa: l'azione resta applicata senza autore. Lo stesso cambio lo porta la migrazione
+            // SetNullKeysAndCheckConstraints, per un database che avesse applicato la prima versione di questa.
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_mechanic_analyses_cost_cap_override_all_or_none",
+                table: "mechanic_analyses");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_mechanic_analyses_cost_cap_override_all_or_none",
+                table: "mechanic_analyses",
+                sql: "(cost_cap_override_at IS NULL AND cost_cap_override_by IS NULL AND cost_cap_override_reason IS NULL) OR (cost_cap_override_at IS NOT NULL AND cost_cap_override_reason IS NOT NULL)");
+
+            migrationBuilder.DropCheckConstraint(
+                name: "ck_mechanic_analyses_suppression_completeness",
+                table: "mechanic_analyses");
+
+            migrationBuilder.AddCheckConstraint(
+                name: "ck_mechanic_analyses_suppression_completeness",
+                table: "mechanic_analyses",
+                sql: "(is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL AND suppression_reason IS NULL AND suppression_request_source IS NULL AND suppression_requested_at IS NULL) OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppression_reason IS NOT NULL)");
+
             // #5515: l'id di un utente che non c'è più diventa NULL, come farà la chiave.
             migrationBuilder.Sql("""
                 UPDATE "mechanic_analyses" AS t SET "cost_cap_override_by" = NULL
@@ -1634,6 +1656,15 @@ namespace Api.Infrastructure.Migrations
                 name: "IX_assistant_proposals_resolved_by",
                 schema: "knowledge_base",
                 table: "assistant_proposals");
+
+            // #5515: i due vincoli tornano stretti per le scritture nuove. NOT VALID: una soppressione o un override
+            // rimasti senza autore dopo una cancellazione non lo ritrovano, e non devono fermare il ritorno indietro.
+            migrationBuilder.Sql("""
+                ALTER TABLE mechanic_analyses DROP CONSTRAINT IF EXISTS ck_mechanic_analyses_cost_cap_override_all_or_none;
+                ALTER TABLE mechanic_analyses ADD CONSTRAINT ck_mechanic_analyses_cost_cap_override_all_or_none CHECK ((cost_cap_override_at IS NULL AND cost_cap_override_by IS NULL AND cost_cap_override_reason IS NULL) OR (cost_cap_override_at IS NOT NULL AND cost_cap_override_by IS NOT NULL AND cost_cap_override_reason IS NOT NULL)) NOT VALID;
+                ALTER TABLE mechanic_analyses DROP CONSTRAINT IF EXISTS ck_mechanic_analyses_suppression_completeness;
+                ALTER TABLE mechanic_analyses ADD CONSTRAINT ck_mechanic_analyses_suppression_completeness CHECK ((is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL AND suppression_reason IS NULL AND suppression_request_source IS NULL AND suppression_requested_at IS NULL) OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_by IS NOT NULL AND suppression_reason IS NOT NULL)) NOT VALID;
+                """);
         }
     }
 }

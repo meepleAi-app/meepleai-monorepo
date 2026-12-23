@@ -5,6 +5,7 @@ using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -35,6 +36,7 @@ public sealed class SharedGameXminConcurrencyTests : IAsyncLifetime
     private string _databaseName = null!;
     private string _connectionString = null!;
     private MeepleAiDbContext _dbContext = null!;
+    private Guid _editorId;
 
     public SharedGameXminConcurrencyTests(SharedTestcontainersFixture fixture)
     {
@@ -47,6 +49,10 @@ public sealed class SharedGameXminConcurrencyTests : IAsyncLifetime
         _connectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
         _dbContext = _fixture.CreateDbContext(_connectionString);
         await _dbContext.Database.MigrateAsync();
+
+        // #5515: shared_games.modified_by ha una chiave verso users, quindi chi modifica la scheda esiste.
+        (_editorId, _) = await TestSessionHelper.CreateEditorSessionAsync(_dbContext);
+        _dbContext.ChangeTracker.Clear();
     }
 
     public async ValueTask DisposeAsync()
@@ -115,9 +121,9 @@ public sealed class SharedGameXminConcurrencyTests : IAsyncLifetime
     private SharedGameRepository CreateRepository(MeepleAiDbContext dbContext) =>
         new(dbContext, new Mock<IDomainEventCollector>().Object);
 
-    private static SharedGame NewGame() => SharedGame.Create(
+    private SharedGame NewGame() => SharedGame.Create(
         "Ticket to Ride", 2004, "Descrizione originale", 2, 5, 60, 8,
-        null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, Guid.NewGuid());
+        null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, _editorId);
 
     [Fact(DisplayName = "Update() da singolo scrittore riesce: il token non blocca chi non ha rivali")]
     public async Task RepositoryUpdate_WithNoConcurrentWriter_Succeeds()
@@ -149,7 +155,7 @@ public sealed class SharedGameXminConcurrencyTests : IAsyncLifetime
             imageUrl: "https://example.com/c.jpg",
             thumbnailUrl: "https://example.com/t.jpg",
             rules: null,
-            modifiedBy: Guid.NewGuid());
+            modifiedBy: _editorId);
         repository.Update(loaded);
 
         Func<Task> act = async () => await _dbContext.SaveChangesAsync();
@@ -185,12 +191,12 @@ public sealed class SharedGameXminConcurrencyTests : IAsyncLifetime
 
         // ── Act: A committa per primo, B resta con un token vecchio ───────────────
         gameA.UpdateInfo("Ticket to Ride", 2004, "Modificata da A", 2, 5, 60, 8,
-            null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, Guid.NewGuid());
+            null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, _editorId);
         repoA.Update(gameA);
         await dbA.SaveChangesAsync();
 
         gameB.UpdateInfo("Ticket to Ride", 2004, "Modificata da B", 2, 5, 60, 8,
-            null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, Guid.NewGuid());
+            null, null, "https://example.com/c.jpg", "https://example.com/t.jpg", null, _editorId);
         repoB.Update(gameB);
         Func<Task> act = async () => await dbB.SaveChangesAsync();
 

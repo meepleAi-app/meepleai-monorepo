@@ -22,17 +22,20 @@ internal sealed class MechanicAnalysisEntityConfiguration : IEntityTypeConfigura
     {
         builder.ToTable("mechanic_analyses", t =>
         {
+            // #5515: cost_cap_override_by e suppressed_by hanno una chiave SET NULL verso users. L'override e la
+            // soppressione di un admin che cancella l'account restano applicati, senza autore: quando l'azione è
+            // applicata il vincolo chiede l'ora e la ragione, non chi. Quando non lo è, l'autore resta NULL.
             t.HasCheckConstraint(
                 "ck_mechanic_analyses_cost_cap_override_all_or_none",
                 "(cost_cap_override_at IS NULL AND cost_cap_override_by IS NULL AND cost_cap_override_reason IS NULL) "
-                + "OR (cost_cap_override_at IS NOT NULL AND cost_cap_override_by IS NOT NULL AND cost_cap_override_reason IS NOT NULL)");
+                + "OR (cost_cap_override_at IS NOT NULL AND cost_cap_override_reason IS NOT NULL)");
 
             t.HasCheckConstraint(
                 "ck_mechanic_analyses_suppression_completeness",
                 "(is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL "
                 + "AND suppression_reason IS NULL AND suppression_request_source IS NULL "
                 + "AND suppression_requested_at IS NULL) "
-                + "OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_by IS NOT NULL "
+                + "OR (is_suppressed = true AND suppressed_at IS NOT NULL "
                 + "AND suppression_reason IS NOT NULL)");
 
             t.HasCheckConstraint(

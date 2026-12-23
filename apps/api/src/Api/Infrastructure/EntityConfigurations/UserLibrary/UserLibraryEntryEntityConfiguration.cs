@@ -150,10 +150,15 @@ internal class UserLibraryEntryEntityConfiguration : IEntityTypeConfiguration<Us
             .OnDelete(DeleteBehavior.Cascade);
 
         // Issue #3662: Relationship to PrivateGame
+        // #5515: CASCADE, non SET NULL. CK_UserLibraryEntry_GameSource vuole un gioco, condiviso o privato: una voce
+        // il cui gioco privato se ne va non può restare senza, e SET NULL la faceva fallire con 23514. Il gioco privato
+        // si cancella davvero solo con il suo proprietario (DeletePrivateGame è un soft delete), e la cancellazione
+        // dell'account riusciva solo perché la cascata users → user_library_entries parte prima di quella verso
+        // private_games: l'ordine dei due trigger, cioè di creazione delle due chiavi.
         builder.HasOne(e => e.PrivateGame)
             .WithMany(pg => pg.LibraryEntries)
             .HasForeignKey(e => e.PrivateGameId)
-            .OnDelete(DeleteBehavior.SetNull);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Relationship to PdfDocument (private PDF association)
         builder.HasOne(e => e.PdfDocument)

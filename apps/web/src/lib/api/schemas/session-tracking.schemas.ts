@@ -296,7 +296,8 @@ export const SessionCheckpointDtoSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   createdAt: z.string(),
-  createdBy: z.string().uuid(),
+  // #5515: null when the player who saved it deleted the account (SET NULL key to users).
+  createdBy: z.string().uuid().nullable(),
   diaryEventCount: z.number().int(),
 });
 

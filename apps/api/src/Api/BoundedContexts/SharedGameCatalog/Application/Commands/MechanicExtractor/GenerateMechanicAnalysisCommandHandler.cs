@@ -182,7 +182,7 @@ internal sealed class GenerateMechanicAnalysisCommandHandler
                 effectiveCostCap: existing.CostCapUsd,
                 estimatedCost: 0m,
                 projectedTotalTokens: 0,
-                costCapOverrideApplied: existing.CostCapOverrideBy is not null,
+                costCapOverrideApplied: existing.IsCostCapOverridden,
                 isExisting: true);
         }
 
@@ -301,7 +301,7 @@ internal sealed class GenerateMechanicAnalysisCommandHandler
                     effectiveCostCap: winner.CostCapUsd,
                     estimatedCost: 0m,
                     projectedTotalTokens: 0,
-                    costCapOverrideApplied: winner.CostCapOverrideBy is not null,
+                    costCapOverrideApplied: winner.IsCostCapOverridden,
                     isExisting: true);
             }
 

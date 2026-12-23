@@ -399,7 +399,7 @@ internal static class SessionCheckpointMapper
         typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.CreatedAt))!.SetValue(checkpoint, entity.Timestamp);
         typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.SnapshotData))!.SetValue(checkpoint, entity.SnapshotData);
         typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.DiaryEventCount))!.SetValue(checkpoint, entity.DiaryEventCount);
-        typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.CreatedBy))!.SetValue(checkpoint, entity.CreatedBy.GetValueOrDefault());
+        typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.CreatedBy))!.SetValue(checkpoint, entity.CreatedBy);
         typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.IsDeleted))!.SetValue(checkpoint, entity.IsDeleted);
         typeof(SessionCheckpoint).GetProperty(nameof(SessionCheckpoint.DeletedAt))!.SetValue(checkpoint, entity.DeletedAt);
         return checkpoint;

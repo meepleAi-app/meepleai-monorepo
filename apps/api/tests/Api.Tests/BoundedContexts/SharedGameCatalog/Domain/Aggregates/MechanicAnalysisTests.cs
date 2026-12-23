@@ -337,6 +337,47 @@ public sealed class MechanicAnalysisTests
     }
 
     [Fact]
+    [Trait("Issue", "5515")]
+    public void IsCostCapOverridden_FollowsTheOverrideTime_NotItsAuthor()
+    {
+        var fresh = NewAnalysisWithClaim(costCap: 1m);
+        fresh.IsCostCapOverridden.Should().BeFalse("no override yet");
+
+        fresh.OverrideCostCap(Guid.NewGuid(), newCapUsd: 5m, reason: "high-cost game", utcNow: DateTime.UtcNow);
+        fresh.IsCostCapOverridden.Should().BeTrue();
+
+        // #5515: the key of cost_cap_override_by is SET NULL. An override whose admin deleted the account comes back
+        // from the database with time and reason, without the author, and is still applied.
+        var authorless = MechanicAnalysis.Reconstitute(
+            id: Guid.NewGuid(),
+            sharedGameId: Guid.NewGuid(),
+            pdfDocumentId: Guid.NewGuid(),
+            promptVersion: "v1",
+            status: MechanicAnalysisStatus.Draft,
+            createdBy: Guid.NewGuid(),
+            createdAt: DateTime.UtcNow,
+            reviewedBy: null,
+            reviewedAt: null,
+            rejectionReason: null,
+            totalTokensUsed: 0,
+            estimatedCostUsd: 0m,
+            modelUsed: "deepseek-chat",
+            provider: "deepseek",
+            costCapUsd: 5m,
+            costCapOverrideAt: DateTime.UtcNow,
+            costCapOverrideBy: null,
+            costCapOverrideReason: "high-cost game",
+            isSuppressed: false,
+            suppressedAt: null,
+            suppressedBy: null,
+            suppressionReason: null,
+            suppressionRequestedAt: null,
+            suppressionRequestSource: null,
+            claims: []);
+        authorless.IsCostCapOverridden.Should().BeTrue("the override has a time; its author is gone, the override is not");
+    }
+
+    [Fact]
     public void OverrideCostCap_WithLowerOrEqualCap_Throws()
     {
         var analysis = NewAnalysisWithClaim(costCap: 5m);

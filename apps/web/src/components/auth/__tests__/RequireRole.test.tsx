@@ -14,7 +14,7 @@
  * `staleTime`, e qui si prova che rilegge anche sotto le opzioni di produzione.
  */
 
-import type { ReactElement, ReactNode } from 'react';
+import { useLayoutEffect, type ReactElement, type ReactNode } from 'react';
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -53,15 +53,33 @@ const neverAnswers = () => new Promise(() => {});
 
 let client: QueryClient;
 
-function renderGuard(allowedRoles: string[], options: { known?: AuthUser | null } = {}) {
+/**
+ * The text of the document in the first commit of the mount: a sibling's layout effect runs once the whole commit is in
+ * the DOM, before any effect can render again. `render` runs inside `act`, which flushes the effects before it returns:
+ * what the document holds after it is the last commit, not the first.
+ */
+function FirstCommitProbe({ seen }: { seen: string[] }): null {
+  useLayoutEffect(() => {
+    seen.push(document.body.textContent ?? '');
+  }, [seen]);
+  return null;
+}
+
+function renderGuard(
+  allowedRoles: string[],
+  options: { known?: AuthUser | null; firstCommit?: string[] } = {}
+) {
   if (options.known !== undefined) client.setQueryData(userKeys.current(), options.known);
   const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return render(
-    <RequireRole allowedRoles={allowedRoles}>
-      <p>contenuto</p>
-    </RequireRole>,
+    <>
+      <RequireRole allowedRoles={allowedRoles}>
+        <p>contenuto</p>
+      </RequireRole>
+      {options.firstCommit && <FirstCommitProbe seen={options.firstCommit} />}
+    </>,
     { wrapper }
   );
 }
@@ -120,14 +138,26 @@ describe('RequireRole — la query della pagina passa dal login (#5354)', () => 
 });
 
 describe("RequireRole — con l'utente già letto il contenuto è nel primo render (#5358)", () => {
-  it('il contenuto è nel documento appena montata, senza l’attesa', () => {
+  it('il contenuto è nel primo commit del montaggio, senza l’attesa', () => {
     getCurrentUserMock.mockImplementation(neverAnswers);
+    const firstCommit: string[] = [];
 
-    renderGuard(['User'], { known: USER });
+    renderGuard(['User'], { known: USER, firstCommit });
 
-    // No await: the content is there in the commit of the mount, the one the browser restores the scroll after.
-    expect(screen.getByText('contenuto')).toBeInTheDocument();
-    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+    // The commit of the mount is the one React makes inside the `popstate`, and the browser restores the scroll after.
+    expect(firstCommit).toHaveLength(1);
+    expect(firstCommit[0]).toContain('contenuto');
+    expect(firstCommit[0]).not.toContain(WAITING);
+  });
+
+  it('senza un utente letto, il primo commit è l’attesa', () => {
+    getCurrentUserMock.mockImplementation(neverAnswers);
+    const firstCommit: string[] = [];
+
+    renderGuard(['User'], { firstCommit });
+
+    // The probe's other direction: it tells the waiting state from the content.
+    expect(firstCommit).toEqual([WAITING]);
   });
 
   it('al montaggio rilegge comunque la sessione', async () => {

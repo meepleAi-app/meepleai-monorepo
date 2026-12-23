@@ -33,6 +33,7 @@ Until 2026-10 the source of truth was the staging server (`make secrets-sync` co
 | **redis.secret** | 🔴 CRITICAL | `REDIS_PASSWORD` | `change_me_strong_redis...` | `infra/secrets/redis.secret` |
 | **bgg.secret** | 🟡 IMPORTANT | `BGG_USERNAME`<br>`BGG_PASSWORD` | `your_bgg_username`<br>`your_bgg_password` | `infra/secrets/bgg.secret` |
 | **openrouter.secret** | 🟡 IMPORTANT | `OPENROUTER_API_KEY`<br>`OPENROUTER_DEFAULT_MODEL` | `sk-or-v1-change_me...`<br>`meta-llama/llama-3.3-70b-instruct:free` | `infra/secrets/openrouter.secret` |
+| **gdpr.secret** | 🔴 CRITICAL outside Development, Testing and CI | `Gdpr__LogPseudonymization__Salt` | *(empty: the development key in Development, Testing and CI; elsewhere startup is refused, see the operations manual)* | `infra/secrets/gdpr.secret` (production: `infra/secrets/prod/gdpr.secret`) |
 | **unstructured-service.secret** | 🟡 IMPORTANT | `UNSTRUCTURED_API_KEY` | `change_me_unstructured...` | `infra/secrets/unstructured-service.secret` |
 | **email.secret** | 🟢 OPTIONAL | `SMTP_HOST`<br>`SMTP_PORT`<br>`SMTP_USER`<br>`SMTP_PASSWORD`<br>`SMTP_FROM_EMAIL` | `smtp.gmail.com`<br>`587`<br>`your_email@gmail.com`<br>`your_app_password...`<br>`noreply@meepleai.local` | `infra/secrets/email.secret` |
 | **monitoring.secret** | 🟢 OPTIONAL | `GRAFANA_ADMIN_PASSWORD`<br>`PROMETHEUS_PASSWORD` | `change_me_grafana...`<br>`change_me_prometheus...` | `infra/secrets/monitoring.secret` |

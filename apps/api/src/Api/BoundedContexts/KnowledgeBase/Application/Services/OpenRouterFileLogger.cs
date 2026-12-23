@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Serilog;
 using Serilog.Formatting.Json;
@@ -8,25 +6,30 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 
 /// <summary>
 /// Rotating JSONL file logger for OpenRouter requests and events.
-/// Issue #5073: Daily rotation, 30-file retention, 100MB max size per file.
+/// Daily rotation, 30-file retention, 100MB max size per file.
 /// </summary>
 /// <remarks>
 /// Uses a dedicated Serilog sub-logger (separate from the main app logger) so OpenRouter logs
 /// remain isolated in their own file without polluting other sinks.
-/// User IDs are SHA-256 hashed before writing to avoid storing PII in log files.
+/// User IDs are written as the keyed pseudonym of <see cref="LogUserIdPseudonym"/> (#5476 D5): without the key a line
+/// cannot be matched to a user, which the SHA-256 of the bare id written until then allowed to anyone holding the
+/// users table.
 /// Message content (prompts/completions) is never logged.
 /// </remarks>
 internal sealed class OpenRouterFileLogger : IOpenRouterFileLogger, IDisposable
 {
     private readonly Serilog.ILogger _fileLogger;
+    private readonly string _pseudonymizationKey;
     private bool _disposed;
 
     private const int FileSizeLimitBytes = 100 * 1024 * 1024; // 100 MB
     private const int RetainedFileCount = 30;
 
-    public OpenRouterFileLogger(string logDirectory)
+    public OpenRouterFileLogger(string logDirectory, string pseudonymizationKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(logDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pseudonymizationKey);
+        _pseudonymizationKey = pseudonymizationKey;
 
         // Build path: {logDirectory}/openrouter-.log → Serilog appends date: openrouter-YYYY-MM-DD.log
         var logFilePath = Path.Combine(logDirectory, "openrouter-.log");
@@ -71,7 +74,7 @@ internal sealed class OpenRouterFileLogger : IOpenRouterFileLogger, IDisposable
                 model,
                 provider,
                 source,
-                user_id = HashUserId(userId),
+                user_id = userId is null ? null : LogUserIdPseudonym.ForLogFile(_pseudonymizationKey, userId.Value),
                 prompt_tokens = promptTokens,
                 completion_tokens = completionTokens,
                 total_tokens = promptTokens + completionTokens,
@@ -124,20 +127,6 @@ internal sealed class OpenRouterFileLogger : IOpenRouterFileLogger, IDisposable
                 new_state = newState,
                 consecutive_failures = consecutiveFailures
             });
-    }
-
-    /// <summary>
-    /// SHA-256 hashes a user ID to avoid storing PII in log files.
-    /// Returns null when userId is null, or the first 16 hex chars of the hash.
-    /// </summary>
-    private static string? HashUserId(Guid? userId)
-    {
-        if (userId is null) return null;
-
-        var bytes = Encoding.UTF8.GetBytes(userId.Value.ToString());
-        var hash = SHA256.HashData(bytes);
-        // Use first 16 hex chars (8 bytes = 64-bit prefix) — enough for log correlation
-        return Convert.ToHexString(hash)[..16].ToLowerInvariant();
     }
 
     public void Dispose()

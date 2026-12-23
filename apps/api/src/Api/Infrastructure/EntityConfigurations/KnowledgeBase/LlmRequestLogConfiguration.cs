@@ -34,7 +34,7 @@ internal class LlmRequestLogConfiguration : IEntityTypeConfiguration<LlmRequestL
         builder.Property(x => x.SessionId).HasColumnName("session_id").HasMaxLength(100);
         builder.Property(x => x.ExpiresAt).HasColumnName("expires_at").IsRequired();
 
-        // Issue #5511: GDPR pseudonymization tracking
+        // GDPR pseudonymization tracking (the key of the pseudonym: #5476 D5)
         builder.Property(x => x.IsAnonymized).HasColumnName("is_anonymized").HasDefaultValue(false).IsRequired();
 
         // Issue #27: Geographic region hint for future multi-region analytics

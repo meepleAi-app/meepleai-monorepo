@@ -74,6 +74,10 @@ services:
       - ./secrets/prod/embedding-service.secret
       - ./secrets/prod/email.secret
       - ./secrets/prod/storage.secret
+      # #5476 D5: la chiave degli pseudonimi nei registri IA. Fuori da Development, Testing e CI
+      # l'API toglie gli spazi ai bordi e rifiuta l'avvio con il valore vuoto, più corto di 32
+      # caratteri o una delle due chiavi scritte nel codice.
+      - ./secrets/prod/gdpr.secret
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       # #2893: pin the seed profile explicitly so production never falls back to the

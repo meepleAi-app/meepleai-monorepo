@@ -9,7 +9,10 @@
 #
 # Secrets: infra/secrets/*.secret (synced from staging)
 #   Required: database.secret, redis.secret, jwt.secret,
-#             openrouter.secret, admin.secret, services-auth.secret
+#             openrouter.secret, admin.secret, services-auth.secret,
+#             gdpr.secret (#5476: Integration is not exempt. Whitespace at the ends removed, the API
+#             refuses to start with an empty key, one shorter than 32 characters or one of the two keys
+#             written in the code)
 
 services:
   # Dummy postgres/redis — integration uses remote via SSH tunnel
@@ -41,6 +44,7 @@ services:
       - ./secrets/openrouter.secret
       - ./secrets/admin.secret
       - ./secrets/services-auth.secret
+      - ./secrets/gdpr.secret
     environment:
       ASPNETCORE_ENVIRONMENT: Integration
       ASPNETCORE_URLS: http://+:8080

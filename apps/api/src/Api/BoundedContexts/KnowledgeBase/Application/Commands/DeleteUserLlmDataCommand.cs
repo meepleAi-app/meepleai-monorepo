@@ -5,7 +5,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 
 /// <summary>
 /// CQRS command to delete all LLM-related data for a specific user.
-/// Issue #5509: GDPR Art. 17 right to erasure for LLM subsystem data.
+/// GDPR Art. 17 right to erasure for LLM subsystem data.
 /// </summary>
 [AuditableAction("GdprLlmDataDeleted", "User", Level = 3)]
 internal record DeleteUserLlmDataCommand(

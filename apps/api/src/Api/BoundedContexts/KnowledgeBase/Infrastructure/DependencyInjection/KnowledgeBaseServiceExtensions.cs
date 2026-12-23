@@ -35,6 +35,8 @@ using Api.Services;
 using Api.Services.ImageProcessing;
 using Api.Services.LlmClients;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.DependencyInjection;
@@ -45,6 +47,24 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.DependencyInjection;
 /// </summary>
 internal static class KnowledgeBaseServiceExtensions
 {
+    /// <summary>
+    /// #5476 D5: the key of the log pseudonyms, bound from <c>Gdpr:LogPseudonymization</c> and checked at startup by
+    /// <see cref="LlmRequestLogPseudonymizationKeyPolicy"/>. The bind reads the <see cref="IConfiguration"/> of the
+    /// container, not a parameter: <c>Program.cs</c> calls <see cref="AddKnowledgeBaseServices"/> without one.
+    /// </summary>
+    internal static IServiceCollection AddLogPseudonymizationKey(this IServiceCollection services)
+    {
+        services.AddOptions<LlmRequestLogPseudonymizationOptions>()
+            .Configure<IConfiguration>((opts, cfg) => cfg.GetSection(LlmRequestLogPseudonymizationOptions.SectionName).Bind(opts))
+            .ValidateOnStart();
+        services.AddSingleton(sp => new LlmRequestLogPseudonymizationKeyPolicy(sp.GetService<IHostEnvironment>()));
+        services.AddSingleton<IPostConfigureOptions<LlmRequestLogPseudonymizationOptions>>(
+            sp => sp.GetRequiredService<LlmRequestLogPseudonymizationKeyPolicy>());
+        services.AddSingleton<IValidateOptions<LlmRequestLogPseudonymizationOptions>>(
+            sp => sp.GetRequiredService<LlmRequestLogPseudonymizationKeyPolicy>());
+        return services;
+    }
+
     public static IServiceCollection AddKnowledgeBaseServices(this IServiceCollection services, IConfiguration? configuration = null)
     {
         AddDomainServices(services);
@@ -262,10 +282,12 @@ internal static class KnowledgeBaseServiceExtensions
         // ISSUE-1725: LLM budget monitoring background service
         services.AddHostedService<LlmBudgetMonitoringService>();
 
-        // Issue #5073: Rotating JSONL file logger for OpenRouter requests (Singleton - owns file handle)
+        // Rotating JSONL file logger for OpenRouter requests (Singleton - owns file handle). Its user_id is the keyed
+        // pseudonym of #5476 D5, with the key of the database pseudonyms.
         services.AddSingleton<IOpenRouterFileLogger>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
+            var pseudonymizationKey = sp.GetRequiredService<IOptions<LlmRequestLogPseudonymizationOptions>>().Value.Salt;
             var logger = sp.GetRequiredService<ILogger<OpenRouterFileLogger>>();
             var configuredPath = config["OPENROUTER_LOG_PATH"];
             var fallbackDir = Path.Combine(Path.GetTempPath(), "meepleai", "openrouter");
@@ -276,7 +298,7 @@ internal static class KnowledgeBaseServiceExtensions
 
             if (TryCreateDirectory(logDir, logger))
             {
-                return new OpenRouterFileLogger(logDir);
+                return new OpenRouterFileLogger(logDir, pseudonymizationKey);
             }
 
             // Primary path failed. Try fallback only if it's different from the primary
@@ -287,7 +309,7 @@ internal static class KnowledgeBaseServiceExtensions
                 logger.LogWarning(
                     "OpenRouter log directory {ConfiguredDir} not writable, using fallback {FallbackDir}",
                     logDir, fallbackDir);
-                return new OpenRouterFileLogger(fallbackDir);
+                return new OpenRouterFileLogger(fallbackDir, pseudonymizationKey);
             }
 
             // Both paths failed — degrade to no-op logger rather than poisoning DI.
@@ -722,8 +744,8 @@ internal static class KnowledgeBaseServiceExtensions
                 .WithDescription("Runs daily at 8 AM UTC to send yesterday's OpenRouter usage digest to all admins"));
         });
 
-        // Issue #5511: GDPR pseudonymization of UserId in LLM request logs after 7 days
-        services.AddOptions<LlmRequestLogPseudonymizationOptions>();
+        // Pseudonymization of UserId in LLM request logs after 7 days, keyed by a secret since #5476 D5.
+        services.AddLogPseudonymizationKey();
         services.AddQuartz(q =>
         {
             q.AddJob<LlmRequestLogPseudonymizationJob>(opts => opts

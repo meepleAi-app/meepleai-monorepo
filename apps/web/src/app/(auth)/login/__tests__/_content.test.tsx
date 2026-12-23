@@ -299,6 +299,22 @@ describe('LoginPageContent — open redirect protection (#2168)', () => {
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
+  // #5354: il proxy mette nel from anche la query (il foglio «Chi gioca?» aperto da `?play=1`).
+  it('keeps the query of a valid fromParam', async () => {
+    loginMock.mockResolvedValueOnce({
+      user: { id: 'u1', email: 't@e.com', role: 'User' },
+      requiresTwoFactor: false,
+    });
+
+    render(<LoginPageContent fromParam="/library/g1?play=1" />);
+    fillAndSubmit();
+
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/library/g1?play=1');
+    });
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   it('logs unsafe fromParam attempt on initial render (before any user action)', async () => {
     render(<LoginPageContent fromParam="https://evil.com" />);
 

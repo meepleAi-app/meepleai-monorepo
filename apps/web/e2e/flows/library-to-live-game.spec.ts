@@ -849,3 +849,66 @@ test.describe('the page of the game opens from its top (#5315)', () => {
     expect(start).toEqual({ scrollY: 0, bandTopSeen: true });
   });
 });
+
+test.describe('Back and Forward bring back the scroll of the page (#5358)', () => {
+  /** Waits until `window.scrollY` stays put, and returns it: the restore can land a few frames after the URL. */
+  async function settledScrollY(page: Page): Promise<number> {
+    let last = -1;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const now = await page.evaluate(() => window.scrollY);
+      if (now === last) return now;
+      last = now;
+      await page.waitForTimeout(150);
+    }
+    return last;
+  }
+
+  test('the library: Back from the page of the game returns to the card that opened it', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog', { otherGames: 16 });
+    await backend.install(page);
+    await page.goto('/library');
+
+    const card = page.locator('[data-slot="library-grid-card"]', { hasText: 'Catan' });
+    await card.scrollIntoViewIfNeeded();
+    const before = await settledScrollY(page);
+    // The case under test: the list is scrolled down to reach the card.
+    expect(before).toBeGreaterThan(400);
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    expect(await backend.settled(), 'the page of the game stops asking').toBe(true);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/library$/);
+    await expect(card).toBeVisible();
+    expect(Math.abs((await settledScrollY(page)) - before)).toBeLessThanOrEqual(2);
+  });
+
+  test('the page of the game: Forward returns to where it was scrolled', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog', { otherGames: 16 });
+    await backend.install(page);
+    await page.goto('/library');
+    await page.locator('[data-slot="library-grid-card"]', { hasText: 'Catan' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    expect(await backend.settled(), 'the page of the game stops asking').toBe(true);
+
+    await page.evaluate(() =>
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })
+    );
+    const scrolled = await settledScrollY(page);
+    expect(scrolled, 'the page of the game is long enough to scroll').toBeGreaterThan(200);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/library$/);
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    expect(Math.abs((await settledScrollY(page)) - scrolled)).toBeLessThanOrEqual(2);
+  });
+});

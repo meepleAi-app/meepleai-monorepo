@@ -410,3 +410,96 @@ describe('proxy() — session blocked by email verification (#4985)', () => {
     expect(res.headers.get('location')).toBe('http://localhost/login?from=%2Flibrary');
   });
 });
+
+// #5354: la query fa parte della pagina chiesta. `/library/<id>?play=1` apre il foglio «Chi gioca?»
+// e `/sessions/<id>/join?token=…` porta l'invito: passando dal login, il proxy teneva solo il
+// percorso. Dall'altra parte, chi ha già una sessione e apre /login?from=… deve tornare lì con la
+// query, e un `from` che porta fuori dal sito non deve passare per il fatto che il suo percorso,
+// letto da solo, è protetto.
+describe('proxy() — la query della pagina chiesta passa dal login (#5354)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('PLAYWRIGHT_AUTH_BYPASS', '');
+    vi.stubEnv('NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /** Una visita senza cookie di sessione: il proxy non interroga il backend. */
+  function anonymous(path: string): NextRequest {
+    const mockFetch = vi.fn();
+    vi.stubGlobal('fetch', mockFetch);
+    return new NextRequest(`http://localhost${path}`);
+  }
+
+  /** Una visita con una sessione che il backend accetta. */
+  function signedIn(path: string): NextRequest {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ user: { id: 'u1', email: 'u@example.com', role: 'user' } }),
+      })
+    );
+    return new NextRequest(`http://localhost${path}`, {
+      headers: { cookie: 'meepleai_session=real-token' },
+    });
+  }
+
+  function loginPathOf(path: string): string {
+    return `/login?from=${encodeURIComponent(path)}`;
+  }
+
+  it.each([
+    ['il foglio «Chi gioca?»', '/library/g1?play=1'],
+    ['la vista del catalogo', '/games/g1?vista=catalogo'],
+    ['il token di un invito', '/sessions/s1/join?token=abc-123'],
+    ['più parametri', '/library/g1?play=1&ospite=Anna'],
+  ])('senza sessione manda al login con %s nel from', async (_label, target) => {
+    const { proxy } = await import('@/proxy');
+    const res = await proxy(anonymous(target));
+
+    const location = new URL(res.headers.get('location') ?? 'http://invalid/');
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('from')).toBe(target);
+  });
+
+  it('senza query il from resta il solo percorso', async () => {
+    const { proxy } = await import('@/proxy');
+    const res = await proxy(anonymous('/library/g1'));
+
+    expect(res.headers.get('location')).toBe('http://localhost/login?from=%2Flibrary%2Fg1');
+  });
+
+  it.each([
+    ['/library?play=1'],
+    ['/library/g1?play=1'],
+    ['/sessions/s1/join?token=abc-123'],
+    ['/discover?sort=date:desc'],
+  ])('con una sessione, /login?from=%s torna lì con la query', async target => {
+    const { proxy } = await import('@/proxy');
+    const res = await proxy(signedIn(loginPathOf(target)));
+
+    expect(res.headers.get('location')).toBe(`http://localhost${target}`);
+  });
+
+  it.each([
+    ['protocol-relative', '//evil.com/library'],
+    ['con la barra rovesciata', '/\\evil.com/library'],
+    ['assoluto', 'https://evil.com/library'],
+    ['codificato due volte', '/%252F%252Fevil.com/library'],
+    ['su una pagina non protetta', '/register?x=1'],
+  ])('con una sessione, un from %s non viene seguito: si va alla libreria', async (_l, target) => {
+    const { proxy } = await import('@/proxy');
+    const res = await proxy(signedIn(loginPathOf(target)));
+
+    expect(res.headers.get('location')).toBe('http://localhost/library');
+  });
+});

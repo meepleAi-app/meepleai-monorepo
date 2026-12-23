@@ -305,6 +305,31 @@ public sealed class LlmRequestLogRepositoryTests : SharedDatabaseTestBase<LlmReq
         remaining.Should().Be(0, "the IsAnonymized flag must be persisted, not just assigned in memory");
     }
 
+    /// <summary>
+    /// #5476 D5: the pseudonym written over <c>UserId</c> is the keyed HMAC of <c>LogUserIdPseudonym</c>, the
+    /// same function as the OpenRouter JSONL file. Until #5476 it was the SHA-256 of the id followed by a salt that
+    /// sat in the source.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task PseudonymizeOldLogsAsync_WritesTheKeyedPseudonymOfTheUser()
+    {
+        // Arrange
+        await ResetDatabaseAsync();
+        const string key = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+        var userId = Guid.Parse("3f2504e0-4f89-11d3-9a0c-0305e82c3301");
+        await Repository.LogRequestAsync("model", "openrouter", RequestSource.Manual,
+            userId, "user", 100, 50, 0.01m, 200, true, null, false, false, null, null, TestCancellationToken);
+
+        // Act
+        await Repository.PseudonymizeOldLogsAsync(DateTime.UtcNow.AddMinutes(1), key, TestCancellationToken);
+
+        // Assert — the HMAC computed outside the code under test (Python hmac, uuid bytes_le): comparing with
+        // LogUserIdPseudonym would pass even if both were wrong in the same way.
+        DbContext.ChangeTracker.Clear();
+        var written = await DbContext.LlmRequestLogs.SingleAsync(TestCancellationToken);
+        written.UserId.Should().Be(Guid.Parse("b5834856-fad3-ecd2-de57-1f457d874d54"));
+    }
+
     [Fact]
     public async Task GetActiveAiUserCountAsync_EmptyTable_ReturnsZero()
     {

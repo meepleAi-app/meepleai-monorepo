@@ -51,7 +51,7 @@ public interface ILlmRequestLogRepository
     Task<int> DeleteExpiredAsync(DateTime cutoff, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Issue #5509: Deletes all LLM request log entries for a specific user (GDPR Art. 17 right to erasure).
+    /// Deletes all LLM request log entries for a specific user (GDPR Art. 17 right to erasure).
     /// Returns the number of deleted records.
     /// </summary>
     Task<int> DeleteByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
@@ -90,11 +90,13 @@ public interface ILlmRequestLogRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Issue #5511: Pseudonymizes UserId with salted SHA-256 hash for logs older than the cutoff.
+    /// Pseudonymizes UserId for logs older than the cutoff, with the keyed HMAC of #5476 D5
+    /// (<c>LogUserIdPseudonym.ForDatabase</c>): <paramref name="pseudonymizationKey"/> is the secret
+    /// <c>Gdpr:LogPseudonymization:Salt</c>.
     /// Only processes records where IsAnonymized = false and UserId is not null.
     /// Returns the number of pseudonymized records.
     /// </summary>
-    Task<int> PseudonymizeOldLogsAsync(DateTime cutoff, string salt, CancellationToken cancellationToken = default);
+    Task<int> PseudonymizeOldLogsAsync(DateTime cutoff, string pseudonymizationKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Returns a paginated, optionally filtered list of recent LLM request log entries.

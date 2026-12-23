@@ -7,7 +7,7 @@ namespace Api.Routing;
 
 /// <summary>
 /// Endpoints for GDPR Art. 17 right to erasure of LLM-related user data.
-/// Issue #5509: Delete all LLM request logs, conversation memories, and Redis keys for a user.
+/// Deletes all LLM request logs, conversation memories, and Redis keys for a user.
 /// </summary>
 internal static class UserLlmDataEndpoints
 {
@@ -63,7 +63,7 @@ internal static class UserLlmDataEndpoints
 conversation memories, and Redis session keys for the current user.
 
 **Data stores affected**: LlmRequestLog (DB), ConversationMemory (DB), Redis user keys.
-**JSONL logs**: Already hash UserIds (no action needed — auto-expire in 30 days).")
+**JSONL logs**: not deleted by this call. They carry a keyed pseudonym, not the user id (files written before the key carry the SHA-256 of the id), and leave with the rotation, which keeps the last 30 files.")
         .Produces(200)
         .Produces(401);
     }

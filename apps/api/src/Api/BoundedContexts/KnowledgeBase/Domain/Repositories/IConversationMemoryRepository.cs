@@ -56,7 +56,7 @@ internal interface IConversationMemoryRepository
     Task<int> DeleteOlderThanAsync(DateTime cutoffDate, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Issue #5509: Deletes all conversation memories for a specific user (GDPR Art. 17 right to erasure).
+    /// Deletes all conversation memories for a specific user (GDPR Art. 17 right to erasure).
     /// Returns the number of deleted records.
     /// </summary>
     Task<int> DeleteByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);

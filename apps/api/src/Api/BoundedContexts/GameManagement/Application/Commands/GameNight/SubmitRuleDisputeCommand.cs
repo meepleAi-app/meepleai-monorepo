@@ -367,7 +367,6 @@ internal sealed class SubmitRuleDisputeCommandHandler
                     new AskGroundedSessionQuery(
                         GameId: gameId,
                         Question: request.Description,
-                        GameStateContext: null,
                         UserId: Guid.Empty,
                         // #5281: the verdict stands for nobody's library — the public PDFs only.
                         Viewer: PdfViewer.PublicOnly,

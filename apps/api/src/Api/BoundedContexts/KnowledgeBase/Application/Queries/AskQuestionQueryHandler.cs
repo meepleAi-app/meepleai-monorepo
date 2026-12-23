@@ -11,7 +11,6 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.Mappers;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
@@ -24,7 +23,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// #4168 (ADR-095 D3): passa dagli stessi passi della pipeline unica — profilo pubblicato letto una
 /// volta, lingua, recupero (<see cref="AnswerRetrieval"/>), prompt (<see cref="AnswerPromptBuilder"/>)
 /// e generazione tramite il gateway con riserva e circuit breaker. Restano qui ciò che la chat in
-/// streaming non ha: house rule, cache semantica, validazione, traduzione.
+/// streaming non ha: house rule, cache semantica, validazione.
 /// </summary>
 internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaResponseDto>
 {
@@ -43,7 +42,6 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
     private readonly ISemanticResponseCache _responseCache;
     private readonly IEmbeddingService _embeddingService;
     private readonly IHouseRuleMatcher _houseRuleMatcher;
-    private readonly IGenericTranslationService _genericTranslationService;
     private readonly IIntentClassifierService _intentClassifier;
     private readonly IMechanicCardProvider _mechanicCardProvider;
     private readonly IFeatureFlagService _featureFlags;
@@ -66,7 +64,6 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         ISemanticResponseCache responseCache,
         IEmbeddingService embeddingService,
         IHouseRuleMatcher houseRuleMatcher,
-        IGenericTranslationService genericTranslationService,
         IIntentClassifierService intentClassifier,
         IMechanicCardProvider mechanicCardProvider,
         IFeatureFlagService featureFlags,
@@ -88,7 +85,6 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         _responseCache = responseCache ?? throw new ArgumentNullException(nameof(responseCache));
         _embeddingService = embeddingService ?? throw new ArgumentNullException(nameof(embeddingService));
         _houseRuleMatcher = houseRuleMatcher ?? throw new ArgumentNullException(nameof(houseRuleMatcher));
-        _genericTranslationService = genericTranslationService ?? throw new ArgumentNullException(nameof(genericTranslationService));
         _intentClassifier = intentClassifier ?? throw new ArgumentNullException(nameof(intentClassifier));
         _mechanicCardProvider = mechanicCardProvider ?? throw new ArgumentNullException(nameof(mechanicCardProvider));
         _featureFlags = featureFlags ?? throw new ArgumentNullException(nameof(featureFlags));
@@ -495,37 +491,6 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
             CacheHit: false,
             NoRelevantContext: false);
         await _qualityTracker.TrackQueryAsync(successMetrics, cancellationToken).ConfigureAwait(false);
-
-        // PHASE 2: Translate response if ResponseLanguage differs from the query language.
-        // Graceful degradation: on any failure, return the original answer with a warning logged.
-        if (query.ResponseLanguage is not null
-            && !string.Equals(query.ResponseLanguage, language, StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(response.Answer))
-        {
-            try
-            {
-                var translationResult = await _genericTranslationService.TranslateGenericAsync(
-                    response.Answer, language, query.ResponseLanguage, cancellationToken)
-                    .ConfigureAwait(false);
-
-                if (translationResult.Success)
-                {
-                    response = response with { Answer = translationResult.TranslatedText };
-                }
-                else
-                {
-                    _logger.LogWarning(
-                        "[AskQuestionHandler] Translation failed for game {GameId}, returning original: {Error}",
-                        query.GameId, translationResult.ErrorCode);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex,
-                    "[AskQuestionHandler] Translation threw for game {GameId}, returning original",
-                    query.GameId);
-            }
-        }
 
         await CountDeliveredAnswerAsync(quota, cancellationToken).ConfigureAwait(false);
         return response;

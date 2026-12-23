@@ -284,7 +284,7 @@ The full audit trail is in [`infra/scripts/seed-sp4/translations-research.md`](.
 Each persisted translation carries a `source` discriminator:
 
 - `manual` — admin-curated (the 2 SP4 seed entries, fully attributable to `@badsworm`'s review)
-- `auto-openrouter` — machine-translated via `OpenRouterTranslationService` (DeepSeek V3); NOT used in seed but available for future bulk imports
+- `auto-openrouter` — machine-translated; NOT used in seed. The translator it named (`OpenRouterTranslationService`) never had a caller for game titles and was removed by #5472 (2/2): a future bulk import needs a new one, and its own decision on what text leaves for a provider
 - `community` — community-sourced (out of scope MVP, moderation workflow TBD)
 
 The `source` field is the audit primitive: any future Wikidata enrichment or community submission for translations would create a NEW row with the appropriate source, preserving the original `manual` row as the curated canonical IT title.

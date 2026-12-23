@@ -250,7 +250,7 @@ internal static class KnowledgeBaseServiceExtensions
         // Issue #27: User region detection from Accept-Language header (Scoped - uses IHttpContextAccessor)
         services.AddScoped<IUserRegionDetector, UserRegionDetector>();
 
-        // Image preprocessing for vision-capable LLM models
+        // Image preprocessing for the board photos of a session (VisionSnapshotCommandHandler). No model reads them (#5467).
         services.AddSingleton<IImagePreprocessor, SkiaImagePreprocessor>();
 
         // Application Services - Hybrid LLM Service (Scoped - may use request context)

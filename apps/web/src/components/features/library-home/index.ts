@@ -1,4 +1,4 @@
-export { LibraryHome } from './LibraryHome';
+export { LibraryHome, LibraryHomeGridSkeleton, LibraryHomeSkeleton } from './LibraryHome';
 export { LibraryHomeGrid } from './LibraryHomeGrid';
 export type { LibraryHomeGridProps } from './LibraryHomeGrid';
 export { filterLibraryHome } from './library-home-filters';

@@ -147,9 +147,12 @@ test.describe('Accessibility - Dual-Theme System', () => {
     // che risponda a Invio.
     await page.getByRole('button', { name: 'User menu' }).click();
 
-    // `aria-label` del toggle: `Attiva tema chiaro` / `Attiva tema scuro` secondo lo stato
-    // corrente (`ThemeToggle.tsx:74`, stringhe italiane cablate, non da `t()`).
-    const toggle = page.getByRole('button', { name: /Attiva tema (chiaro|scuro)/ });
+    // `aria-label` del toggle: secondo lo stato corrente, e dal catalogo (#5487,
+    // `navigation.me.themeSwitchToLight`/`themeSwitchToDark`). La lingua la sceglie il browser,
+    // quindi il nome è in italiano o in inglese.
+    const toggle = page.getByRole('button', {
+      name: /Attiva tema (chiaro|scuro)|Switch to (light|dark) theme/,
+    });
     await expect(toggle).toBeVisible();
 
     const before = await page.locator('html').getAttribute('class');

@@ -50,6 +50,7 @@ import {
   type GameDetailHeroMeta,
   type TabKey,
 } from '@/components/features/game-detail';
+import { useHouseRuleWrites } from '@/components/features/game-detail/useHouseRuleWrites';
 import { DetailPageContainer } from '@/components/layout/PageContainer';
 import { toast } from '@/components/layout/Toast';
 import {
@@ -62,12 +63,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { trackEvent } from '@/lib/analytics/track-event';
 import type { OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
 import { useGameLeaderboard } from '@/lib/domain-hooks/useGameLeaderboard';
-import {
-  useAddHouseRule,
-  useGameMemory,
-  useRemoveHouseRule,
-  useUpdateHouseRule,
-} from '@/lib/domain-hooks/useGameMemory';
+import { useGameMemory } from '@/lib/domain-hooks/useGameMemory';
 import { useGameRules, mapRuleSpecsToSections } from '@/lib/domain-hooks/useGameRules';
 import { deriveGameDetailUiState } from '@/lib/games/game-detail-state';
 import {
@@ -450,9 +446,8 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
       !!detailQuery.data.libraryEntryId &&
       tab === 'info',
   });
-  const addHouseRule = useAddHouseRule(gameId ?? '');
-  const updateHouseRule = useUpdateHouseRule(gameId ?? '');
-  const removeHouseRule = useRemoveHouseRule(gameId ?? '');
+  // #5419: a refused write says why, and the rule comes back with its text.
+  const houseRuleWrites = useHouseRuleWrites(gameId ?? '');
 
   // ── Effective detail (fixture takes priority over real data) ─────────────
   const detail = fixture ?? detailQuery.data ?? null;
@@ -785,9 +780,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
               <GameDetailHouseRulesList
                 rules={memoryQuery.data?.houseRules ?? []}
                 labels={houseRulesLabels}
-                onAdd={d => addHouseRule.mutate(d)}
-                onUpdate={(ruleId, description) => updateHouseRule.mutate({ ruleId, description })}
-                onDelete={ruleId => removeHouseRule.mutate(ruleId)}
+                {...houseRuleWrites}
               />
             )}
           </div>

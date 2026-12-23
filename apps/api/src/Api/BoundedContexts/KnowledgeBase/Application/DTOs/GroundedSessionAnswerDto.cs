@@ -5,7 +5,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 /// <summary>
 /// #3390 Slice 2 — public cross-BC result of a non-streaming grounded answer for the
 /// in-session agent. Returned by <see cref="Api.BoundedContexts.KnowledgeBase.Application.Queries.AskGroundedSessionQuery"/>
-/// and consumed by SessionTracking's image/text agent path via <c>IMediator</c>.
+/// and consumed by SessionTracking's in-session agent (text only since #5467) via <c>IMediator</c>.
 ///
 /// This is the Published Language boundary: SessionTracking receives this DTO — NOT the
 /// KnowledgeBase-internal <c>AssembledPrompt</c>/<c>ChunkCitation</c> models (DDD: no shared

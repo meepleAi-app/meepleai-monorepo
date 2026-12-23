@@ -18,25 +18,25 @@
  *
  * Il fuoco dopo la conferma dell'eliminazione: annullata, sull'Elimina di quella regola; confermata, sulla Modifica
  * della regola vicina, o su «Aggiungi ›» se non ne resta nessuna (`useHouseRulesEditor`). Una scrittura che il server
- * rifiuta lo dice (un avviso); la regola nuova rifiutata torna nel modulo col suo testo.
+ * rifiuta lo dice con il suo motivo, il tetto di #5386 compreso (un avviso, `useHouseRuleWrites`); la regola nuova
+ * rifiutata torna nel modulo col suo testo, e la modifica rifiutata torna in modifica (#5419).
  */
 
 import { useId, type JSX } from 'react';
 
 import { Pencil, Trash2 } from 'lucide-react';
 
-import { useHouseRulesEditor } from '@/components/features/game-detail/useHouseRulesEditor';
-import { toast } from '@/components/layout/Toast';
+import { HOUSE_RULE_MAX_LENGTH } from '@/components/features/game-detail/house-rule-errors';
+import {
+  useHouseRulesEditor,
+  type HouseRulesEditorCallbacks,
+} from '@/components/features/game-detail/useHouseRulesEditor';
+import { useHouseRuleWrites } from '@/components/features/game-detail/useHouseRuleWrites';
 import { ConfirmModal } from '@/components/ui/dialogs/confirm-modal';
 import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/primitives/textarea';
 import type { HouseRuleDto } from '@/lib/api/clients/agentMemoryClient';
-import {
-  useAddHouseRule,
-  useGameMemory,
-  useRemoveHouseRule,
-  useUpdateHouseRule,
-} from '@/lib/domain-hooks/useGameMemory';
+import { useGameMemory } from '@/lib/domain-hooks/useGameMemory';
 
 import {
   GamePageSection,
@@ -65,9 +65,6 @@ const LABELS = {
   deleteConfirm: 'Elimina',
   empty: 'Nessuna regola della casa. Aggiungine una per personalizzare le regole del gioco.',
   error: 'Non è stato possibile leggere le regole della casa.',
-  addRefused: 'Non è stato possibile aggiungere la regola. Riprova.',
-  updateRefused: 'Non è stato possibile salvare la regola. Riprova.',
-  deleteRefused: 'Non è stato possibile eliminare la regola. Riprova.',
 } as const;
 
 /** Il testo di una regola: va a capo e spezza le parole lunghe, come in una scheda di sezione. */
@@ -77,8 +74,6 @@ const RULE_TEXT_CLASS = 'min-w-0 flex-1 whitespace-pre-line break-words text-for
 const ROW_ACTION_CLASS =
   'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-const MAX_RULE_LENGTH = 2000; // AddHouseRuleCommandValidator
-
 export interface HouseRulesSectionProps {
   /** L'id del gioco del catalogo. */
   readonly gameId: string;
@@ -86,9 +81,7 @@ export interface HouseRulesSectionProps {
 
 export function HouseRulesSection({ gameId }: HouseRulesSectionProps): JSX.Element {
   const memory = useGameMemory(gameId);
-  const addHouseRule = useAddHouseRule(gameId);
-  const updateHouseRule = useUpdateHouseRule(gameId);
-  const removeHouseRule = useRemoveHouseRule(gameId);
+  const writes = useHouseRuleWrites(gameId);
 
   if (memory.data === undefined) {
     return (
@@ -98,33 +91,11 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): JSX.Eleme
     );
   }
 
-  return (
-    <HouseRulesList
-      rules={memory.data?.houseRules ?? []}
-      onAdd={description =>
-        addHouseRule.mutateAsync(description, {
-          onError: () => toast.error(LABELS.addRefused),
-        })
-      }
-      onUpdate={(ruleId, description) =>
-        updateHouseRule.mutate(
-          { ruleId, description },
-          { onError: () => toast.error(LABELS.updateRefused) }
-        )
-      }
-      onDelete={ruleId =>
-        removeHouseRule.mutate(ruleId, { onError: () => toast.error(LABELS.deleteRefused) })
-      }
-    />
-  );
+  return <HouseRulesList rules={memory.data?.houseRules ?? []} {...writes} />;
 }
 
-interface HouseRulesListProps {
+interface HouseRulesListProps extends HouseRulesEditorCallbacks {
   readonly rules: ReadonlyArray<HouseRuleDto>;
-  /** La promessa della scrittura: rifiutata, la regola torna nel modulo. */
-  readonly onAdd: (description: string) => Promise<unknown>;
-  readonly onUpdate: (ruleId: string, description: string) => void;
-  readonly onDelete: (ruleId: string) => void;
 }
 
 function HouseRulesList({ rules, onAdd, onUpdate, onDelete }: HouseRulesListProps): JSX.Element {
@@ -153,7 +124,7 @@ function HouseRulesList({ rules, onAdd, onUpdate, onDelete }: HouseRulesListProp
             onChange={event => editor.setAddValue(event.target.value)}
             aria-label={LABELS.addInputLabel}
             placeholder={LABELS.addPlaceholder}
-            maxLength={MAX_RULE_LENGTH}
+            maxLength={HOUSE_RULE_MAX_LENGTH}
             autoFocus
           />
           <div className="flex items-center justify-end gap-2">
@@ -183,7 +154,7 @@ function HouseRulesList({ rules, onAdd, onUpdate, onDelete }: HouseRulesListProp
                       value={editor.editValue}
                       onChange={event => editor.setEditValue(event.target.value)}
                       aria-label={LABELS.editInputLabel}
-                      maxLength={MAX_RULE_LENGTH}
+                      maxLength={HOUSE_RULE_MAX_LENGTH}
                       autoFocus
                     />
                     <div className="flex items-center justify-end gap-2">

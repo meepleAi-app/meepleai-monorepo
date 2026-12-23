@@ -10,7 +10,6 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Configuration;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.Services;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
@@ -198,7 +197,6 @@ public sealed class AskQuestionQueryHandlerIntentRoutingTests
             new Mock<ISemanticResponseCache>().Object,
             new Mock<IEmbeddingService>().Object,
             new Mock<IHouseRuleMatcher>().Object,
-            new Mock<IGenericTranslationService>().Object,
             intentClassifier,
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
             Mock.Of<Api.Services.IFeatureFlagService>(),

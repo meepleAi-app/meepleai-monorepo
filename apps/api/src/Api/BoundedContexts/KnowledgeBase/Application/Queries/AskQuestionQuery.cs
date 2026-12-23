@@ -20,6 +20,5 @@ internal record AskQuestionQuery(
     bool BypassCache = false,
     Guid? UserId = null,
     string? UserRole = null,
-    string? ResponseLanguage = null, // Phase 2: If set and differs from the answer language, response is translated post-LLM
     string? AcceptLanguage = null // #4168: the request's Accept-Language header, for questions too short to tell
 ) : IQuery<QaResponseDto>;

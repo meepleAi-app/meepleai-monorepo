@@ -49,7 +49,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         // Act
         var result = await handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "How do I score points?", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "How do I score points?", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         // Assert
@@ -70,7 +70,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         // Act
         var result = await handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "What is the airspeed of a swallow?", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "What is the airspeed of a swallow?", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         // Assert
@@ -90,10 +90,10 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         // Act
         var act = () => handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
-        // Assert — SessionTracking catches this to fall back to the multimodal-only path.
+        // Assert — SessionTracking catches this to fall back to the answer without the rulebook.
         await act.Should().ThrowAsync<GroundedSessionGenerationException>();
     }
 
@@ -106,7 +106,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         // Act
         var act = () => handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         // Assert
@@ -129,7 +129,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         await handler.Handle(
             new AskGroundedSessionQuery(
-                Guid.NewGuid(), "Il ladro si sposta subito?", GameStateContext: null, UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly,
+                Guid.NewGuid(), "Il ladro si sposta subito?", UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly,
                 ResponseInstructions: "Rispondi con VERDETTO: e NOTA:"),
             TestContext.Current.CancellationToken);
 
@@ -144,7 +144,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
         var handler = BuildHandler(new List<ChunkCitation>(), llmAnswer: "answer", systemPrompts: systemPrompts);
 
         await handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         systemPrompts.Should().ContainSingle().Which.Should().Be("You are a helpful board game tutor.");
@@ -165,7 +165,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
             });
 
         var act = () => handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         var ex = (await act.Should().ThrowAsync<GroundedSessionGenerationException>()).Which;
@@ -178,7 +178,7 @@ public sealed class AskGroundedSessionQueryHandlerTests
         var handler = BuildHandler(new List<ChunkCitation>(), llmAnswer: null, llmSuccess: false);
 
         var act = () => handler.Handle(
-            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
+            new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: AskingUser, Viewer: PdfViewer.User(AskingUser)),
             TestContext.Current.CancellationToken);
 
         var ex = (await act.Should().ThrowAsync<GroundedSessionGenerationException>()).Which;
@@ -192,11 +192,11 @@ public sealed class AskGroundedSessionQueryHandlerTests
         // that tells the user why there is no passage must be able to tell them apart.
         var failed = await BuildHandler(new List<ChunkCitation>(), llmAnswer: "answer", retrievalFailed: true)
             .Handle(
-                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
+                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
                 TestContext.Current.CancellationToken);
         var empty = await BuildHandler(new List<ChunkCitation>(), llmAnswer: "answer")
             .Handle(
-                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
+                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
                 TestContext.Current.CancellationToken);
 
         failed.RetrievalFailed.Should().BeTrue();
@@ -216,11 +216,11 @@ public sealed class AskGroundedSessionQueryHandlerTests
 
         var sanitized = await BuildHandler(new List<ChunkCitation> { protectedCitation }, llmAnswer: "copied words", leak: true)
             .Handle(
-                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
+                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
                 TestContext.Current.CancellationToken);
         var clean = await BuildHandler(new List<ChunkCitation> { protectedCitation }, llmAnswer: "own words")
             .Handle(
-                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", GameStateContext: null, UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
+                new AskGroundedSessionQuery(Guid.NewGuid(), "Question", UserId: Guid.Empty, Viewer: PdfViewer.PublicOnly),
                 TestContext.Current.CancellationToken);
 
         sanitized.CopyrightSanitized.Should().BeTrue();

@@ -337,7 +337,7 @@ Ogni AC mappa a un tipo di test + path (`apps/api/tests/Api.Tests`), con **almen
 ## 16. Blind spot e budget
 
 - **Budget prompt & troncamento**: cap **per-sezione 6–8 claim** *e* budget totale del blocco Verified Rules. Ordine di troncamento sotto pressione: preservare `house rule` → primi N claim (per `DisplayOrder`) → poi ridurre il context RAG. I claim sono autorevoli (D3) e cedono **dopo** il context RAG. Dichiarare il tetto totale di claim iniettati su tutte le sezioni matchate.
-- **Multilingua**: `PublishedMechanicCardDto.Language` = lingua del regolamento. Se `ResponseLanguage != card.Language`, tradurre il **`Claim`** (via `IGenericTranslationService`, come `AskQuestion:391-393` sull'answer) ma **MAI** la `Quote` verbatim. `StreamQa` non traduce → claim in lingua originale sullo streaming (§7.3).
+- **Multilingua**: `PublishedMechanicCardDto.Language` = lingua del regolamento. Se `ResponseLanguage != card.Language`, tradurre il **`Claim`** (via `IGenericTranslationService`, come `AskQuestion:391-393` sull'answer) ma **MAI** la `Quote` verbatim. `StreamQa` non traduce → claim in lingua originale sullo streaming (§7.3). *(#5472, 2026-12-23: la traduzione della risposta in AskQuestion è ritirata insieme a `ResponseLanguage` e `IGenericTranslationService`, mai partita; il `Claim` resta nella lingua del regolamento anche lì.)*
 - **FAQ overlap**: `Section=Faq` claim vs FAQ native — stesso routing per v1.
 - **Copyright**: rendering usa il `Claim` riformulato, non concatena `Quote` (§7.2; ADR-051 T1).
 

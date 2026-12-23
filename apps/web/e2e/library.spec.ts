@@ -77,7 +77,8 @@ test.describe('User Library Management', () => {
       await expect(firstGame.locator('text=/Catan/i')).toBeVisible();
     } else {
       // No results message
-      await expect(page.locator('text=Nessun gioco trovato')).toBeVisible();
+      // #5487: by role, because a text match also finds the status sentence that starts with the same words.
+      await expect(page.getByRole('heading', { name: 'Nessun gioco trovato' })).toBeVisible();
     }
   });
 

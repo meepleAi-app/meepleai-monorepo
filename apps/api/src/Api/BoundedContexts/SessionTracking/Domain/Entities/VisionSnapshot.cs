@@ -4,8 +4,8 @@ namespace Api.BoundedContexts.SessionTracking.Domain.Entities;
 
 /// <summary>
 /// A photo snapshot of the board state during a live session.
-/// Supports vision AI extraction of game state from images.
-/// Session Vision AI feature.
+/// <c>ExtractedGameState</c> is only what the AI extraction stored before #5467, which retired it:
+/// nothing writes it any more.
 /// </summary>
 public class VisionSnapshot
 {

@@ -461,13 +461,7 @@ internal sealed class GatedLlmService : ILlmService
         where T : class
         => _inner.GenerateJsonAsync<T>(systemPrompt, userPrompt, source, ct);
 
-    public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
-        IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-        => _inner.GenerateMultimodalCompletionAsync(messages, source, ct);
 
-    public IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-        IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-        => _inner.GenerateMultimodalCompletionStreamAsync(messages, source, ct);
 
     public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(
         string explicitModel, string systemPrompt, string userPrompt,

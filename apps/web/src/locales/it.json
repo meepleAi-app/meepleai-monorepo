@@ -580,6 +580,8 @@
       "theme": "Tema",
       "themeDark": "Scuro",
       "themeLight": "Chiaro",
+      "themeSwitchToDark": "Attiva tema scuro",
+      "themeSwitchToLight": "Attiva tema chiaro",
       "title": "Tu",
       "toolkit": "Toolkit",
       "wishlist": "Wishlist"
@@ -4211,7 +4213,8 @@
           "tier_limit_exceeded": "Per oggi le domande del tuo piano sono finite: ne hai usate {used} su {max}. Il conteggio riparte alle {time}.",
           "other": "L'assistente non è disponibile."
         },
-        "rulesMissing": "Per questo gioco non c'è ancora un regolamento pronto: posso segnare i punti e dirti a chi tocca, ma non posso rispondere sulle regole. Carica il PDF dalla scheda del gioco; se l'hai già caricato e l'avviso resta, controlla che l'indicizzazione sia finita senza errori.",
+        "rulesMissing": "Per questo gioco non c'è ancora un regolamento pronto: posso segnare i punti e dirti a chi tocca, ma non posso rispondere sulle regole. Se hai già caricato il PDF e l'avviso resta, controlla che l'indicizzazione sia finita senza errori.",
+        "rulesMissingUpload": "Carica il PDF delle regole",
         "empty": "Dimmi un punteggio o chiedimi a chi tocca: io propongo, tu confermi.",
         "inputLabel": "Domanda all'assistente",
         "placeholder": "Es. «Marco fa 5 punti»",

@@ -25,7 +25,7 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
 /// <summary>
 /// #5462: ogni metodo del gateway toglie i dati personali dal testo diretto a OpenRouter, e lo lascia
 /// com'è verso un provider locale. Prima, le varianti con modello esplicito e il ramo visione dei due
-/// metodi multimodali mandavano il testo così com'era. Il detector è quello vero: un doppio che
+/// metodi multimodali mandavano il testo così com'era; i metodi multimodali non ci sono più da #5467. Il detector è quello vero: un doppio che
 /// sostituisce tutto passerebbe anche se il gateway gli desse il testo sbagliato.
 /// <para>
 /// Fa eccezione C1 di #5471, che usa un doppio: un timeout vero della regex non si produce su un
@@ -55,8 +55,6 @@ public sealed class HybridLlmServicePiiRedactionTests
     private const string SystemWithEmail = "I reclami vanno a " + Email + ".";
     private const string SystemRedacted = "I reclami vanno a " + Placeholder + ".";
 
-    private static readonly ImageContentPart Image = new("aGVsbG8=", "image/png");
-
     private readonly Mock<ILlmClient> _openRouter = new();
     private readonly Mock<ILlmClient> _local = new();
     private readonly Mock<ILlmClient> _deepSeek = new();
@@ -67,11 +65,11 @@ public sealed class HybridLlmServicePiiRedactionTests
     private readonly List<ReceivedCall> _calls = [];
 
     /// <summary>
-    /// Ciò che un client ha ricevuto in una chiamata: il testo per ruolo, le parti se ci sono, e se è arrivata dai
+    /// Ciò che un client ha ricevuto in una chiamata: il testo per ruolo, e se è arrivata dai
     /// metodi che chiedono di non ragionare (<see cref="ILlmReasoningSwitch"/>, #4381).
     /// </summary>
     private sealed record ReceivedCall(
-        string Provider, string System, string User, IReadOnlyList<ContentPart>? Parts = null, bool WithoutReasoning = false);
+        string Provider, string System, string User, bool WithoutReasoning = false);
 
     /// <summary>Il tipo di <c>GenerateJsonAsync</c>: la risposta dei doppi lo riempie.</summary>
     private sealed class JsonProbe
@@ -81,11 +79,11 @@ public sealed class HybridLlmServicePiiRedactionTests
 
     public HybridLlmServicePiiRedactionTests()
     {
-        // Come DeepSeekLlmClient: ha la visione e sa chiedere di non ragionare. As<T>() va prima di ogni .Object.
+        // Come DeepSeekLlmClient: sa chiedere di non ragionare. As<T>() va prima di ogni .Object.
         var deepSeekReasoning = _deepSeek.As<ILlmReasoningSwitch>();
-        Wire(_openRouter, "OpenRouter", OpenRouterModel, vision: true, local: false);
-        Wire(_local, "Ollama", LocalModel, vision: false, local: true); // come Ollama, che non ha la visione
-        Wire(_deepSeek, "DeepSeek", DeepSeekModel, vision: true, local: false);
+        Wire(_openRouter, "OpenRouter", OpenRouterModel, local: false);
+        Wire(_local, "Ollama", LocalModel, local: true);
+        Wire(_deepSeek, "DeepSeek", DeepSeekModel, local: false);
         WireWithoutReasoning(deepSeekReasoning, "DeepSeek", DeepSeekModel);
         RouteTo(_openRouter, "OpenRouter", OpenRouterModel);
         _selector
@@ -136,10 +134,6 @@ public sealed class HybridLlmServicePiiRedactionTests
                 (sut, model, systemText, userText) => Drain(sut.GenerateCompletionStreamWithModelAsync(model, systemText, userText, RequestSource.Manual)),
             [WithModelFallback] =
                 (sut, model, systemText, userText) => sut.GenerateCompletionWithModelFallbackAsync(model, systemText, userText, RequestSource.Manual),
-            [Multimodal] =
-                (sut, _, systemText, userText) => sut.GenerateMultimodalCompletionAsync(WithImage(systemText, userText), RequestSource.Manual),
-            [MultimodalStream] =
-                (sut, _, systemText, userText) => Drain(sut.GenerateMultimodalCompletionStreamAsync(WithImage(systemText, userText), RequestSource.Manual)),
         };
 
     private const string AnswerPath = "GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)";
@@ -151,15 +145,11 @@ public sealed class HybridLlmServicePiiRedactionTests
     private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
     private const string StreamWithModel = "GenerateCompletionStreamWithModelAsync(String, String, String, RequestSource, Nullable<Double>, Nullable<Int32>, CancellationToken)";
     private const string WithModelFallback = "GenerateCompletionWithModelFallbackAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
-    private const string Multimodal = "GenerateMultimodalCompletionAsync(IReadOnlyList<LlmMessage>, RequestSource, CancellationToken)";
-    private const string MultimodalStream = "GenerateMultimodalCompletionStreamAsync(IReadOnlyList<LlmMessage>, RequestSource, CancellationToken)";
 
     public static TheoryData<string> AllPaths() => new(Paths.Keys.Order(StringComparer.Ordinal));
 
     /// <summary>I metodi che fino a #5462 mandavano il testo così com'era.</summary>
-    public static TheoryData<string> PathsUncoveredBefore5462() => new(WithModel, StreamWithModel, WithModelFallback, Multimodal, MultimodalStream);
-
-    public static TheoryData<string> VisionPaths() => new(Multimodal, MultimodalStream);
+    public static TheoryData<string> PathsUncoveredBefore5462() => new(WithModel, StreamWithModel, WithModelFallback);
 
     [Theory]
     [MemberData(nameof(AllPaths))]
@@ -178,9 +168,6 @@ public sealed class HybridLlmServicePiiRedactionTests
     public async Task AnEmailInTheUserText_ReachesALocalProviderAsWritten(string path)
     {
         RouteTo(_local, "Ollama", LocalModel);
-        // Nessun client locale ha la visione oggi: qui ce l'ha, perché le righe multimodali provino che il
-        // criterio guarda il client chiamato. Il caso di produzione è nel test sul ramo visione qui sotto.
-        _local.Setup(c => c.SupportsVision).Returns(true);
 
         await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
 
@@ -213,37 +200,6 @@ public sealed class HybridLlmServicePiiRedactionTests
         call.Provider.Should().Be("OpenRouter");
         call.System.Should().Be(SystemRedacted);
         call.User.Should().Be(CleanUser);
-    }
-
-    [Theory]
-    [MemberData(nameof(VisionPaths))]
-    public async Task TheVisionBranch_ReplacesTheText_AndPassesTheImageAsItIs(string path)
-    {
-        await Paths[path](CreateSut(), OpenRouterModel, CleanSystem, UserWithEmail);
-
-        var call = _calls.Should().ContainSingle().Subject;
-        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
-        call.Parts!.OfType<ImageContentPart>().Should().ContainSingle().Which.Should().Be(Image);
-        call.User.Should().Be(UserRedacted);
-    }
-
-    /// <summary>
-    /// Il ramo visione chiama il client instradato se ha la visione, altrimenti il primo che ce l'ha. In produzione
-    /// Ollama non l'ha: una foto instradata su Ollama va a OpenRouter, e il testo si ripulisce per il client chiamato,
-    /// non per quello instradato.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(VisionPaths))]
-    public async Task TheVisionBranch_RoutedToAClientWithoutVision_RedactsForTheClientItCalls(string path)
-    {
-        RouteTo(_local, "Ollama", LocalModel);
-
-        await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
-
-        var call = _calls.Should().ContainSingle().Subject;
-        call.Provider.Should().Be("OpenRouter");
-        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
-        call.User.Should().Be(UserRedacted);
     }
 
     /// <summary>Il tetto conta il testo che parte, come i percorsi già coperti: il segnaposto è più corto dell'indirizzo.</summary>
@@ -357,9 +313,8 @@ public sealed class HybridLlmServicePiiRedactionTests
     /// modello del secondo). Nei metodi instradati, e nel JSON che li usa, lo sceglie il selettore
     /// (<c>GetNextFallbackAsync</c>); nelle risposte e nella chat è il modello di riserva della richiesta. Gli altri salti
     /// del gateway hanno i loro test: il fallback con modello esplicito (<c>TheFallback_*</c>), il ritorno dalla riserva
-    /// del degrado al modello instradato (<see cref="TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls"/>)
-    /// e la chiamata con la foto che ripiega sul testo
-    /// (<see cref="AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages"/>). L'elenco non ha un controllo di
+    /// del degrado al modello instradato (<see cref="TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls"/>).
+    /// La chiamata con la foto che ripiegava sul testo non c'è più da #5467. L'elenco non ha un controllo di
     /// completezza come <see cref="Paths"/>: un salto nuovo va aggiunto a mano.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, Task>> Hops =
@@ -476,48 +431,6 @@ public sealed class HybridLlmServicePiiRedactionTests
     }
 
     /// <summary>
-    /// #5466: se la chiamata con la foto fallisce, il metodo multimodale ripiega sul testo instradato, e il testo riparte
-    /// dai messaggi originali, non da quelli ripuliti per il client della visione: il client locale lo riceve com'era.
-    /// La direzione opposta non c'è: nei doppi, come in Ollama, il client locale non ha la visione.
-    /// </summary>
-    [Fact]
-    [Trait("Issue", "5466")]
-    public async Task AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages()
-    {
-        RouteTo(_local, "Ollama", LocalModel); // il client instradato non ha la visione: la foto va a OpenRouter
-        _openRouter
-            .Setup(c => c.GenerateCompletionAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
-                _calls.Add(FromMessages("OpenRouter", messages)))
-            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
-
-        await CreateSut().GenerateMultimodalCompletionAsync(WithImage(CleanSystem, UserWithEmail), RequestSource.Manual);
-
-        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("OpenRouter", UserRedacted), ("Ollama", UserWithEmail));
-    }
-
-    /// <summary>
-    /// Balanced va a DeepSeek quando il database non ha una riga, e DeepSeek ha la visione: una foto con un testo, sul
-    /// percorso predefinito, va lì. Il testo arriva ripulito e l'immagine com'è.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(VisionPaths))]
-    [Trait("Issue", "5466")]
-    public async Task TheVisionBranch_OnTheDefaultRoute_RedactsForDeepSeek(string path)
-    {
-        RouteTo(_deepSeek, "DeepSeek", DeepSeekModel);
-
-        await Paths[path](CreateSut(), DeepSeekModel, CleanSystem, UserWithEmail);
-
-        var call = _calls.Should().ContainSingle().Subject;
-        call.Provider.Should().Be("DeepSeek");
-        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
-        call.Parts!.OfType<ImageContentPart>().Should().ContainSingle().Which.Should().Be(Image);
-        call.User.Should().Be(UserRedacted);
-    }
-
-    /// <summary>
     /// Gli altri doppi danno al nome e alla località la stessa risposta, quindi un criterio tornato a un elenco di nomi
     /// passerebbe tutti i loro test. Qui il nome e la località non coincidono: un client nuovo che non è locale, e due
     /// nomi noti con la località opposta. Conta solo <see cref="ILlmClient.IsLocal"/> (#5466).
@@ -541,7 +454,7 @@ public sealed class HybridLlmServicePiiRedactionTests
     public async Task TheText_IsRedactedByTheLocalityOfTheClient_NotByItsName(string path, string provider, bool local)
     {
         var probe = new Mock<ILlmClient>();
-        Wire(probe, provider, ProbeModel, vision: true, local);
+        Wire(probe, provider, ProbeModel, local);
         RouteTo(probe, provider, ProbeModel);
 
         await Paths[path](CreateSut(probe), ProbeModel, CleanSystem, UserWithEmail);
@@ -758,12 +671,11 @@ public sealed class HybridLlmServicePiiRedactionTests
     /// Un client che registra ogni testo ricevuto, su tutte le sue chiamate, e risponde con un JSON valido. Dichiara la
     /// sua località come il client vero (#5466): un doppio di Moq risponderebbe <c>false</c>, cioè «esterno».
     /// </summary>
-    private void Wire(Mock<ILlmClient> client, string provider, string model, bool vision, bool local)
+    private void Wire(Mock<ILlmClient> client, string provider, string model, bool local)
     {
         client.Setup(c => c.ProviderName).Returns(provider);
         client.Setup(c => c.IsLocal).Returns(local);
         client.Setup(c => c.SupportsModel(model)).Returns(true);
-        client.Setup(c => c.SupportsVision).Returns(vision);
         client
             .Setup(c => c.GenerateCompletionAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -775,18 +687,6 @@ public sealed class HybridLlmServicePiiRedactionTests
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
                 _calls.Add(new ReceivedCall(provider, systemText, userText)))
-            .Returns(() => SuccessStream(provider, model));
-        client
-            .Setup(c => c.GenerateCompletionAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
-                _calls.Add(FromMessages(provider, messages)))
-            .ReturnsAsync(() => Success(provider, model));
-        client
-            .Setup(c => c.GenerateCompletionStreamAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
-                _calls.Add(FromMessages(provider, messages)))
             .Returns(() => SuccessStream(provider, model));
         client
             .Setup(c => c.ChatAsync(
@@ -853,18 +753,6 @@ public sealed class HybridLlmServicePiiRedactionTests
 
     private List<string> TextsReceivedBy(string provider) =>
         _calls.Where(c => c.Provider == provider).SelectMany(c => new[] { c.System, c.User }).ToList();
-
-    private static ReceivedCall FromMessages(string provider, IReadOnlyList<LlmMessage> messages) => new(
-        provider,
-        string.Join("\n", messages.Where(m => m.Role == "system").SelectMany(m => m.Content.OfType<TextContentPart>()).Select(t => t.Text)),
-        string.Join("\n", messages.Where(m => m.Role == "user").SelectMany(m => m.Content.OfType<TextContentPart>()).Select(t => t.Text)),
-        messages.SelectMany(m => m.Content).ToList());
-
-    private static IReadOnlyList<LlmMessage> WithImage(string systemText, string userText) =>
-    [
-        new("system", [new TextContentPart(systemText)]),
-        new("user", [new TextContentPart(userText), Image]),
-    ];
 
     private static LlmAnswerRequest Answer(string model, string systemText, string userText) =>
         new(systemText, userText, model, FallbackModelId: null, Temperature: 0.3, MaxTokens: 500, ProfileVersionId: null, RequestSource.Manual);

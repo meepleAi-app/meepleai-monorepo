@@ -140,6 +140,92 @@ describe('useHouseRulesEditor — the focus after the delete confirmation (#5315
   });
 });
 
+/** A write that waits: `refuse` rejects it. */
+function pendingWrite(): {
+  readonly write: () => Promise<void>;
+  readonly refuse: (error: Error) => void;
+} {
+  let refuse: (error: Error) => void = () => {};
+  return {
+    write: () =>
+      new Promise<void>((_resolve, reject) => {
+        refuse = reject;
+      }),
+    refuse: error => refuse(error),
+  };
+}
+
+const RULE = {
+  id: 'r1',
+  description: 'Si pesca una carta.',
+  addedAt: '2026-12-01T10:00:00Z',
+  source: 'UserAdded',
+};
+const OTHER = {
+  id: 'r2',
+  description: 'Il primo turno salta.',
+  addedAt: '2026-12-01T10:00:00Z',
+  source: 'UserAdded',
+};
+
+describe('useHouseRulesEditor — an edit the server refuses (#5419)', () => {
+  it('comes back in the edit of its rule, with the text that was refused', async () => {
+    const pending = pendingWrite();
+    const onUpdate = vi.fn(pending.write);
+    const { result } = renderHook(() =>
+      useHouseRulesEditor({ onAdd: vi.fn(), onUpdate, onDelete: vi.fn() })
+    );
+    act(() => result.current.startEdit(RULE));
+    act(() => result.current.setEditValue('  Si pescano due carte.  '));
+    act(() => result.current.submitEdit());
+    expect(onUpdate).toHaveBeenCalledWith('r1', 'Si pescano due carte.');
+    expect(result.current.editingId).toBeNull();
+
+    await act(async () => pending.refuse(new Error('HTTP 400')));
+
+    expect(result.current.editingId).toBe('r1');
+    expect(result.current.editValue).toBe('Si pescano due carte.');
+  });
+
+  it('does not take the place of another edit opened meanwhile', async () => {
+    const pending = pendingWrite();
+    const { result } = renderHook(() =>
+      useHouseRulesEditor({ onAdd: vi.fn(), onUpdate: vi.fn(pending.write), onDelete: vi.fn() })
+    );
+    act(() => result.current.startEdit(RULE));
+    act(() => result.current.setEditValue('Si pescano due carte.'));
+    act(() => result.current.submitEdit());
+    act(() => result.current.startEdit(OTHER));
+    act(() => result.current.setEditValue('Il primo turno salta, a metà'));
+
+    await act(async () => pending.refuse(new Error('HTTP 400')));
+
+    expect(result.current.editingId).toBe('r2');
+    expect(result.current.editValue).toBe('Il primo turno salta, a metà');
+  });
+
+  it('a write that succeeds does not reopen anything', async () => {
+    let accept: () => void = () => {};
+    const onUpdate = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          accept = resolve;
+        })
+    );
+    const { result } = renderHook(() =>
+      useHouseRulesEditor({ onAdd: vi.fn(), onUpdate, onDelete: vi.fn() })
+    );
+    act(() => result.current.startEdit(RULE));
+    act(() => result.current.setEditValue('Si pescano due carte.'));
+    act(() => result.current.submitEdit());
+
+    await act(async () => accept());
+
+    expect(result.current.editingId).toBeNull();
+    expect(result.current.editValue).toBe('');
+  });
+});
+
 describe('useHouseRulesEditor — a new rule the server refuses (#5315)', () => {
   it('comes back in the form over a draft of blanks only', async () => {
     let refuse: (error: Error) => void = () => {};

@@ -537,7 +537,42 @@ describe('LibraryHome — la ricerca e i filtri', () => {
       // La stessa regione, non una nuova: è il testo che le entra dentro.
       expect(resultsStatus()).toBe(region);
       expect(region).toHaveTextContent('Nessun gioco trovato');
-      expect(region).toHaveTextContent('«terraforming»');
+      // #5487: il testo della regione non cita la ricerca, che sta nel messaggio visibile fuori dalla regione.
+      expect(region).not.toHaveTextContent('terraforming');
+      expect(
+        screen.getByText("Nella tua libreria non c'è un gioco che si chiama «terraforming».")
+      ).toBeInTheDocument();
+    });
+
+    // #5487: con la ricerca nel testo, la regione cambiava a ogni tasto, e uno screen reader poteva annunciarla ogni volta.
+    it('non cambia mentre si scrive: si annuncia una volta sola', async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+      const search = screen.getByRole('searchbox', { name: 'Cerca un gioco' });
+
+      await userEvent.type(search, 'terra');
+      const region = resultsStatus();
+      const announced = region?.textContent;
+      expect(announced).toContain('Nessun gioco trovato');
+
+      await userEvent.type(search, 'forming');
+
+      expect(resultsStatus()).toBe(region);
+      expect(region?.textContent).toBe(announced);
+    });
+
+    it('con una ricerca in un filtro dice che in questo elenco non c’è un gioco con quel nome', async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Regole pronte' }));
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca un gioco' }), 'azul');
+
+      expect(resultsStatus()).toHaveTextContent(
+        "Nessun gioco trovato. In questo elenco non c'è un gioco con questo nome."
+      );
     });
 
     it('si svuota quando i giochi tornano, senza smontarsi', async () => {

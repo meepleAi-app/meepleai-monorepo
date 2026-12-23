@@ -149,6 +149,10 @@ export function useSessionAssistant(
     queryKey: sessionAssistantKeys.panel(sessionId, language),
     queryFn: () => api.liveSessions.getAssistant(sessionId, language),
     enabled: enabled && sessionId.length > 0,
+    // #4729: the notice of a game without a rulebook leads out of the live page, to the upload of its PDF. Coming back,
+    // the panel reads again while that notice is up, and only then: the app does not refetch on mount, and the cached
+    // `rulesLoaded: false` would outlive a PDF read in the meantime.
+    refetchOnMount: query => (query.state.data?.rulesLoaded === false ? 'always' : false),
   });
 
   const [messages, setMessages] = useState<readonly AssistantConversationMessage[]>([]);

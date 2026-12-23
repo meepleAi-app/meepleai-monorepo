@@ -105,17 +105,7 @@ public sealed class TranslateGamebookTextQueryHandlerTests
         public Task<T?> GenerateJsonAsync<T>(string s, string u, RequestSource r = RequestSource.Manual, CancellationToken ct = default) where T : class
             => Task.FromResult<T?>(null);
 
-        public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-            => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));
 
-        public async IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-            IReadOnlyList<LlmMessage> messages,
-            RequestSource source = RequestSource.Manual,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
-        {
-            yield return new StreamChunk(null, IsFinal: true);
-            await Task.CompletedTask;
-        }
 
         public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(string explicitModel, string systemPrompt, string userPrompt, RequestSource source = RequestSource.Manual, int? maxTokens = null, CancellationToken ct = default)
             => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));
@@ -147,17 +137,7 @@ public sealed class TranslateGamebookTextQueryHandlerTests
         public Task<T?> GenerateJsonAsync<T>(string s, string u, RequestSource r = RequestSource.Manual, CancellationToken ct = default) where T : class
             => Task.FromResult<T?>(null);
 
-        public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
-            => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));
 
-        public async IAsyncEnumerable<StreamChunk> GenerateMultimodalCompletionStreamAsync(
-            IReadOnlyList<LlmMessage> messages,
-            RequestSource source = RequestSource.Manual,
-            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
-        {
-            yield return new StreamChunk(null, IsFinal: true);
-            await Task.CompletedTask;
-        }
 
         public Task<LlmCompletionResult> GenerateCompletionWithModelAsync(string explicitModel, string systemPrompt, string userPrompt, RequestSource source = RequestSource.Manual, int? maxTokens = null, CancellationToken ct = default)
             => Task.FromResult(LlmCompletionResult.CreateSuccess(string.Empty));

@@ -4,7 +4,6 @@ using Api.Extensions;
 using Api.Filters; // #4063: WithUtcDateTimeArguments
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Translation;
 using Api.Infrastructure.Security;
 using Api.Logging;
 using Api.Middleware;
@@ -388,9 +387,6 @@ builder.Services.AddChatServices();
 builder.Services.AddAdminServices();
 builder.Services.AddBggServices();
 builder.Services.AddQualityServices();
-
-// Libro Game AI Assistant: narrative + generic translation via OpenRouter (Issue #2.1)
-builder.Services.AddTranslationServices();
 
 // DDD-PHASE2: Authentication bounded context (repositories for CQRS handlers)
 builder.Services.AddAuthenticationContext();
@@ -963,7 +959,7 @@ v1Api.MapSessionSnapshotEndpoints(); // Issue #4755: Session snapshot endpoints
 v1Api.MapPlaylistEndpoints(); // Issue #5582: Game Night Playlist endpoints
 v1Api.MapGameNightImprovvisataEndpoints(); // Game Night Improvvisata: E1-2 BGG import
 v1Api.MapRuleConflictFaqEndpoints(); // ISSUE-3966: Rule conflict FAQ management
-v1Api.MapVisionSnapshotEndpoints(); // Session Vision AI: board photo snapshots + game state extraction
+v1Api.MapVisionSnapshotEndpoints(); // Board photo snapshots (the AI extraction of the game state is retired, #5467)
 v1Api.MapSessionTrackingEndpoints(); // GST-003: Session tracking real-time collaboration
 v1Api.MapSessionStatisticsEndpoints(); // P4: Session analytics dashboard
 

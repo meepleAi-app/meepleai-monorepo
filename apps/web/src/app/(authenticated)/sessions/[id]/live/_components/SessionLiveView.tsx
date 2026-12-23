@@ -1168,17 +1168,19 @@ export function SessionLiveView(): ReactElement {
   // Full-width LEFT-equivalent: the action log.
   // Mirrors the desktop LEFT 60% column (see desktopMainColumn below).
   // MUST be declared BEFORE any early return per react-hooks/rules-of-hooks.
+  // #4729: the assistant's notice of a game without a rulebook leads to the upload of the game's PDFs.
+  const assistantGameId = sessionQuery.data?.gameId ?? null;
   const mobileMainContent = useMemo<React.ReactNode>(() => {
     if (activeSession == null) return null;
     return (
       <div className="flex flex-col gap-3">
         {isSessionOwner && sessionId ? (
-          <SessionAssistantPanel sessionId={sessionId} compact />
+          <SessionAssistantPanel sessionId={sessionId} gameId={assistantGameId} compact />
         ) : null}
         <ActionLogTimeline entries={activeSession.actionLog} labels={actionLogLabels} compact />
       </div>
     );
-  }, [activeSession, actionLogLabels, isSessionOwner, sessionId]);
+  }, [activeSession, actionLogLabels, isSessionOwner, sessionId, assistantGameId]);
 
   // ── Mobile bottom-sheet content (G1 #2374 T9 sess.46r) ───────────────────
   // Same switch as desktopRightColumn (DRY): score / turn / widget / notes.
@@ -1378,7 +1380,11 @@ export function SessionLiveView(): ReactElement {
   const desktopMainColumn = (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3">
       {isSessionOwner && sessionId ? (
-        <SessionAssistantPanel sessionId={sessionId} className="max-h-[60%]" />
+        <SessionAssistantPanel
+          sessionId={sessionId}
+          gameId={assistantGameId}
+          className="max-h-[60%]"
+        />
       ) : null}
       <ActionLogTimeline entries={activeSession.actionLog} labels={actionLogLabels} />
     </div>

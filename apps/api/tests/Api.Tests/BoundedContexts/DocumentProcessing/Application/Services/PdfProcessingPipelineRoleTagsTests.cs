@@ -818,9 +818,9 @@ public sealed class PdfProcessingPipelineRoleTagsTests : IDisposable
 
     private void SeedPdfDocument()
     {
-        // PrivateGameId so PdfGameIdResolver returns _gameId directly (no games-table lookup),
-        // mirroring PdfProcessingPipelineHeadingAwareTests.SeedPdfDocument.
-        // #5477: made public by its owner, so its chunks go to the classifier this class mocks.
+        // A private game's PDF, mirroring PdfProcessingPipelineHeadingAwareTests.SeedPdfDocument.
+        // #5477: made public by its owner, so its chunks go to the classifier this class mocks (RAPTOR and
+        // Graph RAG still skip it: they need a catalog game).
         _db.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = _pdfDocumentId,

@@ -1173,7 +1173,7 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
     /// #5477 (ADR-101 §12): the game RAPTOR and Graph RAG may work on for <paramref name="pdf"/>, or why they may not.
     /// Both send the PDF's text to the model through the gateway, which picks an external provider, so only a public
     /// PDF goes to them, as for the translation, with the visibility read with the claim. Their tables
-    /// (<c>raptor_summaries</c>, <c>game_entity_relations</c>) point to <c>shared_games</c>, so the PDF must also be on
+    /// (<c>RaptorSummaries</c>, <c>GameEntityRelations</c>) point to <c>shared_games</c>, so the PDF must also be on
     /// a catalog game: a private game's summaries and relations cannot be saved, and its text would leave for nothing.
     /// </summary>
     private static (Guid? GameId, string? NotEnhancedBecause) EnhancementGame(PdfDocumentEntity pdf)

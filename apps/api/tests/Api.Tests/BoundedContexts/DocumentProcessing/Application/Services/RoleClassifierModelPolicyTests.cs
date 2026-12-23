@@ -26,8 +26,8 @@ namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Services;
 /// two paths classify chunks, and each one passes the PDF's visibility on its own:
 /// <list type="bullet">
 /// <item>the reindex, <see cref="IndexPdfCommandHandler"/> (the staff <c>/index</c> endpoint and the KB reindex);</item>
-/// <item>the in-process upload, <see cref="PdfChunkPersistence"/>, which is how a user's upload and every private-game
-/// upload are first indexed.</item>
+/// <item>the in-process upload, <see cref="PdfChunkPersistence"/> (<c>/ingest/pdf</c>), whose PDFs are all born private:
+/// a user's upload on a catalog game and every private game's.</item>
 /// </list>
 /// The chunks have no heading, so every one of them is a question for the model. The real classifier runs, and the
 /// verdict is the call to the model it is given. Each red case differs from its green twin only by the PDF's

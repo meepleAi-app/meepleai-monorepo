@@ -642,12 +642,6 @@ async function seatAndStart(page: Page, scoring: string): Promise<void> {
 }
 
 /**
- * The paths the page goes through from now on (the main frame, history navigations included), a path repeated in a row
- * counted once. A card must open the page of the game itself: `/games/[id]` sends a game of the library on to
- * `/library/[id]` (C5), so a card pointing there would land on the same address after a detour that the final address
- * does not show. And two pages that send the user to each other show up as a path that comes back.
- */
-/**
  * The empty assistant of a game just started, and its notice that the game has no rulebook ready (#4729). The live page
  * reads its words from the catalogue, in the language of the browser (`en-US` in this config), so they match both; and
  * it mounts the panel twice, for the phone and for the desktop, one of them hidden: the visible one is the one read.
@@ -655,8 +649,14 @@ async function seatAndStart(page: Page, scoring: string): Promise<void> {
 const ASSISTANT_EMPTY =
   /Dimmi un punteggio o chiedimi a chi tocca|Tell me a score or ask whose turn it is/;
 const RULES_MISSING = '[data-slot="session-assistant-rules-missing"]';
-const visibleRulesMissing = (page: Page) => page.locator(RULES_MISSING).locator('visible=true');
+const visibleRulesMissing = (page: Page) => page.locator(RULES_MISSING).filter({ visible: true });
 
+/**
+ * The paths the page goes through from now on (the main frame, history navigations included), a path repeated in a row
+ * counted once. A card must open the page of the game itself: `/games/[id]` sends a game of the library on to
+ * `/library/[id]` (C5), so a card pointing there would land on the same address after a detour that the final address
+ * does not show. And two pages that send the user to each other show up as a path that comes back.
+ */
 function recordPaths(page: Page): string[] {
   const paths: string[] = [];
   page.on('framenavigated', frame => {
@@ -740,7 +740,7 @@ test.describe('from the library to a started game, on the phone (#5315)', () => 
     await page.getByRole('button', { name: 'Gioca adesso' }).click();
     await playFromTheSheet(page, backend, 'catalog');
     // With the rulebook read, the assistant says nothing about it (#4729).
-    await expect(page.getByText(ASSISTANT_EMPTY).locator('visible=true')).toBeVisible();
+    await expect(page.getByText(ASSISTANT_EMPTY).filter({ visible: true })).toBeVisible();
     await expect(page.locator(RULES_MISSING)).toHaveCount(0);
   });
 

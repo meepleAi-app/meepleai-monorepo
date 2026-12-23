@@ -278,6 +278,17 @@ MeepleAI uses **file-based secrets** (`.secret` files in `infra/secrets/`). Each
 | **IMPORTANT** (3) | `bgg.secret`, `openrouter.secret`, `unstructured-service.secret` | Logs warning |
 | **OPTIONAL** (7) | `email.secret`, `monitoring.secret`, `oauth.secret`, `reranker-service.secret`, `smoldocling-service.secret`, `storage.secret`, `traefik.secret` | Silent fallback |
 
+### Log pseudonym key (`gdpr.secret`, #5476)
+
+`Gdpr__LogPseudonymization__Salt` is the HMAC key of the user-id pseudonyms in the LLM logs: the one written over `llm_request_logs.user_id` after seven days, and the `user_id` of the OpenRouter JSONL file.
+
+- **Development, Testing and CI** need no value: an empty one means the development key, which is in the code.
+- **Anywhere else, Integration included**, the API refuses to start when the key is empty, shorter than 32 characters, or a value written in the repository. The error names the variable, never the value.
+- **Staging** reads it from `infra/secrets/gdpr.secret`, which `make secrets-sync` decrypts from `infra/secrets/sops/gdpr.secret.enc`. **Production** reads `infra/secrets/prod/gdpr.secret`, outside SOPS.
+- **Generate it on the server**, not in an AI session: `openssl rand -hex 32`, written without quotes.
+- **Rotate it only if it leaks.** A new key changes every pseudonym written after it, so the old and new rows of the same user no longer match.
+- **A bare `docker run` of the image** runs in Production (the Dockerfile sets no environment), so it needs the key, or `ASPNETCORE_ENVIRONMENT=Development`. `infra/scripts/start-dev.ps1` starts the api from `docker-compose.yml` alone, which sets no environment either.
+
 ### Initial Setup
 
 ```bash
@@ -326,6 +337,7 @@ docker compose ps
 | Database password | 180 days | Requires DB ALTER ROLE |
 | Admin password | 90 days | Update in `admin.secret` |
 | API keys (BGG, OpenRouter) | On compromise | Third-party service keys |
+| Log pseudonym key (`gdpr.secret`) | On compromise only | A new key breaks the match between old and new pseudonyms of the same user |
 | Redis password | 180 days | Restart Redis + all clients |
 | pgvector API key | 180 days | Restart Qdrant + API |
 | All others | 365 days | Low-risk secrets |

@@ -8,9 +8,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 
 /// <summary>
 /// Handler for DeleteUserLlmDataCommand.
-/// Issue #5509: GDPR Art. 17 — deletes all LLM-related data for a user.
+/// GDPR Art. 17 — deletes all LLM-related data for a user.
 /// Data stores: LlmRequestLog (DB), ConversationMemory (DB), Redis user keys.
-/// JSONL logs already hash UserIds (OpenRouterFileLogger) — no action needed.
+/// The OpenRouter JSONL logs are not touched: they carry the keyed pseudonym of LogUserIdPseudonym (#5476 D5), not the
+/// user id, and expire with their 30-file rotation.
 /// </summary>
 internal sealed class DeleteUserLlmDataCommandHandler
     : IRequestHandler<DeleteUserLlmDataCommand, DeleteUserLlmDataResult>

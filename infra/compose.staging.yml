@@ -63,6 +63,9 @@ services:
       - ./secrets/embedding-service.secret
       - ./secrets/email.secret
       - ./secrets/storage.secret
+      # #5476 D5: la chiave degli pseudonimi nei registri IA. Fuori da Development, Testing e CI
+      # l'API rifiuta l'avvio senza un valore vero.
+      - ./secrets/gdpr.secret
     environment:
       ASPNETCORE_ENVIRONMENT: Staging
       ASPNETCORE_URLS: http://+:8080

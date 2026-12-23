@@ -7,7 +7,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 
 /// <summary>
 /// Quartz.NET job that pseudonymizes UserId in LLM request logs older than 7 days.
-/// Issue #5511: GDPR compliance — replaces UserId with salted SHA-256 hash.
+/// Replaces UserId with the HMAC keyed by the secret of <see cref="LlmRequestLogPseudonymizationOptions"/> (#5476 D5).
 /// Runs daily at 2:00 AM UTC.
 /// </summary>
 [DisallowConcurrentExecution]

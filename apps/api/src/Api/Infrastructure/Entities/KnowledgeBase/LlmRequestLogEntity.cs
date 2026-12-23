@@ -32,8 +32,8 @@ public class LlmRequestLogEntity
     public DateTime ExpiresAt { get; set; }            // = RequestedAt + 30 days
 
     /// <summary>
-    /// Issue #5511: GDPR pseudonymization flag.
-    /// When true, UserId has been replaced with a salted SHA-256 hash.
+    /// Pseudonymization flag.
+    /// When true, UserId has been replaced with the keyed HMAC pseudonym of #5476 D5 (LogUserIdPseudonym).
     /// </summary>
     public bool IsAnonymized { get; set; }
 

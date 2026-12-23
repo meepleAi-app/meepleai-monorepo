@@ -63,7 +63,7 @@ internal static class UserLlmDataEndpoints
 conversation memories, and Redis session keys for the current user.
 
 **Data stores affected**: LlmRequestLog (DB), ConversationMemory (DB), Redis user keys.
-**JSONL logs**: Already hash UserIds (no action needed — auto-expire in 30 days).")
+**JSONL logs**: not deleted by this call; they carry a keyed pseudonym, not the user id, and expire with the 30-day rotation.")
         .Produces(200)
         .Produces(401);
     }

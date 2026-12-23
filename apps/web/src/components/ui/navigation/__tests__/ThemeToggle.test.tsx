@@ -10,6 +10,7 @@ import type { Mock } from 'vitest';
 import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useTheme } from 'next-themes';
+import { renderToString } from 'react-dom/server';
 import { EnglishIntl, ItalianIntl } from '@/test-utils/intl-wrapper';
 import { ThemeToggle } from '../ThemeToggle';
 
@@ -306,6 +307,43 @@ describe('ThemeToggle', () => {
       });
 
       expect(screen.getByTitle('Attiva tema scuro')).toBeInTheDocument();
+    });
+  });
+
+  // #5487: before the mount the theme is unknown, and the button is a disabled placeholder. The server renders it and
+  // runs no effect, so `renderToString` sees what RTL never does: RTL flushes the mount effect inside `render`.
+  describe('the placeholder before the mount', () => {
+    const placeholder = (Wrapper: typeof ItalianIntl) => {
+      mockUseTheme.mockReturnValue({
+        theme: 'light',
+        setTheme: mockSetTheme,
+        systemTheme: 'light',
+        themes: ['light', 'dark'],
+        resolvedTheme: 'light',
+        forcedTheme: undefined,
+      });
+      const host = document.createElement('div');
+      host.innerHTML = renderToString(
+        <Wrapper>
+          <ThemeToggle showLabel />
+        </Wrapper>
+      );
+      return host.querySelector('button');
+    };
+
+    it('is named with the setting, in Italian', () => {
+      const button = placeholder(ItalianIntl);
+
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute('aria-label', 'Tema');
+      expect(button).toHaveTextContent('Tema');
+    });
+
+    it('and in English', () => {
+      const button = placeholder(EnglishIntl);
+
+      expect(button).toHaveAttribute('aria-label', 'Theme');
+      expect(button).toHaveTextContent('Theme');
     });
   });
 

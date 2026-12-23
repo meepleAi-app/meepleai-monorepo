@@ -117,10 +117,17 @@ function LibraryHomeHeader({ canAdd }: { readonly canAdd: boolean }): JSX.Elemen
 
 const PAGE_CLASS = 'gap-4 pb-20 sm:pb-8';
 
+interface LibraryHomeGridSkeletonProps {
+  /** Cosa annuncia la regione. `library/loading.tsx` serve anche pagine che non sono la libreria, e dice «Caricamento». */
+  readonly label?: string;
+}
+
 /** Le schede della libreria che si legge, al posto della griglia. Anche `library/loading.tsx` le usa (#5487). */
-export function LibraryHomeGridSkeleton(): JSX.Element {
+export function LibraryHomeGridSkeleton({
+  label = 'Carico la tua libreria',
+}: LibraryHomeGridSkeletonProps): JSX.Element {
   return (
-    <div role="status" aria-busy="true" aria-label="Carico la tua libreria">
+    <div role="status" aria-busy="true" aria-label={label}>
       <div className={GRID_CLASS}>
         {Array.from({ length: SKELETON_COUNT }, (_, index) => (
           <MeepleCardSkeleton key={index} variant="grid" />

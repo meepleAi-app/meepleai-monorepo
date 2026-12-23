@@ -64,11 +64,20 @@ describe('the loading states of /library (#5487)', () => {
     const { container } = render(<LibraryLoading />);
 
     expect(readingGrid).not.toBeNull();
-    expect(grid(container)?.outerHTML).toBe(readingGrid?.outerHTML);
+    expect(grid(container)?.innerHTML).toBe(readingGrid?.innerHTML);
     expect(within(container).queryByRole('heading')).toBeNull();
     // The cards, and the bar where the title goes: no tabs, no search.
     expect(container.querySelectorAll('.animate-pulse')).toHaveLength(
       readingGrid!.querySelectorAll('.animate-pulse').length + 1
     );
+  });
+
+  // It is also the loading state of the wishlist and of the wizard that adds a private game: «Carico la tua libreria»
+  // would announce the wrong page there.
+  it('loading.tsx announces a loading, not «la tua libreria»', () => {
+    const { container } = render(<LibraryLoading />);
+
+    expect(grid(container)).toHaveAttribute('role', 'status');
+    expect(grid(container)).toHaveAttribute('aria-label', 'Caricamento');
   });
 });

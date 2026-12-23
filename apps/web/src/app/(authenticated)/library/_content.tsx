@@ -15,8 +15,6 @@ import { useRecentsStore } from '@/stores/use-recents';
 
 import { AddGameDrawerController } from './AddGameDrawer';
 
-// ── Loading skeleton ──────────────────────────────────────────────────────────
-
 export function LibraryContent() {
   useEffect(() => {
     useRecentsStore.getState().push({

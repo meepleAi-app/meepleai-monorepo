@@ -22,7 +22,8 @@ import clsx from 'clsx';
 import { ConfirmModal } from '@/components/ui/dialogs/confirm-modal';
 import type { HouseRuleDto } from '@/lib/api/clients/agentMemoryClient';
 
-import { useHouseRulesEditor } from './useHouseRulesEditor';
+import { HOUSE_RULE_MAX_LENGTH } from './house-rule-errors';
+import { useHouseRulesEditor, type HouseRulesEditorCallbacks } from './useHouseRulesEditor';
 
 export interface GameDetailHouseRulesListLabels {
   readonly title: string;
@@ -44,9 +45,10 @@ export interface GameDetailHouseRulesListLabels {
 export interface GameDetailHouseRulesListProps {
   readonly rules: ReadonlyArray<HouseRuleDto>;
   readonly labels: GameDetailHouseRulesListLabels;
-  readonly onAdd: (description: string) => void;
-  readonly onUpdate: (ruleId: string, description: string) => void;
-  readonly onDelete: (ruleId: string) => void;
+  /** Con la promessa della scrittura, una regola rifiutata torna col suo testo (`useHouseRulesEditor`). */
+  readonly onAdd: HouseRulesEditorCallbacks['onAdd'];
+  readonly onUpdate: HouseRulesEditorCallbacks['onUpdate'];
+  readonly onDelete: HouseRulesEditorCallbacks['onDelete'];
   readonly className?: string;
 }
 
@@ -88,8 +90,8 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
             value={editor.addValue}
             onChange={e => editor.setAddValue(e.target.value)}
             placeholder={labels.addPlaceholder}
-            // BE caps description at 2000 chars (AddHouseRuleCommandValidator).
-            maxLength={2000}
+            // The length of one rule the backend accepts (HouseRuleLimits.MaxLength).
+            maxLength={HOUSE_RULE_MAX_LENGTH}
             autoFocus
             data-slot="game-detail-house-rules-add-input"
             className="min-h-[64px] resize-y rounded-md border border-input bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -142,7 +144,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                     <textarea
                       value={editor.editValue}
                       onChange={e => editor.setEditValue(e.target.value)}
-                      maxLength={2000}
+                      maxLength={HOUSE_RULE_MAX_LENGTH}
                       autoFocus
                       aria-label={labels.editInputLabel ?? labels.editLabel}
                       data-slot="game-detail-house-rules-edit-input"

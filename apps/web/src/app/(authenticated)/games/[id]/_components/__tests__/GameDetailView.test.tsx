@@ -14,7 +14,7 @@
  * useGameAgents, uscita con la lista agenti. La tab e' ora 'chat'.
  */
 
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ReactElement } from 'react';
@@ -158,18 +158,24 @@ vi.mock('@/lib/domain-hooks/useGameLeaderboard', () => ({
   GAME_LEADERBOARD_QUERY_KEY: (gameId: string) => ['game-leaderboard', gameId, null, 10] as const,
 }));
 
-// Issue #1464 — Game memory hooks (house rules CRUD). Default: no memory, no-op
-// mutations; FSM/Phase 0.5 tests don't exercise the house-rules flow.
+// Issue #1464 — Game memory hooks (house rules CRUD). Default: no memory, writes that succeed; the FSM/Phase 0.5
+// tests don't exercise the house-rules flow, the #5419 ones do.
+const houseRulesMock = {
+  rules: [] as Array<{ id: string; description: string; addedAt: string; source: string }>,
+  addAsync: vi.fn(),
+  updateAsync: vi.fn(),
+  removeAsync: vi.fn(),
+};
 vi.mock('@/lib/domain-hooks/useGameMemory', () => ({
   useGameMemory: () => ({
-    data: null,
+    data: houseRulesMock.rules.length > 0 ? { houseRules: houseRulesMock.rules } : null,
     isLoading: false,
     isError: false,
     isSuccess: true,
   }),
-  useAddHouseRule: () => ({ mutate: vi.fn() }),
-  useUpdateHouseRule: () => ({ mutate: vi.fn() }),
-  useRemoveHouseRule: () => ({ mutate: vi.fn() }),
+  useAddHouseRule: () => ({ mutate: vi.fn(), mutateAsync: houseRulesMock.addAsync }),
+  useUpdateHouseRule: () => ({ mutate: vi.fn(), mutateAsync: houseRulesMock.updateAsync }),
+  useRemoveHouseRule: () => ({ mutate: vi.fn(), mutateAsync: houseRulesMock.removeAsync }),
   GAME_MEMORY_QUERY_KEY: (gameId: string) => ['game-memory', gameId] as const,
 }));
 
@@ -423,6 +429,12 @@ function resetAll() {
   // #4084 — Reset rules mock state + spy
   gameRulesState.ruleSpecs = [];
   useGameRulesSpy.mockClear();
+
+  // #5419 — house rules: none, and writes that succeed
+  houseRulesMock.rules = [];
+  houseRulesMock.addAsync.mockReset().mockResolvedValue(undefined);
+  houseRulesMock.updateAsync.mockReset().mockResolvedValue(undefined);
+  houseRulesMock.removeAsync.mockReset().mockResolvedValue(undefined);
 }
 
 describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => {
@@ -861,6 +873,97 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
     expect(
       infoPanel?.querySelector('[data-slot="game-detail-house-rules-list"]')
     ).toBeInTheDocument();
+  });
+
+  // ─── #5419 — the refusal of the cap of the house rules (#5386) ────────────
+
+  const overTheCap = () =>
+    new ApiError({
+      message: 'A game\u2019s memory cannot hold more than 20 house rules.',
+      statusCode: 400,
+      code: 'house_rules_limit',
+    });
+  const LIMIT_MESSAGE =
+    'Le regole della casa di questo gioco sono al limite: al massimo 20 regole, e 6000 caratteri in tutto. Accorcia o elimina una regola.';
+
+  it('#5419: a new rule over the cap says why, and comes back in the form with its text', async () => {
+    detailMockState.data = makeDetail(); // own variant
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    houseRulesMock.addAsync.mockRejectedValue(overTheCap());
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Aggiungi' }));
+    fireEvent.change(screen.getByPlaceholderText('Scrivi una regola...'), {
+      target: { value: 'Si pesca una carta in più.' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    });
+
+    expect(houseRulesMock.addAsync).toHaveBeenCalledWith('Si pesca una carta in più.');
+    expect(toast.error).toHaveBeenCalledWith(LIMIT_MESSAGE);
+    expect(screen.getByPlaceholderText('Scrivi una regola...')).toHaveValue(
+      'Si pesca una carta in più.'
+    );
+  });
+
+  it('#5419: an edit over the cap says why, and comes back in the edit with its text', async () => {
+    detailMockState.data = makeDetail();
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    houseRulesMock.rules = [
+      {
+        id: 'r1',
+        description: 'Si pesca una carta.',
+        addedAt: '2026-12-01T10:00:00Z',
+        source: 'UserAdded',
+      },
+    ];
+    houseRulesMock.updateAsync.mockRejectedValue(overTheCap());
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Modifica' }), {
+      target: { value: 'Si pescano due carte.' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Aggiorna' }));
+    });
+
+    expect(houseRulesMock.updateAsync).toHaveBeenCalledWith({
+      ruleId: 'r1',
+      description: 'Si pescano due carte.',
+    });
+    expect(toast.error).toHaveBeenCalledWith(LIMIT_MESSAGE);
+    expect(screen.getByRole('textbox', { name: 'Modifica' })).toHaveValue('Si pescano due carte.');
+  });
+
+  it('#5419: a deletion the server refuses says so, with the generic message', async () => {
+    detailMockState.data = makeDetail();
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    houseRulesMock.rules = [
+      {
+        id: 'r1',
+        description: 'Si pesca una carta.',
+        addedAt: '2026-12-01T10:00:00Z',
+        source: 'UserAdded',
+      },
+    ];
+    houseRulesMock.removeAsync.mockRejectedValue(
+      new ApiError({ message: 'boom', statusCode: 500 })
+    );
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('dialog');
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+    });
+
+    expect(houseRulesMock.removeAsync).toHaveBeenCalledWith('r1');
+    expect(toast.error).toHaveBeenCalledWith('Non è stato possibile eliminare la regola. Riprova.');
   });
 
   it('Issue #1464: community variant skips the house-rules list', () => {

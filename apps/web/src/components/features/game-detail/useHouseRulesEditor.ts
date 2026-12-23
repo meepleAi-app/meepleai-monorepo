@@ -16,7 +16,9 @@
  *
  * Una regola nuova che il server rifiuta torna nel modulo, col suo testo, se `onAdd` restituisce la promessa della
  * scrittura: il modulo si chiude subito, e si riapre se la promessa fallisce (salvo che si stia già scrivendo un'altra
- * regola). Dirlo all'utente è di chi chiama, come le mutazioni.
+ * regola). Allo stesso modo una modifica rifiutata torna in modifica col testo rifiutato, se `onUpdate` restituisce la
+ * promessa (#5419), salvo che nel frattempo si stia modificando un'altra regola. Dirlo all'utente è di chi chiama,
+ * come le mutazioni: `useHouseRuleWrites` lo fa per le due rese.
  */
 
 'use client';
@@ -28,7 +30,8 @@ import type { HouseRuleDto } from '@/lib/api/clients/agentMemoryClient';
 export interface HouseRulesEditorCallbacks {
   /** Con la promessa della scrittura, una regola rifiutata torna nel modulo. */
   readonly onAdd: (description: string) => void | Promise<unknown>;
-  readonly onUpdate: (ruleId: string, description: string) => void;
+  /** Con la promessa della scrittura, una modifica rifiutata torna in modifica col suo testo (#5419). */
+  readonly onUpdate: (ruleId: string, description: string) => void | Promise<unknown>;
   readonly onDelete: (ruleId: string) => void;
 }
 
@@ -74,8 +77,12 @@ export function useHouseRulesEditor({
 }: HouseRulesEditorCallbacks): HouseRulesEditor {
   const [addOpen, setAddOpen] = useState(false);
   const [addValue, setAddValue] = useState('');
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState('');
+  // One state, so that a refused edit can come back only if no other edit was opened meanwhile (#5419).
+  const [edit, setEdit] = useState<{ readonly ruleId: string; readonly value: string } | null>(
+    null
+  );
+  const editingId = edit?.ruleId ?? null;
+  const editValue = edit?.value ?? '';
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -131,20 +138,29 @@ export function useHouseRulesEditor({
   }
 
   function startEdit(rule: HouseRuleDto): void {
-    setEditingId(rule.id);
-    setEditValue(rule.description);
+    setEdit({ ruleId: rule.id, value: rule.description });
   }
+
+  const setEditValue = useCallback((value: string) => {
+    setEdit(current => (current === null ? current : { ...current, value }));
+  }, []);
 
   function closeEdit(): void {
     setFocusEditOf(editingId);
-    setEditingId(null);
-    setEditValue('');
+    setEdit(null);
   }
 
   function submitEdit(): void {
     if (editingId == null || !canSubmitEdit) return;
-    onUpdate(editingId, trimmedEdit);
+    const refused = { ruleId: editingId, value: trimmedEdit };
+    const written = onUpdate(refused.ruleId, refused.value);
     closeEdit();
+    if (written instanceof Promise) {
+      // Refused: the edit comes back with its text, unless another rule is being edited meanwhile.
+      void written.catch(() => {
+        setEdit(current => current ?? refused);
+      });
+    }
   }
 
   /** The rule whose Modifica follows the deleted one's row, or precedes it if that was the last; null: no other. */

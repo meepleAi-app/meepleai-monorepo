@@ -16,7 +16,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { GameMemoryDto } from '@/lib/api/clients/agentMemoryClient';
-import { NotFoundError, ServerError } from '@/lib/api/core/errors';
+import { ApiError, NotFoundError, ServerError, ValidationError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
 import { toast } from '@/components/layout/Toast';
@@ -96,6 +96,16 @@ const SECOND = {
 
 const REFUSED = () =>
   new ServerError({ message: 'Internal server error', endpoint: `/games/${GAME_ID}/memory` });
+/** The cap of #5386: a 400 with the code `house_rules_limit`, and a message in English. */
+const OVER_THE_CAP = () =>
+  new ApiError({
+    message: 'A game\u2019s memory cannot hold more than 20 house rules.',
+    statusCode: 400,
+    code: 'house_rules_limit',
+    endpoint: `/games/${GAME_ID}/memory/house-rules`,
+  });
+const LIMIT_MESSAGE =
+  'Le regole della casa di questo gioco sono al limite: al massimo 20 regole, e 6000 caratteri in tutto. Accorcia o elimina una regola.';
 
 /** Elimina della regola che dice `description`, confermato nel dialogo; la memoria si rilegge con `after`. */
 async function deleteRule(description: string): Promise<void> {
@@ -579,6 +589,67 @@ describe('HouseRulesSection', () => {
 
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('Non è stato possibile salvare la regola. Riprova.')
+    );
+    expect(within(section()).getByRole('textbox', { name: 'Testo della regola' })).toHaveValue(
+      'Il cibo avanzato vale 1 punto ogni 2.'
+    );
+  });
+
+  it('una regola nuova oltre il tetto dice il motivo, e torna nel modulo col suo testo (#5419)', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.addHouseRule.mockRejectedValue(OVER_THE_CAP());
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Si pesca una carta in più al primo turno.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+
+    expect(
+      await within(section()).findByRole('textbox', { name: 'Nuova regola della casa' })
+    ).toHaveValue('Si pesca una carta in più al primo turno.');
+    expect(toast.error).toHaveBeenCalledWith(LIMIT_MESSAGE);
+  });
+
+  it('una modifica oltre il tetto dice il motivo, e torna in modifica col suo testo (#5419)', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.updateHouseRule.mockRejectedValue(OVER_THE_CAP());
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
+      target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
+
+    expect(
+      await within(section()).findByRole('textbox', { name: 'Testo della regola' })
+    ).toHaveValue('Il cibo avanzato vale 1 punto ogni 2.');
+    expect(toast.error).toHaveBeenCalledWith(LIMIT_MESSAGE);
+  });
+
+  it('una regola che il validatore trova troppo lunga (422) dice la lunghezza massima (#5419)', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.addHouseRule.mockRejectedValue(
+      new ValidationError({ message: 'Description cannot exceed 2000 characters' })
+    );
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Una regola.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Una regola può essere lunga al massimo 2000 caratteri.'
+      )
     );
   });
 

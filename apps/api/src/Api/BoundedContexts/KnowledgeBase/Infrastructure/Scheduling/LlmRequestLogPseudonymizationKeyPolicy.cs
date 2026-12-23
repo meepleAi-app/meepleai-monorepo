@@ -8,7 +8,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 /// becomes <see cref="LlmRequestLogPseudonymizationOptions.DevelopmentSalt"/>, so a checkout, a test host and CI run
 /// without a secret. Anywhere else, Integration included because it reads the staging data, the key must be set, at
 /// least <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/> characters long, and not one of the two
-/// keys written in the code: otherwise the options fail validation, and <c>ValidateOnStart</c> turns that into a
+/// keys written in the code; spaces at the ends do not count toward the length. Otherwise the options fail validation, and <c>ValidateOnStart</c> turns that into a
 /// refused start. Any other value passes, a key copied from a test or an example included: the policy cannot tell it
 /// from a secret, so the template and the operations manual ask to generate it.
 /// </summary>
@@ -43,9 +43,9 @@ internal sealed class LlmRequestLogPseudonymizationKeyPolicy(IHostEnvironment? e
             return Fail("is not set");
         }
 
-        if (salt.Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
+        if (salt.Trim().Length < LlmRequestLogPseudonymizationOptions.MinimumSaltLength)
         {
-            return Fail($"is shorter than {LlmRequestLogPseudonymizationOptions.MinimumSaltLength} characters");
+            return Fail($"is shorter than {LlmRequestLogPseudonymizationOptions.MinimumSaltLength} characters, spaces at the ends not counted");
         }
 
         if (string.Equals(salt, LlmRequestLogPseudonymizationOptions.DevelopmentSalt, StringComparison.Ordinal)

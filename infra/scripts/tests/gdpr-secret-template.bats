@@ -6,7 +6,8 @@
 # `make secrets-setup` (secrets/setup-secrets.ps1) copies each *.secret.example to *.secret VERBATIM, so whatever the
 # template holds becomes the value. A textual placeholder long enough would pass the startup check of the API and become
 # the key of every pseudonym on a server. The value stays EMPTY: in Development, Testing and CI the API then uses its
-# development key, and on a server it refuses to start until the owner writes a real one.
+# development key, and on a server it refuses to start until the owner writes one: an empty value, one shorter than
+# 32 characters and the two keys written in the code are refused, anything else passes.
 #
 # The key is in the `__` form: a bash identifier (validate.sh sources the template, secrets-sops.sh check accepts it),
 # and .NET reads it as the section Gdpr:LogPseudonymization:Salt. compose gives it to the api container through
@@ -18,7 +19,8 @@ setup() {
 }
 
 # Prints the block of the `api` service of a compose file: from `  api:` to the next service or top-level key.
-# A list line elsewhere (web, cloudflared, orchestration-service also have env_file) does not deliver the key to the api.
+# A list line elsewhere (cloudflared, orchestration-service and grafana also have env_file) does not deliver the key
+# to the api.
 api_block() {
     awk '/^  api:[[:space:]]*$/ { inside = 1; next }
          inside && /^(  )?[A-Za-z0-9_.-]+:/ { exit }
@@ -50,7 +52,7 @@ api_block() {
 
 @test "api_block legge il blocco dell'api e si ferma al servizio dopo" {
     # Controllo dell'aiuto stesso. Se non si fermasse al servizio dopo, i test sotto conterebbero anche le righe di
-    # web, cloudflared o orchestration-service, e passerebbero per il motivo sbagliato.
+    # cloudflared, orchestration-service o grafana, e passerebbero per il motivo sbagliato.
     run api_block "$REPO_ROOT/infra/compose.staging.yml"
     [ "$status" -eq 0 ]
     echo "$output" | grep -qE '^\s+ASPNETCORE_ENVIRONMENT: Staging\s*$'

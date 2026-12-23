@@ -10,15 +10,17 @@ namespace Api.Tests.Unit.KnowledgeBase.Scheduling;
 
 /// <summary>
 /// #5476 D5: outside Development, Testing and CI the key of the log pseudonyms must be set, at least 32 characters
-/// long, and not one of the two keys written in the code. In the three local environments an empty value means the
+/// long without the spaces at its ends, and not one of the two keys written in the code. In the three local environments an empty value means the
 /// development key, so a checkout, a test host and CI run without one.
 /// </summary>
 /// <remarks>
 /// Each refusal asserts the message of its rule, so a rule that stops refusing is seen even when another one still
-/// catches the input. Each input breaks one rule only, except the empty key, which is also shorter than the minimum:
-/// its message tells which rule refused it. The 31- and 32-character keys are literals, not slices of
+/// catches the input. Each input breaks one rule only, except the empty key and the key of spaces, which are also
+/// shorter than the minimum once trimmed: their message tells that the "not set" rule, checked first, refused them.
+/// The 31- and 32-character keys are literals, not slices of
 /// <see cref="LlmRequestLogPseudonymizationOptions.MinimumSaltLength"/>: they pin the 32 that the template and the
-/// operations manual promise.
+/// operations manual promise. No test checks that the two code keys are long enough: a code key shorter than the
+/// minimum would be refused as short, and the test of that key, which wants the "code key" message, would fail.
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -90,7 +92,7 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     [MemberData(nameof(ServerEnvironments))]
     public void ServerEnvironment_WithAWhitespaceKey_IsRefused(string environment)
     {
-        // Longer than the minimum, so only the "not set" rule applies to it.
+        // Also short once trimmed: the "not set" rule, checked first, must answer.
         Refusal(environment, PostConfigured(environment, salt: new string(' ', 40))).Should().Contain(NotSet);
     }
 
@@ -99,6 +101,15 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
     public void ServerEnvironment_WithAThirtyOneCharacterKey_IsRefused(string environment)
     {
         Refusal(environment, PostConfigured(environment, salt: "a3f1c9e07b5d24f86e0c1b9a7d3f5e2")).Should().Contain(TooShort);
+    }
+
+    [Theory]
+    [MemberData(nameof(ServerEnvironments))]
+    public void ServerEnvironment_WithAKeyPaddedWithSpaces_IsRefused(string environment)
+    {
+        // 32 characters, 16 of them spaces: the spaces at the ends do not count.
+        Refusal(environment, PostConfigured(environment, salt: "0123456789abcdef                "))
+            .Should().Contain(TooShort);
     }
 
     [Theory]
@@ -116,13 +127,6 @@ public sealed class LlmRequestLogPseudonymizationKeyPolicyTests
         // The default of the class until #5476: public in the git history, so it is no secret.
         Refusal(environment, PostConfigured(environment, salt: "meepleai-gdpr-default-salt-change-in-production"))
             .Should().Contain(CodeKey);
-    }
-
-    [Fact]
-    public void TheCodeKeys_AreLongEnough_SoOnlyTheEqualityRuleRefusesThem()
-    {
-        LlmRequestLogPseudonymizationOptions.DevelopmentSalt.Length.Should().BeGreaterThanOrEqualTo(32);
-        "meepleai-gdpr-default-salt-change-in-production".Length.Should().BeGreaterThanOrEqualTo(32);
     }
 
     [Fact]

@@ -84,7 +84,8 @@ public class GameNightEventRepositoryPostgresTests : SharedDatabaseTestBase
             RespondedAt = respondedBy is null ? null : now,
             ExpiresAt = now.AddDays(7),
             CreatedAt = now,
-            CreatedBy = Guid.NewGuid(),
+            // #5515: created_by ha la chiave verso users: chi ha mandato l'invito è un utente vero.
+            CreatedBy = SeedUser(),
         });
     }
 

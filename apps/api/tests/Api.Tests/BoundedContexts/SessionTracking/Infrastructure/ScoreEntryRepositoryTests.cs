@@ -18,6 +18,10 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
 {
     private SessionRepository _sessionRepository = null!;
 
+    // #5515: session_tracking_score_entries.created_by ha la chiave verso users: i punteggi li scrive il
+    // creatore della sessione, un utente vero.
+    private Guid _scorerId;
+
     public ScoreEntryRepositoryTests(SharedTestcontainersFixture fixture) : base(fixture)
     {
     }
@@ -61,6 +65,7 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
     private async Task<(Session Session, Participant Participant)> CreateTestSessionAsync()
     {
         var userId = await CreateTestUserAsync($"session-{Guid.NewGuid():N}@example.com");
+        _scorerId = userId;
         var gameId = await CreateTestGameAsync();
         var session = Session.Create(userId, gameId, SessionType.Generic);
         var participantInfo = ParticipantInfo.Create("Test Player", false, 2);
@@ -78,7 +83,7 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
         // Arrange
         await ResetDatabaseAsync();
         var (session, participant) = await CreateTestSessionAsync();
-        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, 25.5m, Guid.NewGuid(), roundNumber: 1);
+        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, 25.5m, _scorerId, roundNumber: 1);
 
         // Act
         await Repository.AddAsync(scoreEntry, TestContext.Current.CancellationToken);
@@ -98,11 +103,11 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
         await ResetDatabaseAsync();
         var (session, participant) = await CreateTestSessionAsync();
 
-        var score1 = ScoreEntry.Create(session.Id, participant.Id, 10m, Guid.NewGuid(), roundNumber: 1);
+        var score1 = ScoreEntry.Create(session.Id, participant.Id, 10m, _scorerId, roundNumber: 1);
         await Task.Delay(50);
-        var score2 = ScoreEntry.Create(session.Id, participant.Id, 20m, Guid.NewGuid(), roundNumber: 2);
+        var score2 = ScoreEntry.Create(session.Id, participant.Id, 20m, _scorerId, roundNumber: 2);
         await Task.Delay(50);
-        var score3 = ScoreEntry.Create(session.Id, participant.Id, 30m, Guid.NewGuid(), roundNumber: 3);
+        var score3 = ScoreEntry.Create(session.Id, participant.Id, 30m, _scorerId, roundNumber: 3);
 
         await Repository.AddAsync(score3, TestContext.Current.CancellationToken); // Add in reverse order
         await Repository.AddAsync(score1, TestContext.Current.CancellationToken);
@@ -128,8 +133,8 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
         var (session, participant) = await CreateTestSessionAsync();
         var owner = session.Participants.First(p => p.IsOwner);
 
-        var score1 = ScoreEntry.Create(session.Id, owner.Id, 10m, Guid.NewGuid(), roundNumber: 1);
-        var score2 = ScoreEntry.Create(session.Id, participant.Id, 20m, Guid.NewGuid(), roundNumber: 1);
+        var score1 = ScoreEntry.Create(session.Id, owner.Id, 10m, _scorerId, roundNumber: 1);
+        var score2 = ScoreEntry.Create(session.Id, participant.Id, 20m, _scorerId, roundNumber: 1);
 
         await Repository.AddAsync(score1, TestContext.Current.CancellationToken);
         await Repository.AddAsync(score2, TestContext.Current.CancellationToken);
@@ -156,9 +161,9 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
 
         var scores = new[]
         {
-            ScoreEntry.Create(session.Id, participant.Id, 10m, Guid.NewGuid(), roundNumber: 1),
-            ScoreEntry.Create(session.Id, participant.Id, 20m, Guid.NewGuid(), roundNumber: 2),
-            ScoreEntry.Create(session.Id, participant.Id, 30m, Guid.NewGuid(), roundNumber: 3)
+            ScoreEntry.Create(session.Id, participant.Id, 10m, _scorerId, roundNumber: 1),
+            ScoreEntry.Create(session.Id, participant.Id, 20m, _scorerId, roundNumber: 2),
+            ScoreEntry.Create(session.Id, participant.Id, 30m, _scorerId, roundNumber: 3)
         };
 
         // Act
@@ -190,7 +195,7 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
         await ResetDatabaseAsync();
         var (session, participant) = await CreateTestSessionAsync();
 
-        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, 10m, Guid.NewGuid(), roundNumber: 1);
+        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, 10m, _scorerId, roundNumber: 1);
         await Repository.AddAsync(scoreEntry, TestContext.Current.CancellationToken);
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
@@ -216,7 +221,7 @@ public class ScoreEntryRepositoryTests : SharedDatabaseTestBase<ScoreEntryReposi
         var (session, participant) = await CreateTestSessionAsync();
 
         var preciseScore = 123.45m;
-        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, preciseScore, Guid.NewGuid(), roundNumber: 1);
+        var scoreEntry = ScoreEntry.Create(session.Id, participant.Id, preciseScore, _scorerId, roundNumber: 1);
 
         // Act
         await Repository.AddAsync(scoreEntry, TestContext.Current.CancellationToken);

@@ -62,7 +62,8 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
         await _fixture.DropIsolatedDatabaseAsync(_databaseName);
     }
 
-    private static GameBook NewBook() => GameBook.CreateCommunity(
+    // #5515: game_books.created_by ha la chiave verso users: chi crea il libro è un utente vero.
+    private async Task<GameBook> NewBookAsync() => GameBook.CreateCommunity(
         GameRef.Shared(Guid.NewGuid()),
         "Regolamento base",
         GameBookRole.RulesReference,
@@ -71,7 +72,7 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
         sequentialRead: false,
         kbSourceDocId: null,
         physicalOnly: false,
-        createdBy: Guid.NewGuid());
+        createdBy: await SeedEditorAsync());
 
     /// <summary>#5515: <c>game_books.updated_by</c> has a key to users, so whoever renames the book is one.</summary>
     private async Task<Guid> SeedEditorAsync()
@@ -96,7 +97,7 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
     {
         // ── Arrange ───────────────────────────────────────────────────────────────
         var repository = new GameBookRepository(_dbContext);
-        var book = NewBook();
+        var book = await NewBookAsync();
         await repository.AddAsync(book, CancellationToken.None);
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();
@@ -125,7 +126,7 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
     {
         // ── Arrange ───────────────────────────────────────────────────────────────
         var seedRepository = new GameBookRepository(_dbContext);
-        var book = NewBook();
+        var book = await NewBookAsync();
         await seedRepository.AddAsync(book, CancellationToken.None);
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();

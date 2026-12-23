@@ -9,6 +9,7 @@ using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,6 +63,9 @@ public sealed class BatchJobIntegrationTests : IAsyncLifetime
 
         // Create database schema
         await _dbContext.Database.EnsureCreatedAsync();
+        // #5515: batch_jobs.CreatedBy ha la chiave verso users: l'autore dei job è un utente vero.
+        await TestSessionHelper.CreateUserSessionAsync(_dbContext, TestUserId);
+        _dbContext.ChangeTracker.Clear();
     }
 
     public async ValueTask DisposeAsync()

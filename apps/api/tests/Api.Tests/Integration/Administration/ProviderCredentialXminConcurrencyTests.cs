@@ -2,6 +2,7 @@ using Api.BoundedContexts.Administration.Domain.Aggregates.ProviderCredentials;
 using Api.Infrastructure;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
@@ -35,6 +36,7 @@ public sealed class ProviderCredentialXminConcurrencyTests : IAsyncLifetime
     private string _databaseName = null!;
     private string _connectionString = null!;
     private MeepleAiDbContext _dbContext = null!;
+    private Guid _rotatedBy;
 
     public ProviderCredentialXminConcurrencyTests(SharedTestcontainersFixture fixture)
     {
@@ -47,6 +49,9 @@ public sealed class ProviderCredentialXminConcurrencyTests : IAsyncLifetime
         _connectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
         _dbContext = _fixture.CreateDbContext(_connectionString);
         await _dbContext.Database.MigrateAsync();
+        // #5515: rotated_by_user_id ha la chiave verso users: chi ruota la chiave è un utente vero.
+        (_rotatedBy, _) = await TestSessionHelper.CreateUserSessionAsync(_dbContext);
+        _dbContext.ChangeTracker.Clear();
     }
 
     public async ValueTask DisposeAsync()
@@ -63,7 +68,7 @@ public sealed class ProviderCredentialXminConcurrencyTests : IAsyncLifetime
             ProviderName.Create("openrouter"),
             "encrypted-ciphertext",
             KeyFingerprint.FromPlaintext("sk-or-abcd1234"),
-            Guid.NewGuid(),
+            _rotatedBy,
             previousCredentialId: null,
             new FakeTimeProvider(FixedNow));
         var credentialId = credential.Id;

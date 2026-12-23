@@ -6,6 +6,7 @@ using Api.Infrastructure.Entities.GameManagement;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,7 +56,9 @@ public sealed class GameNightInvitationXminConcurrencyTests : IAsyncLifetime
         _connectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
         _dbContext = _fixture.CreateDbContext(_connectionString);
         await _dbContext.Database.MigrateAsync();
-        _organizerId = Guid.NewGuid();
+        // #5515: game_night_invitations.created_by ha la chiave verso users: l'organizzatore è un utente vero.
+        (_organizerId, _) = await TestSessionHelper.CreateUserSessionAsync(_dbContext);
+        _dbContext.ChangeTracker.Clear();
     }
 
     public async ValueTask DisposeAsync()

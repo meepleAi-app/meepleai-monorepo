@@ -178,7 +178,7 @@ describe('SessionAssistantPanel (#4373)', () => {
     const card = within(answer).getByRole('article');
     expect(card).toHaveAttribute('data-status', 'Pending');
     expect(within(card).getByText('+5 punti a Marco, round 1')).toBeInTheDocument();
-    expect(within(card).getByText('Totale dopo la conferma: 5')).toBeInTheDocument();
+    expect(within(card).getByText('Da 0 a 5 alla conferma')).toBeInTheDocument();
     expect(confirmButtonOf(card)).toBeEnabled();
     expect(getAssistant).toHaveBeenCalledWith('live-1', 'it');
   });

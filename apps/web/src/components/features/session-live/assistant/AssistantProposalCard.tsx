@@ -9,6 +9,10 @@
  *
  * `confirmBlocked` is the one-at-a-time rule from the review of #4301: while another card is
  * being confirmed, this one cannot start a confirmation.
+ *
+ * A score card writes one cell (player, dimension, round), and `RecordScore` replaces it: the card
+ * says what the cell is and what it becomes, then what it was and what it is (#4728). The value is
+ * the cell's, not the player's total. A card that wrote nothing shows no value.
  */
 
 import { useId, useState, type FormEvent, type JSX } from 'react';
@@ -53,6 +57,17 @@ function signed(points: number): string {
   return points > 0 ? `+${points}` : `${points}`;
 }
 
+/** The states in which the cell is about to take the value of the card. */
+const ABOUT_TO_WRITE = new Set<string>([
+  ASSISTANT_PROPOSAL_STATUS.pending,
+  ASSISTANT_PROPOSAL_STATUS.applying,
+]);
+/** The states in which the card wrote the cell. */
+const WRITTEN = new Set<string>([
+  ASSISTANT_PROPOSAL_STATUS.accepted,
+  ASSISTANT_PROPOSAL_STATUS.edited,
+]);
+
 export function AssistantProposalCard({
   proposal,
   confirmBlocked,
@@ -93,6 +108,27 @@ export function AssistantProposalCard({
   const draftValid =
     draft.trim() !== '' && Number.isInteger(parsedDraft) && Math.abs(parsedDraft) <= MAX_POINTS;
 
+  const before = proposal.cellValueBefore ?? null;
+  const correctingNow = isPending && correcting;
+  // While correcting, the cell becomes what the corrected points make of it: the server's value is
+  // the one of the proposed points. An unfinished correction brings the cell nowhere yet.
+  const after = correctingNow
+    ? draftValid && before !== null
+      ? before + parsedDraft
+      : null
+    : (proposal.resultingValue ?? null);
+  const cellPhase = ABOUT_TO_WRITE.has(proposal.status)
+    ? 'cellAboutTo'
+    : WRITTEN.has(proposal.status)
+      ? 'cellWritten'
+      : null;
+  const cellText =
+    isScore && after !== null && cellPhase !== null
+      ? before === null
+        ? t('pages.sessionLive.assistant.card.resulting', { value: after })
+        : t(`pages.sessionLive.assistant.card.${cellPhase}`, { before, after })
+      : null;
+
   function submitCorrection(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!draftValid || !canConfirm) return;
@@ -118,9 +154,9 @@ export function AssistantProposalCard({
         </span>
       </div>
 
-      {isScore && proposal.resultingValue != null ? (
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t('pages.sessionLive.assistant.card.resulting', { value: proposal.resultingValue })}
+      {cellText !== null ? (
+        <p data-slot="assistant-proposal-cell" className="mt-1 text-xs text-muted-foreground">
+          {cellText}
         </p>
       ) : null}
 

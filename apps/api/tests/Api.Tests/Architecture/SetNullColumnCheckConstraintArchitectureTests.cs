@@ -119,7 +119,7 @@ public sealed class SetNullColumnCheckConstraintArchitectureTests
         // Nessuna connessione viene aperta: costruire il modello non tocca il database.
         var options = new DbContextOptionsBuilder<MeepleAiDbContext>()
             .UseNpgsql(
-                "Host=localhost;Database=model_only;Username=none;Password=none",
+                "Host=localhost;Database=model_only;Username=none",
                 o => o.UseVector()) // #3547: richiesto dal modello
             .Options;
 
@@ -159,7 +159,7 @@ public sealed class SetNullColumnCheckConstraintArchitectureTests
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
             optionsBuilder
-                .UseNpgsql("Host=localhost;Database=model_only;Username=none;Password=none")
+                .UseNpgsql("Host=localhost;Database=model_only;Username=none")
                 .ReplaceService<IModelCacheKeyFactory, ProbeModelCacheKeyFactory>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

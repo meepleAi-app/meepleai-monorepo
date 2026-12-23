@@ -63,6 +63,11 @@ public sealed class SharedGameRepositoryIntegrationTests : IAsyncLifetime
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
 
+        // #5515: shared_games.modified_by (e le altre colonne d'autore) hanno una chiave verso users: l'autore
+        // dei giochi di questi test deve esistere.
+        await TestSessionHelper.CreateUserSessionAsync(_dbContext, TestUserId);
+        _dbContext.ChangeTracker.Clear();
+
         // Initialize repository
         _repository = new SharedGameRepository(_dbContext, eventCollectorMock.Object);
     }

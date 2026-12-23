@@ -76,11 +76,11 @@ internal static class MechanicCardAutoSuppressionSeed
 
         for (var i = 0; i < negatives; i++)
         {
-            db.MechanicCardFeedback.Add(Feedback(cardId, isPositive: false));
+            db.MechanicCardFeedback.Add(Feedback(cardId, userId, isPositive: false));
         }
         for (var i = 0; i < positives; i++)
         {
-            db.MechanicCardFeedback.Add(Feedback(cardId, isPositive: true));
+            db.MechanicCardFeedback.Add(Feedback(cardId, userId, isPositive: true));
         }
 
         await db.SaveChangesAsync();
@@ -118,11 +118,13 @@ internal static class MechanicCardAutoSuppressionSeed
         await db.SaveChangesAsync();
     }
 
-    private static MechanicCardFeedbackEntity Feedback(Guid cardId, bool isPositive) => new()
+    // #5515: user_id ha una chiave verso users, quindi l'autore è l'utente vero del seed. Il vincolo unico
+    // (card, user, claim) resta rispettato perché ogni feedback ha la sua claim.
+    private static MechanicCardFeedbackEntity Feedback(Guid cardId, Guid userId, bool isPositive) => new()
     {
         Id = Guid.NewGuid(),
         CardId = cardId,
-        UserId = Guid.NewGuid(),
+        UserId = userId,
         ClaimId = Guid.NewGuid(),
         IsPositive = isPositive,
         ErrorType = isPositive ? null : "factual",

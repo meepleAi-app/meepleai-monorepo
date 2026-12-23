@@ -9,8 +9,8 @@ namespace Api.Tests.Architecture;
 
 /// <summary>
 /// #5472 (2/2): la traduzione delle risposte («Phase 2» di #708) non è mai partita. <c>ResponseLanguage</c> non lo
-/// impostava nessuna costruzione di <see cref="AskQuestionQuery"/>, e il modulo <c>Api.Infrastructure.Translation</c>
-/// mandava a OpenRouter il testo di una risposta senza un chiamante che lo chiedesse. Tolti tutti e due, con la chiave
+/// impostava nessuna costruzione di <see cref="AskQuestionQuery"/>, quindi il modulo <c>Api.Infrastructure.Translation</c>,
+/// che avrebbe mandato a OpenRouter il testo di una risposta, non è mai partito. Tolti tutti e due, con la chiave
 /// <c>RagTranslation:TargetLanguage</c>, che nessuno leggeva: la lingua d'arrivo dei chunk è fissa nel codice.
 /// <para>
 /// La sezione <c>RagTranslation</c> resta: la legge la traduzione dei chunk dei PDF (<c>ChunkTranslationService</c>).

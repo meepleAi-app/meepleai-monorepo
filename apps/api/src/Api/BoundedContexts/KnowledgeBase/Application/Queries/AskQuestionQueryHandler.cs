@@ -23,7 +23,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// #4168 (ADR-095 D3): passa dagli stessi passi della pipeline unica — profilo pubblicato letto una
 /// volta, lingua, recupero (<see cref="AnswerRetrieval"/>), prompt (<see cref="AnswerPromptBuilder"/>)
 /// e generazione tramite il gateway con riserva e circuit breaker. Restano qui ciò che la chat in
-/// streaming non ha: house rule, cache semantica, validazione, traduzione.
+/// streaming non ha: house rule, cache semantica, validazione.
 /// </summary>
 internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaResponseDto>
 {

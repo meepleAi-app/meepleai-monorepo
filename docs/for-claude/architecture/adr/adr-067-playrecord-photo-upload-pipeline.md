@@ -112,7 +112,7 @@ Wire the existing `IPhotoPreprocessor` (implemented by `SmoldoclingPhotoPreproce
 
 Compute `SHA256(fileBytes)` on upload. Store the hash on the `PlayRecordPhoto` entity. Before persisting to S3, query for an existing photo with the same `(PlayRecordId, Sha256Hash)`. If found, return the existing `BlobUrl` without re-uploading.
 
-**Pros**: exact match; consistent with the `PdfSeeder.ContentHash` pattern already in the codebase (`PdfSeeder.cs:79-91`); deterministic; no false positives; simple to implement (`SHA256.HashData(bytes)` is already used in `RedisTranslationCache.cs:65`).
+**Pros**: exact match; consistent with the `PdfSeeder.ContentHash` pattern already in the codebase (`PdfSeeder.cs:79-91`); deterministic; no false positives; simple to implement (`SHA256.HashData(bytes)` is already used in the codebase, e.g. the invitation-token hash in `AcceptInvitationCommandHandler.cs`; the example first cited here, `RedisTranslationCache.cs`, was removed by #5472).
 
 **Cons**: same photo with even 1-bit difference (recompressed JPEG) is treated as a new upload. Does not catch "same scoresheet photographed twice with slight crop difference".
 

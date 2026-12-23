@@ -388,8 +388,6 @@ builder.Services.AddAdminServices();
 builder.Services.AddBggServices();
 builder.Services.AddQualityServices();
 
-// Libro Game AI Assistant: narrative + generic translation via OpenRouter (Issue #2.1)
-
 // DDD-PHASE2: Authentication bounded context (repositories for CQRS handlers)
 builder.Services.AddAuthenticationContext();
 

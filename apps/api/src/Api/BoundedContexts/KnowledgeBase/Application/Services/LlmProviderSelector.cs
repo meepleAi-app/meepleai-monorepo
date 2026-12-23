@@ -261,7 +261,10 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
 
             var fallbackOrder = (_aiSettings.Value.FallbackChain?.Count ?? 0) > 0
                 ? _aiSettings.Value.FallbackChain!.Where(p => !string.Equals(p, client.ProviderName, StringComparison.Ordinal)).Select(p => p!)
-                : _clients.Where(c => !string.Equals(c.ProviderName, client.ProviderName, StringComparison.Ordinal)).Select(c => c.ProviderName);
+                // #5476 D1: with no chain configured, the other clients leave out one that has to be chosen.
+                : _clients
+                    .Where(c => !c.RequiresExplicitChoice && !string.Equals(c.ProviderName, client.ProviderName, StringComparison.Ordinal))
+                    .Select(c => c.ProviderName);
 
             foreach (var fallbackProviderName in fallbackOrder)
             {
@@ -373,7 +376,10 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
             }
         }
 
+        // #5476 D1: every registered client joins the fallback by itself, except one that has to be chosen. The catalog
+        // and AI:FallbackChain above are such choices.
         order.AddRange(_clients
+            .Where(c => !c.RequiresExplicitChoice)
             .Select(c => c.ProviderName)
             .Where(name => !order.Contains(name, StringComparer.OrdinalIgnoreCase)));
 

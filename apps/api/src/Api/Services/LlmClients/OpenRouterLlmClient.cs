@@ -52,6 +52,8 @@ internal class OpenRouterLlmClient : ILlmClient
     /// </summary>
     public bool IsLocal => false;
 
+    public bool RequiresExplicitChoice => false;
+
     public OpenRouterLlmClient(
         IHttpClientFactory httpClientFactory,
         IServiceScopeFactory scopeFactory,
@@ -188,6 +190,8 @@ internal class OpenRouterLlmClient : ILlmClient
             requestPayload["usage"] = new { include = true };
         }
 
+        OpenRouterDataPolicy.Apply(requestPayload);
+
         var json = JsonSerializer.Serialize(requestPayload);
         return new HttpRequestMessage(HttpMethod.Post, "chat/completions")
         {
@@ -323,7 +327,7 @@ internal class OpenRouterLlmClient : ILlmClient
 
         try
         {
-            using var httpRequest = OpenAiToolPayload.CreateRequest(model, messages, tools, temperature, maxTokens);
+            using var httpRequest = OpenAiToolPayload.CreateRequest(model, messages, tools, temperature, maxTokens, openRouterDataPolicy: true);
             ApplyAuthorization(httpRequest, apiKey);
 
             _logger.LogInformation("Generating OpenRouter tool chat using {Model} ({ToolCount} tools, max_tokens={MaxTokens})",
@@ -574,6 +578,8 @@ internal class OpenRouterLlmClient : ILlmClient
         {
             requestPayload["usage"] = new { include = true };
         }
+
+        OpenRouterDataPolicy.Apply(requestPayload);
 
         var json = JsonSerializer.Serialize(requestPayload);
         return new HttpRequestMessage(HttpMethod.Post, "chat/completions")

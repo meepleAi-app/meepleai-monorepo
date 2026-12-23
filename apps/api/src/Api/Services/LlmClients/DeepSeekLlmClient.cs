@@ -50,6 +50,12 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
     /// </summary>
     public bool IsLocal => false;
 
+    /// <summary>
+    /// #5476 D1: off the default destinations until it is measured, so the automatic fallback never picks it. A model id,
+    /// an active catalog row or <c>AI:FallbackChain</c> that names it still reaches it.
+    /// </summary>
+    public bool RequiresExplicitChoice => true;
+
     public DeepSeekLlmClient(
         IHttpClientFactory httpClientFactory,
         IServiceScopeFactory scopeFactory,

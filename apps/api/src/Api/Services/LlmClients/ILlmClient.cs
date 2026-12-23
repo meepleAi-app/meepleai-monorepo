@@ -23,6 +23,15 @@ internal interface ILlmClient
     bool IsLocal { get; }
 
     /// <summary>
+    /// #5476 D1: whether the provider is used only when something names it: a model id, an active catalog row or
+    /// <c>AI:FallbackChain</c>. <c>LlmProviderSelector</c> leaves such a provider out of the fallbacks nobody configures,
+    /// that is the registered clients it appends after the catalog and the chain, and the other clients it tries when a
+    /// circuit is open and no chain is configured.
+    /// No default body, as for <see cref="IsLocal"/>: <c>LlmClientExplicitChoiceTests</c> holds the value of every client.
+    /// </summary>
+    bool RequiresExplicitChoice { get; }
+
+    /// <summary>
     /// Generate a chat completion response from this provider
     /// </summary>
     /// <param name="model">Model identifier (e.g., "openai/gpt-4o-mini", "llama3:8b")</param>

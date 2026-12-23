@@ -41,6 +41,8 @@ internal class OllamaLlmClient : ILlmClient
     /// </summary>
     public bool IsLocal => true;
 
+    public bool RequiresExplicitChoice => false;
+
     public OllamaLlmClient(
         IHttpClientFactory httpClientFactory,
         IConfiguration config,

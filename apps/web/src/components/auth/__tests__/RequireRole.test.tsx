@@ -189,39 +189,84 @@ describe("RequireRole — con l'utente già letto il contenuto è nel primo rend
 
     renderGuard(['User'], { known: USER });
 
-    // Both tries of useCurrentUser fail; the user TanStack has stays, as in AuthProvider (#4190).
+    // Both tries of useCurrentUser fail, and the query settles on the error: the user TanStack has stays, as in
+    // AuthProvider (#4190).
     await waitFor(
       () => {
-        expect(getCurrentUserMock).toHaveBeenCalledTimes(2);
+        expect(client.getQueryState(userKeys.current())?.status).toBe('error');
       },
       { timeout: 4000 }
     );
+    expect(getCurrentUserMock).toHaveBeenCalledTimes(2);
     expect(screen.getByText('contenuto')).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
   });
+});
 
-  it('con il ruolo sbagliato il contenuto non si vede mai, e si va alla destinazione dei non autorizzati', async () => {
+describe('RequireRole — un rifiuto in cache aspetta la rilettura (#5358)', () => {
+  it('con il ruolo sbagliato in cache non manda via finché la rilettura non risponde', () => {
     getCurrentUserMock.mockImplementation(neverAnswers);
+    const firstCommit: string[] = [];
+
+    renderGuard(['Admin'], { known: USER, firstCommit });
+
+    // `render` has flushed the effects: a redirect decided on the cache would be there already.
+    expect(firstCommit).toEqual([WAITING]);
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('se la rilettura conferma il ruolo sbagliato, il contenuto non si vede e si va alla destinazione dei non autorizzati', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: true, user: USER });
 
     renderGuard(['Admin'], { known: USER });
 
-    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith('/');
     });
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
   });
 
-  it('un anonimo già letto va al login senza vedere il contenuto', async () => {
+  it('un ruolo concesso nel frattempo: la rilettura lo trova e il contenuto si vede, senza redirect', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: true, user: { ...USER, role: 'Admin' } });
+
+    renderGuard(['Admin'], { known: USER });
+
+    expect(await screen.findByText('contenuto')).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('un anonimo in cache non va al login finché la rilettura non risponde', () => {
     getCurrentUserMock.mockImplementation(neverAnswers);
 
     renderGuard(['User'], { known: null });
 
-    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
+    expect(screen.getByText(WAITING)).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('se la rilettura conferma l’anonimo, va al login senza vedere il contenuto', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: false, user: undefined });
+
+    renderGuard(['User'], { known: null });
+
     await waitFor(() => {
       expect(replaceMock).toHaveBeenCalledWith(LOGIN);
     });
+    expect(screen.queryByText('contenuto')).not.toBeInTheDocument();
   });
 
+  it('un anonimo in cache che nel frattempo è entrato vede il contenuto, senza passare dal login', async () => {
+    getCurrentUserMock.mockResolvedValue({ success: true, user: USER });
+
+    renderGuard(['User'], { known: null });
+
+    expect(await screen.findByText('contenuto')).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('RequireRole — i ruoli', () => {
   it('un SuperAdmin passa ogni ruolo', () => {
     getCurrentUserMock.mockImplementation(neverAnswers);
 

@@ -13,7 +13,7 @@
  *
  * Security Layers:
  * 1. proxy.ts: Redirects if no session cookie
- * 2. RequireRole: Validates role via getCurrentUser() action
+ * 2. RequireRole: Validates role via useCurrentUser (getCurrentUser() underneath)
  * 3. Backend API: Final authorization check (403 if role insufficient)
  *
  * Performance:
@@ -44,7 +44,11 @@ const EditorClient = dynamic(
 export default function EditorPage() {
   return (
     <RequireRole allowedRoles={['Admin', 'Editor']}>
-      <Suspense fallback={<div className="flex items-center justify-center h-screen">Caricamento editor...</div>}>
+      <Suspense
+        fallback={
+          <div className="flex items-center justify-center h-screen">Caricamento editor...</div>
+        }
+      >
         <EditorClient />
       </Suspense>
     </RequireRole>

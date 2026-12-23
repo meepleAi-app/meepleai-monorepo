@@ -259,6 +259,7 @@ public class IndexPdfCommandHandlerTests
         var gameId = Guid.NewGuid();
         var pdfId = Guid.NewGuid();
         var pdf = CreatePdfDocument(pdfId, gameId, "completed", GenerateExtractedText(120));
+        pdf.IsPublic = true; // #5477: only a public PDF's chunks go to the classifier this test mocks
         await context.PdfDocuments.AddAsync(pdf);
         await context.SaveChangesAsync();
 
@@ -328,6 +329,7 @@ public class IndexPdfCommandHandlerTests
 
         var pdfId = Guid.NewGuid();
         var pdf = CreatePdfDocument(pdfId, Guid.NewGuid(), "completed", GenerateExtractedText(120));
+        pdf.IsPublic = true; // #5477: only a public PDF's chunks go to the classifier this test mocks
         await context.PdfDocuments.AddAsync(pdf);
         await context.SaveChangesAsync();
 

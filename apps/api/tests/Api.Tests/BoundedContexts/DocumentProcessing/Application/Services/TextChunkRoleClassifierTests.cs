@@ -14,7 +14,7 @@ namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Services;
 
 /// <summary>
 /// Unit tests for <see cref="TextChunkRoleClassifier"/> — the shared helper invoked
-/// from all four DocumentProcessing chunk-creation paths to populate
+/// from the DocumentProcessing chunk-creation paths to populate
 /// <c>TextChunkEntity.RoleTags</c> at ingest (Phase D4 of the multi-book gamebook
 /// generalization plan, 2026-05-19).
 /// </summary>
@@ -40,6 +40,7 @@ public class TextChunkRoleClassifierTests
             classifier: null,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -56,6 +57,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: Array.Empty<TextChunkEntity>(),
             sources: Array.Empty<DocumentChunkInput>(),
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -101,6 +103,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -122,6 +125,29 @@ public class TextChunkRoleClassifierTests
     private static DocumentChunk DocChunk(string text, string? heading = null) =>
         new() { Text = text, Heading = heading };
 
+    /// <summary>
+    /// #5477: a classifier that answers nothing is a fault, and a fault leaves the roles at None without stopping the
+    /// ingestion. A loose double of the interface answers null to the headings-only call it was not set up for.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5477")]
+    public async Task ClassifyRolesAsync_AClassifierThatReturnsNothing_LeavesEveryRoleAtNone()
+    {
+        var sources = new List<DocumentChunk> { DocChunk("Buy one good."), DocChunk("Pass the market card.") };
+        var classifierMock = new Mock<IRoleClassifierService>();
+        classifierMock
+            .Setup(x => x.ClassifyByHeadingsAsync(It.IsAny<IReadOnlyList<ChunkInput>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<GameBookRole>)null!);
+
+        var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(
+            classifierMock.Object, sources, pdfIsPublic: false, Logger, TestContext.Current.CancellationToken);
+
+        roles.Should().Equal(GameBookRole.None, GameBookRole.None);
+        classifierMock.Verify(
+            x => x.ClassifyByHeadingsAsync(It.IsAny<IReadOnlyList<ChunkInput>>(), It.IsAny<CancellationToken>()), Times.Once,
+            "the case means something only if the classifier was asked and answered nothing");
+    }
+
     [Fact]
     public async Task ClassifyRolesAsync_HappyPath_ReturnsRolesInOrder()
     {
@@ -141,7 +167,7 @@ public class TextChunkRoleClassifierTests
             .ReturnsAsync(returnedRoles);
 
         var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(
-            classifierMock.Object, sources, Logger, TestContext.Current.CancellationToken);
+            classifierMock.Object, sources, pdfIsPublic: true, Logger, TestContext.Current.CancellationToken);
 
         roles.Should().Equal(GameBookRole.Setup, GameBookRole.RulesReference);
     }
@@ -152,7 +178,7 @@ public class TextChunkRoleClassifierTests
         var sources = new List<DocumentChunk> { DocChunk("a"), DocChunk("b") };
 
         var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(
-            classifier: null, sources, Logger, TestContext.Current.CancellationToken);
+            classifier: null, sources, pdfIsPublic: true, Logger, TestContext.Current.CancellationToken);
 
         roles.Should().Equal(GameBookRole.None, GameBookRole.None);
     }
@@ -167,7 +193,7 @@ public class TextChunkRoleClassifierTests
             .ThrowsAsync(new InvalidOperationException("classifier down"));
 
         var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(
-            classifierMock.Object, sources, Logger, TestContext.Current.CancellationToken);
+            classifierMock.Object, sources, pdfIsPublic: true, Logger, TestContext.Current.CancellationToken);
 
         roles.Should().Equal(GameBookRole.None, GameBookRole.None);
     }
@@ -182,7 +208,7 @@ public class TextChunkRoleClassifierTests
             .ReturnsAsync(new[] { GameBookRole.Setup }); // 1 role for 2 chunks
 
         var roles = await TextChunkRoleClassifier.ClassifyRolesAsync(
-            classifierMock.Object, sources, Logger, TestContext.Current.CancellationToken);
+            classifierMock.Object, sources, pdfIsPublic: true, Logger, TestContext.Current.CancellationToken);
 
         roles.Should().Equal(GameBookRole.None, GameBookRole.None);
     }
@@ -239,6 +265,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -270,6 +297,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -299,6 +327,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -325,6 +354,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -364,6 +394,7 @@ public class TextChunkRoleClassifierTests
             classifier: classifierMock.Object,
             textChunks: chunks,
             sources: sources,
+            pdfIsPublic: true,
             logger: Logger,
             cancellationToken: TestContext.Current.CancellationToken);
 

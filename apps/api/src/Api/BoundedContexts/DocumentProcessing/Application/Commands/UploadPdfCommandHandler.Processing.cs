@@ -623,7 +623,7 @@ internal partial class UploadPdfCommandHandler
             links.PdfGuid, links.GameId, pdfDoc.SharedGameId, links.ChunkCount, links.TotalCharacters, links.Language,
             cancellationToken).ConfigureAwait(false);
 
-        // #4395: both writes go through PdfChunkPersistence, shared with the chunked upload.
+        // #4395: both writes go through PdfChunkPersistence (the chunked upload, which shared it, is queued since #4442).
         // #4384: text chunks BEFORE the pgvector rows, which point at them — moving this after the
         // embeddings, or running the two in parallel, brings back rows with a null or dangling
         // source_chunk_id.

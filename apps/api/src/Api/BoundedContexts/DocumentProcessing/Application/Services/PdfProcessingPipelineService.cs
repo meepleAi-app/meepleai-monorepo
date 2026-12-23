@@ -310,27 +310,21 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
 #pragma warning restore CA1031
             }
 
-            // RAPTOR.RaptorSummaries and GraphRAG.GameEntityRelations both have FK
-            // on games.Id. For PDFs uploaded against a SharedGame, resolve the
-            // matching games row via PdfGameIdResolver (returns null if no
-            // games-table peer exists). Naively using pdfDoc.SharedGameId
-            // produces FK violations because shared_games.id ≠ games.Id.
-            var raptorGameId = await PdfGameIdResolver
-                .ResolveAsync(_db, pdfDoc, cancellationToken)
-                .ConfigureAwait(false);
+            // #5477: the catalog game RAPTOR and Graph RAG may work on, or why they may not (see EnhancementGame).
+            var (enhancementGameId, notEnhancedBecause) = EnhancementGame(pdfDoc);
 
             // === RAPTOR: Build hierarchical summary tree (optional, non-blocking) ===
             // Check if raptor-retrieval enhancement is globally enabled before spending LLM tokens
             var raptorEnabled = _featureFlagService != null
                 && await _featureFlagService.IsEnabledAsync("rag.enhancement.raptor-retrieval").ConfigureAwait(false);
 
-            if (raptorEnabled && _raptorIndexer != null && raptorGameId is null)
+            if (raptorEnabled && _raptorIndexer != null && enhancementGameId is null)
             {
                 _logger.LogInformation(
-                    "[PdfPipeline] Skipping RAPTOR for PDF {PdfId}: no games-table peer (SharedGameId={SharedId}, PrivateGameId={PrivateId})",
-                    pdfDoc.Id, pdfDoc.SharedGameId, pdfDoc.PrivateGameId);
+                    "[PdfPipeline] Skipping RAPTOR for PDF {PdfId}: {Reason}",
+                    pdfDoc.Id, notEnhancedBecause);
             }
-            else if (_raptorIndexer != null && raptorEnabled && chunks.Count > 3 && raptorGameId is { } gid)
+            else if (_raptorIndexer != null && raptorEnabled && chunks.Count > 3 && enhancementGameId is { } gid)
             {
                 try
                 {
@@ -366,13 +360,13 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
             var graphRagEnabled = _featureFlagService != null
                 && await _featureFlagService.IsEnabledAsync("rag.enhancement.graph-traversal").ConfigureAwait(false);
 
-            if (graphRagEnabled && _entityExtractor is not null && raptorGameId is null)
+            if (graphRagEnabled && _entityExtractor is not null && enhancementGameId is null)
             {
                 _logger.LogInformation(
-                    "[PdfPipeline] Skipping Graph RAG for PDF {PdfId}: no games-table peer",
-                    pdfDoc.Id);
+                    "[PdfPipeline] Skipping Graph RAG for PDF {PdfId}: {Reason}",
+                    pdfDoc.Id, notEnhancedBecause);
             }
-            else if (_entityExtractor is not null && graphRagEnabled && fullText.Length >= 200 && raptorGameId is { } graphGid)
+            else if (_entityExtractor is not null && graphRagEnabled && fullText.Length >= 200 && enhancementGameId is { } graphGid)
             {
                 try
                 {
@@ -1175,6 +1169,30 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
             roleTags: (int)textChunks[i].RoleTags)).ToList();
     }
 
+    /// <summary>
+    /// #5477 (ADR-101 §12): the game RAPTOR and Graph RAG may work on for <paramref name="pdf"/>, or why they may not.
+    /// Both send the PDF's text to the model through the gateway, which picks an external provider, so only a public
+    /// PDF goes to them, as for the translation, with the visibility read with the claim. Their tables
+    /// (<c>RaptorSummaries</c>, <c>GameEntityRelations</c>) point to <c>shared_games</c>, so the PDF must also be on
+    /// a catalog game: a private game's summaries and relations cannot be saved, and its text would leave for nothing.
+    /// </summary>
+    private static (Guid? GameId, string? NotEnhancedBecause) EnhancementGame(PdfDocumentEntity pdf)
+    {
+        if (!pdf.IsPublic)
+        {
+            return (null, "it is not public");
+        }
+
+        if (pdf.PrivateGameId is not null)
+        {
+            return (null, "it belongs to a private game");
+        }
+
+        return pdf.SharedGameId is { } sharedGameId
+            ? (sharedGameId, null)
+            : (null, "it has no catalog game");
+    }
+
     private async Task<List<TextChunkEntity>> BuildTextChunksAsync(
         PdfDocumentEntity pdfDoc,
         List<DocumentChunkInput> chunks,
@@ -1212,8 +1230,9 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
 
         // Phase D4: classify chunks by GameBookRole (Tutorial/RulesReference/Narrative/etc.)
         // before persistence so the role_tags column is populated on insert.
+        // #5477: the model only for a public PDF's chunks (ADR-101 §12).
         await TextChunkRoleClassifier.AssignRoleTagsAsync(
-            _roleClassifier, textChunkEntities, chunks, _logger, cancellationToken)
+            _roleClassifier, textChunkEntities, chunks, pdfDoc.IsPublic, _logger, cancellationToken)
             .ConfigureAwait(false);
 
         return textChunkEntities;

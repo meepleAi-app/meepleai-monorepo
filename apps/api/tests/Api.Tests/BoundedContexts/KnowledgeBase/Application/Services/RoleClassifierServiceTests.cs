@@ -55,6 +55,33 @@ public class RoleClassifierServiceTests
         result[0].HasFlag(GameBookRole.Narrative).Should().BeTrue();
     }
 
+    /// <summary>
+    /// #5477: for a PDF that is not public, the headings alone. A recognised heading keeps its role, the others get the
+    /// value a failure of the model gives (RulesReference), and the model is never asked.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5477")]
+    public async Task ClassifyByHeadingsAsync_KeepsTheRuleRoles_GivesTheOthersRulesReference_AndNeverAsksTheModel()
+    {
+        var classifier = CreateSut();
+        var chunks = new[]
+        {
+            new ChunkInput("Setup > Number of Players", "For 4 players, lay out the board..."),
+            new ChunkInput("The market", "Buy one good, then pass the market card."),
+            new ChunkInput(string.Empty, "Buy one good, then pass the market card."),
+            new ChunkInput("Adventures > Paragraph 147", "You enter the dark cave..."),
+        };
+
+        var result = await classifier.ClassifyByHeadingsAsync(chunks, TestContext.Current.CancellationToken);
+
+        result.Should().Equal(
+            GameBookRole.Tutorial | GameBookRole.Setup,
+            GameBookRole.RulesReference,
+            GameBookRole.RulesReference,
+            GameBookRole.Narrative);
+        _llmServiceMock.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task ClassifyAsync_AmbiguousChunk_FallsBackToLlm()
     {

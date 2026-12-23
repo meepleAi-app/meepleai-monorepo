@@ -3,7 +3,8 @@
  *
  * React Query hooks for the AgentMemory game-memory aggregate: query + 3 mutations
  * (add/update/remove house rules) with cache invalidation. Mirror useGameAgents
- * lazy-gating pattern; mutations invalidate the cached game-memory entry.
+ * lazy-gating pattern; mutations invalidate the cached game-memory entry, after a refusal too (#5419): a rule
+ * deleted on another device leaves the list, instead of a 404 at every save.
  *
  * #5315: a game without a memory answers 404 until its first house rule creates one. The query gives `null` for it, not
  * an error: «no memory yet» is an answer (an empty list), and after the first rule the read again starts from that
@@ -43,7 +44,7 @@ export function useAddHouseRule(gameId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (description: string) => api.agentMemory.addHouseRule(gameId, description),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
   });
 }
 
@@ -52,7 +53,7 @@ export function useUpdateHouseRule(gameId: string) {
   return useMutation({
     mutationFn: (vars: { ruleId: string; description: string }) =>
       api.agentMemory.updateHouseRule(gameId, vars.ruleId, vars.description),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
   });
 }
 
@@ -60,6 +61,6 @@ export function useRemoveHouseRule(gameId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (ruleId: string) => api.agentMemory.removeHouseRule(gameId, ruleId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: GAME_MEMORY_QUERY_KEY(gameId) }),
   });
 }

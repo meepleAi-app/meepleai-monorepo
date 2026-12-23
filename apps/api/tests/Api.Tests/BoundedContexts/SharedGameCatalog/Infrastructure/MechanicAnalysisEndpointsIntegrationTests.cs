@@ -361,6 +361,42 @@ public sealed class MechanicAnalysisEndpointsIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Generate_DuplicateOfAnOverrideWhoseAdminIsGone_StillReportsTheOverrideApplied()
+    {
+        // #5515: cost_cap_override_by has a SET NULL key to users. When the admin who raised the cap deletes their
+        // account the override stays (at, reason, the raised cap) without its author, and must still read as applied.
+        var (sharedGameId, pdfDocumentId) = await SeedHappyPathAsync(chunkCount: 5);
+        var body = new GenerateBody(
+            sharedGameId,
+            pdfDocumentId,
+            CostCapUsd: 0.50m,
+            CostCapOverride: new OverrideBody(
+                NewCapUsd: 2.00m,
+                Reason: "Campaign rulebook requires full 6-section extraction for QA audit."));
+        var first = await SendGenerateAsync(body);
+        first.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var firstDto = await first.Content.ReadFromJsonAsync<MechanicAnalysisGenerationResponseDto>(JsonOptions);
+
+        // What the key does when that admin's users row goes.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE mechanic_analyses SET cost_cap_override_by = NULL WHERE id = {firstDto!.Id}");
+        }
+
+        var second = await SendGenerateAsync(body);
+
+        second.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        var secondDto = await second.Content.ReadFromJsonAsync<MechanicAnalysisGenerationResponseDto>(JsonOptions);
+        secondDto!.IsExistingAnalysis.Should().BeTrue();
+        secondDto.Id.Should().Be(firstDto.Id);
+        secondDto.CostCapOverrideApplied.Should().BeTrue(
+            "the override is applied as long as it has a time; the admin who did it is gone, the override is not");
+    }
+
+    [Fact]
     public async Task Generate_OverrideNotGreaterThanOriginal_Returns422()
     {
         // Arrange — validator requires NewCapUsd > CostCapUsd.

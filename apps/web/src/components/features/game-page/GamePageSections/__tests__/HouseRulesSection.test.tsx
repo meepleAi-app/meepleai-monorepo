@@ -12,7 +12,7 @@
  */
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { GameMemoryDto } from '@/lib/api/clients/agentMemoryClient';
@@ -569,6 +569,10 @@ describe('HouseRulesSection', () => {
         'Non è stato possibile aggiungere la regola. Riprova.'
       )
     );
+    // The form would be refilled after the toast, on a later task: let it run before the check.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
     expect(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' })).toHaveValue(
       'La seconda, a metà'
     );
@@ -587,12 +591,36 @@ describe('HouseRulesSection', () => {
     });
     fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
 
+    // The edit comes back after the toast: wait for the field, not for the toast.
+    expect(
+      await within(section()).findByRole('textbox', { name: 'Testo della regola' })
+    ).toHaveValue('Il cibo avanzato vale 1 punto ogni 2.');
+    expect(toast.error).toHaveBeenCalledWith('Non è stato possibile salvare la regola. Riprova.');
+  });
+
+  it('una modifica di una regola eliminata altrove lo dice, e rilegge la memoria: la riga se ne va (#5419)', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory
+      .mockResolvedValueOnce(MEMORY)
+      .mockResolvedValue({ ...MEMORY, houseRules: [] });
+    memory.updateHouseRule.mockRejectedValue(
+      new NotFoundError({ message: 'House rule not found', endpoint: `/games/${GAME_ID}/memory` })
+    );
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
+      target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
+
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Non è stato possibile salvare la regola. Riprova.')
+      expect(toast.error).toHaveBeenCalledWith('Questa regola non c’è più: è stata eliminata.')
     );
-    expect(within(section()).getByRole('textbox', { name: 'Testo della regola' })).toHaveValue(
-      'Il cibo avanzato vale 1 punto ogni 2.'
-    );
+    await waitFor(() => expect(screen.queryByText(RULE.description)).not.toBeInTheDocument());
+    expect(memory.getGameMemory).toHaveBeenCalledTimes(2);
+    expect(within(section()).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('una regola nuova oltre il tetto dice il motivo, e torna nel modulo col suo testo (#5419)', async () => {

@@ -11,7 +11,7 @@ import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { ApiError, ServerError, ValidationError } from '@/lib/api/core/errors';
+import { ApiError, NotFoundError, ServerError, ValidationError } from '@/lib/api/core/errors';
 
 import {
   HOUSE_RULE_MAX_LENGTH,
@@ -85,6 +85,16 @@ describe('house-rule-errors (#5419)', () => {
       'Non è stato possibile eliminare la regola. Riprova.'
     );
     expect(houseRuleRefusal(new Error('boom'), 'add')).toBe(
+      'Non è stato possibile aggiungere la regola. Riprova.'
+    );
+  });
+
+  it('a rule gone meanwhile (404), on an edit or a deletion, says that it is no longer there', () => {
+    const gone = new NotFoundError({ message: 'House rule not found' });
+    expect(houseRuleRefusal(gone, 'update')).toBe('Questa regola non c’è più: è stata eliminata.');
+    expect(houseRuleRefusal(gone, 'delete')).toBe('Questa regola non c’è più: è stata eliminata.');
+    // A 404 on an add is not a rule gone: the game is.
+    expect(houseRuleRefusal(gone, 'add')).toBe(
       'Non è stato possibile aggiungere la regola. Riprova.'
     );
   });

@@ -19,7 +19,7 @@ public sealed class GameBook
     public bool PhysicalOnly { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
     public Guid? UpdatedBy { get; private set; }
     public bool IsDeleted { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
@@ -45,7 +45,7 @@ public sealed class GameBook
     public static GameBook CreateCommunity(
         GameRef gameRef, string displayName, GameBookRole roles,
         ParagraphScheme paragraphScheme, string language, bool sequentialRead,
-        Guid? kbSourceDocId, bool physicalOnly, Guid createdBy)
+        Guid? kbSourceDocId, bool physicalOnly, Guid? createdBy)
     {
         return CreateInternal(gameRef, ownerUserId: null, displayName, roles,
             paragraphScheme, language, sequentialRead, kbSourceDocId, physicalOnly, createdBy);
@@ -66,7 +66,7 @@ public sealed class GameBook
     private static GameBook CreateInternal(
         GameRef gameRef, Guid? ownerUserId, string displayName, GameBookRole roles,
         ParagraphScheme paragraphScheme, string language, bool sequentialRead,
-        Guid? kbSourceDocId, bool physicalOnly, Guid createdBy)
+        Guid? kbSourceDocId, bool physicalOnly, Guid? createdBy)
     {
         ArgumentNullException.ThrowIfNull(gameRef);
         if (string.IsNullOrWhiteSpace(displayName))

@@ -21,7 +21,7 @@ internal class ToolkitVersionEntityConfiguration : IEntityTypeConfiguration<Tool
         builder.Property(e => e.VersionNumber).IsRequired().HasMaxLength(50);
         builder.Property(e => e.Changelog).HasMaxLength(4000);
         builder.Property(e => e.PublishedAt).IsRequired();
-        builder.Property(e => e.PublishedBy).IsRequired();
+        builder.Property(e => e.PublishedBy);
 
         // Yank audit — all nullable: NULL when not yanked.
         builder.Property(e => e.YankedAt).IsRequired(false);
@@ -59,6 +59,12 @@ internal class ToolkitVersionEntityConfiguration : IEntityTypeConfiguration<Tool
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.YankedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — chi ha pubblicato la versione; la versione resta a chi l'ha installata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.PublishedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

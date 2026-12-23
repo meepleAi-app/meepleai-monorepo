@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -62,7 +63,7 @@ internal sealed class MechanicCardEntityConfiguration : IEntityTypeConfiguration
         builder.Property(c => c.FeedbackScore).HasColumnName("feedback_score").HasColumnType("numeric(4,2)");
 
         builder.Property(c => c.PublishedAt).HasColumnName("published_at").IsRequired();
-        builder.Property(c => c.PublishedBy).HasColumnName("published_by").IsRequired();
+        builder.Property(c => c.PublishedBy).HasColumnName("published_by");
         builder.Property(c => c.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(c => c.UpdatedAt).HasColumnName("updated_at").IsRequired();
 
@@ -100,5 +101,11 @@ internal sealed class MechanicCardEntityConfiguration : IEntityTypeConfiguration
 
         // Player-facing default hides suppressed cards (admin ops use IgnoreQueryFilters).
         builder.HasQueryFilter(c => !c.IsSuppressed);
+
+        // #5515: SET NULL — l'admin che ha pubblicato la card; la card resta al catalogo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.PublishedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

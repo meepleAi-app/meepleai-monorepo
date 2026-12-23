@@ -41,7 +41,7 @@ public sealed class MechanicCard : AggregateRoot<Guid>
 
     // === Publication audit ===
     public DateTime PublishedAt { get; private set; }
-    public Guid PublishedBy { get; private set; }
+    public Guid? PublishedBy { get; private set; }
 
     // === Housekeeping ===
     public DateTime CreatedAt { get; private set; }
@@ -257,7 +257,7 @@ public sealed class MechanicCard : AggregateRoot<Guid>
         int errorReportsCount,
         decimal? feedbackScore,
         DateTime publishedAt,
-        Guid publishedBy,
+        Guid? publishedBy,
         DateTime createdAt,
         DateTime updatedAt,
         uint xminVersion = 0) =>

@@ -18,7 +18,7 @@ public class ScoreEntryEntity
 
     public decimal ScoreValue { get; set; }
     public DateTime Timestamp { get; set; }
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
 
     // Navigation properties
     public SessionEntity? Session { get; set; }

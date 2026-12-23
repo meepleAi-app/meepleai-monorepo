@@ -8,7 +8,7 @@ public class SessionInviteEntity
 {
     public Guid Id { get; set; }
     public Guid SessionId { get; set; }
-    public Guid CreatedByUserId { get; set; }
+    public Guid? CreatedByUserId { get; set; }
     public string Pin { get; set; } = default!;
     public string LinkToken { get; set; } = default!;
     public int MaxUses { get; set; }

@@ -101,8 +101,7 @@ public class SessionConfiguration : IEntityTypeConfiguration<SessionEntity>
             .HasColumnName("updated_at");
 
         builder.Property(s => s.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         builder.Property(s => s.UpdatedBy)
             .HasColumnName("updated_by");
@@ -177,6 +176,12 @@ public class SessionConfiguration : IEntityTypeConfiguration<SessionEntity>
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — chi ha creato la sessione; la sessione resta ai partecipanti, come user_id.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

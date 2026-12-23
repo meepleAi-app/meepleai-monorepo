@@ -12,7 +12,7 @@ public class MechanicSuppressionAuditEntity
     /// <summary>true = suppression applied, false = suppression lifted.</summary>
     public bool IsSuppressed { get; set; }
 
-    public Guid ActorId { get; set; }
+    public Guid? ActorId { get; set; }
 
     public string Reason { get; set; } = string.Empty;
 

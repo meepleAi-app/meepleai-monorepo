@@ -20,7 +20,7 @@ internal class GameCoverAssignmentEntityConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.FocalY).HasColumnName("focal_y").IsRequired().HasDefaultValue(0.5);
         builder.Property(e => e.GeneratedR2Key).HasColumnName("generated_r2_key");
         builder.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired().HasDefaultValueSql("NOW()");
-        builder.Property(e => e.CreatedBy).HasColumnName("created_by").IsRequired();
+        builder.Property(e => e.CreatedBy).HasColumnName("created_by");
         builder.Property(e => e.UpdatedAt).HasColumnName("updated_at");
         builder.Property(e => e.UpdatedBy).HasColumnName("updated_by");
 
@@ -41,6 +41,12 @@ internal class GameCoverAssignmentEntityConfiguration : IEntityTypeConfiguration
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — l'admin o l'editor che ha assegnato la copertina; la copertina resta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

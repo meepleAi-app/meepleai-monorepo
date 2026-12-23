@@ -30,7 +30,7 @@ public sealed class RagExecution
     /// <summary>
     /// User who triggered the execution.
     /// </summary>
-    public Guid ExecutedByUserId { get; private set; }
+    public Guid? ExecutedByUserId { get; private set; }
 
     /// <summary>
     /// Whether execution completed successfully.

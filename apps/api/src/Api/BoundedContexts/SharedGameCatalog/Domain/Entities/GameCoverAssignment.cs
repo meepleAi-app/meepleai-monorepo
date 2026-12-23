@@ -21,7 +21,7 @@ public sealed class GameCoverAssignment : Entity<Guid>
     private double _focalY;
     private string? _generatedR2Key;
     private readonly DateTime _createdAt;
-    private readonly Guid _createdBy;
+    private readonly Guid? _createdBy;
     private DateTime? _updatedAt;
     private Guid? _updatedBy;
 
@@ -50,7 +50,7 @@ public sealed class GameCoverAssignment : Entity<Guid>
     public DateTime CreatedAt => _createdAt;
 
     /// <summary>Gets the id of the admin who created this assignment.</summary>
-    public Guid CreatedBy => _createdBy;
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>Gets the last update timestamp.</summary>
     public DateTime? UpdatedAt => _updatedAt;
@@ -73,7 +73,7 @@ public sealed class GameCoverAssignment : Entity<Guid>
         double focalY,
         string? generatedR2Key,
         DateTime createdAt,
-        Guid createdBy,
+        Guid? createdBy,
         DateTime? updatedAt,
         Guid? updatedBy) : base(id)
     {

@@ -21,7 +21,7 @@ public sealed class ProviderCredential
     public KeyFingerprint Fingerprint { get; private set; } = default!;
     public bool IsActive { get; private set; }
     public DateTime RotatedAt { get; private set; }
-    public Guid RotatedByUserId { get; private set; }
+    public Guid? RotatedByUserId { get; private set; }
     public Guid? PreviousCredentialId { get; private set; }
     // #3651: token di concorrenza ottimistica sulla colonna di sistema `xmin`, come le entità
     // migrate da #2305.

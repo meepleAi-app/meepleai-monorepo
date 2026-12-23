@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Domain.Aggregates.RagExecution;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -37,8 +38,7 @@ internal sealed class RagExecutionEntityConfiguration : IEntityTypeConfiguration
             .IsRequired();
 
         builder.Property(e => e.ExecutedByUserId)
-            .HasColumnName("executed_by_user_id")
-            .IsRequired();
+            .HasColumnName("executed_by_user_id");
 
         builder.Property(e => e.Success)
             .HasColumnName("success")
@@ -122,5 +122,11 @@ internal sealed class RagExecutionEntityConfiguration : IEntityTypeConfiguration
 
         // Global query filter for soft delete
         builder.HasQueryFilter(e => !e.IsDeleted);
+
+        // #5515: SET NULL — l'admin che ha lanciato il replay; la traccia resta, anonima.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ExecutedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

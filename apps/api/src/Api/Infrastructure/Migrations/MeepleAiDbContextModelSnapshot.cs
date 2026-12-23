@@ -59,7 +59,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("rotated_at");
 
-                    b.Property<Guid>("RotatedByUserId")
+                    b.Property<Guid?>("RotatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("rotated_by_user_id");
 
@@ -76,6 +76,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ux_provider_credentials_active_one")
                         .HasFilter("is_active = true");
 
+                    b.HasIndex("RotatedByUserId");
+
                     b.HasIndex("ProviderName", "RotatedAt")
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_provider_credentials_rotated_at");
@@ -89,7 +91,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
@@ -170,7 +172,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("executed_at");
 
-                    b.Property<Guid>("ExecutedByUserId")
+                    b.Property<Guid?>("ExecutedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("executed_by_user_id");
 
@@ -353,7 +355,7 @@ namespace Api.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
                     b.Property<int?>("DurationSeconds")
@@ -408,6 +410,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("CreatedAt")
                         .HasDatabaseName("ix_batch_jobs_created_at");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_batch_jobs_status");
@@ -1334,7 +1338,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -1403,6 +1407,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("KbSourceDocId")
                         .IsUnique()
@@ -1938,7 +1944,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -1970,6 +1976,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.ToTable("admin_rag_strategies", "knowledge_base");
                 });
@@ -5616,7 +5624,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -5688,6 +5696,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("RespondedByUserId")
                         .HasDatabaseName("IX_game_night_invitations_responded_by_user_id")
@@ -7002,7 +7012,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedByUserId")
+                    b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
 
@@ -7043,6 +7053,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("session_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("LinkToken")
                         .IsUnique()
@@ -7745,7 +7757,7 @@ namespace Api.Infrastructure.Migrations
                     b.Property<DateTime>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("PublishedBy")
+                    b.Property<Guid?>("PublishedBy")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ToolkitId")
@@ -7773,6 +7785,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PublishedBy");
 
                     b.HasIndex("YankedBy");
 
@@ -8588,12 +8602,14 @@ namespace Api.Infrastructure.Migrations
                     b.Property<int>("TotalPdfs")
                         .HasColumnType("integer");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex("GameId", "UserId", "Status");
 
@@ -10716,7 +10732,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("category");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -10742,6 +10758,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("timestamp");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("ParticipantId");
 
@@ -10957,7 +10975,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -11072,6 +11090,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("GamebookCampaignId")
                         .HasDatabaseName("idx_sessions_gamebook_campaign")
@@ -11981,7 +12001,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("NOW()");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -12024,6 +12044,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("UpdatedBy");
 
@@ -12750,7 +12772,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");
 
-                    b.Property<Guid>("PublishedBy")
+                    b.Property<Guid?>("PublishedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("published_by");
 
@@ -12797,6 +12819,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("OriginAnalysisId")
                         .HasDatabaseName("ix_mechanic_cards_origin_analysis_id");
+
+                    b.HasIndex("PublishedBy");
 
                     b.HasIndex("SharedGameId")
                         .IsUnique()
@@ -13085,7 +13109,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CuratorUserId")
+                    b.Property<Guid?>("CuratorUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("curator_user_id");
 
@@ -13143,6 +13167,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CuratorUserId");
 
                     b.HasIndex("SharedGameId")
                         .HasDatabaseName("ix_mechanic_golden_claims_shared_game_id");
@@ -13304,7 +13330,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
@@ -13335,6 +13361,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("requested_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
 
                     b.HasIndex("AnalysisId")
                         .HasDatabaseName("ix_mechanic_suppression_audit_analysis_id");
@@ -13627,7 +13655,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -13700,6 +13728,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("ModifiedBy");
 
@@ -16838,11 +16868,40 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("shared_game_publishers", (string)null);
                 });
 
+            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Aggregates.ProviderCredentials.ProviderCredential", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RotatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Aggregates.ProviderProbeAudit.ProviderProbeAuditEntry", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Aggregates.RagExecution.RagExecution", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ExecutedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.BoundedContexts.Administration.Domain.Aggregates.RagExecution.RagExecution", null)
                         .WithMany()
                         .HasForeignKey("ParentExecutionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.BatchJob", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
@@ -16928,6 +16987,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.BoundedContexts.GameManagement.Domain.Entities.GameBook", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
@@ -17133,6 +17197,14 @@ namespace Api.Infrastructure.Migrations
                         });
 
                     b.Navigation("Evaluation");
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.KnowledgeBase.Domain.Entities.AdminRagStrategy", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition", b =>
@@ -17703,6 +17775,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameNightInvitationEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.GameNightEventEntity", null)
                         .WithMany()
                         .HasForeignKey("GameNightId")
@@ -17959,6 +18036,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.SessionInviteEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity", "LiveGameSession")
                         .WithMany()
                         .HasForeignKey("SessionId")
@@ -18086,6 +18168,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameToolkit.ToolkitVersionEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameToolkit.GameToolkitEntity", "Toolkit")
                         .WithMany()
                         .HasForeignKey("ToolkitId")
@@ -18236,6 +18323,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.KbReindexJobEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.KnowledgeBase.ModelChangeLogEntity", b =>
@@ -18603,6 +18698,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SessionTracking.ScoreEntryEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SessionTracking.ParticipantEntity", "Participant")
                         .WithMany()
                         .HasForeignKey("ParticipantId")
@@ -18671,6 +18771,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SessionTracking.SessionEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", null)
                         .WithMany()
                         .HasForeignKey("GameId")
@@ -18834,6 +18939,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.GameCoverAssignmentEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany("CoverAssignments")
                         .HasForeignKey("SharedGameId")
@@ -18956,6 +19066,11 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
@@ -19029,6 +19144,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.MechanicGoldenClaimEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CuratorUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
@@ -19061,6 +19181,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.MechanicSuppressionAuditEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.MechanicAnalysisEntity", "Analysis")
                         .WithMany()
                         .HasForeignKey("AnalysisId")
@@ -19105,6 +19230,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.ShareRequestEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
                         .WithMany()
                         .HasForeignKey("ModifiedBy")

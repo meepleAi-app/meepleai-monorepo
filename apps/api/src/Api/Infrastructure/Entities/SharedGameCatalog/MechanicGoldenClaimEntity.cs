@@ -27,7 +27,7 @@ public class MechanicGoldenClaimEntity
     /// Domain layer exposes this as <c>float[]?</c>; the repository converts at the boundary.</summary>
     public Vector? Embedding { get; set; }
 
-    public Guid CuratorUserId { get; set; }
+    public Guid? CuratorUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 

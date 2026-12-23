@@ -84,20 +84,14 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "crea per id che possono non essere più utenti",
 
             // ---- Restano agli altri, con l'autore a NULL: la colonna diventa nullable ----
-            ["game_books.created_by"] =
-                "SET NULL, diventa nullable: il libro comunitario resta (quello personale va con owner_user_id); il " +
-                "seeder può scrivere Guid.Empty, da pulire nella migrazione",
             ["game_night_events.organizer_id"] =
                 "SET NULL, diventa nullable: la serata resta ai partecipanti come le sue foto (decisione del " +
                 "2026-12-21); le azioni riservate all'organizzatore vanno riviste",
-            ["game_night_invitations.created_by"] = "SET NULL, diventa nullable: l'organizzatore che ha invitato",
             ["game_night_photos.UploadedByUserId"] =
                 "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21, la foto e il file restano",
             ["group_memories.creator_id"] =
                 "SET NULL, diventa nullable: il gruppo resta ai membri; la lettura passa da GroupMemory.Create, che " +
                 "rifiuta un creatore vuoto",
-            ["kb_reindex_jobs.UserId"] =
-                "SET NULL, diventa nullable: chi ha chiesto la reindicizzazione; lo stato lo vede solo lui",
             ["live_session_diary_entries.author_id"] =
                 "SET NULL, diventa nullable: il diario della partita resta; il mapper rifà DiaryEntry, che rifiuta un " +
                 "autore vuoto",
@@ -107,29 +101,19 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["play_record_photos.UploadedByUserId"] =
                 "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21; i DTO hanno un Guid non nullable",
             ["play_record_versions.CreatedByUserId"] = "SET NULL, diventa nullable: la versione della partita resta",
-            ["session_invites.created_by_user_id"] = "SET NULL, diventa nullable: l'host; nessuno legge la colonna",
-            ["session_tracking_score_entries.created_by"] = "SET NULL, diventa nullable: chi ha scritto il punteggio",
-            ["session_tracking_sessions.created_by"] =
-                "SET NULL, diventa nullable: la sessione resta ai partecipanti, user_id è già SET NULL",
-            ["share_requests.created_by"] = "SET NULL, diventa nullable: sempre uguale a share_requests.user_id",
-            ["ToolkitVersions.PublishedBy"] =
-                "SET NULL, diventa nullable: la versione pubblicata resta a chi l'ha installata",
             ["vision_snapshots.user_id"] =
                 "SET NULL, diventa nullable: la foto della partita resta, per analogia con la decisione sulle foto",
             ["whiteboard_states.last_modified_by"] = "SET NULL, diventa nullable: la lavagna della sessione resta",
 
             // ---- Tracce admin, anonime: la colonna diventa nullable, o un lettore va rivisto prima ----
             ["ab_test_variants.evaluator_id"] = "SET NULL, diventa nullable: l'admin che ha valutato (tipo owned)",
-            ["admin_rag_strategies.created_by"] = "SET NULL, diventa nullable: configurazione admin",
             ["audit_logs.impersonated_user_id"] =
                 "come audit_logs.UserId: nonostante il nome è l'admin che agisce durante un'impersonazione " +
                 "(AuditLoggingBehavior), e la riga la scrive l'outbox dopo; se l'admin se ne va nel frattempo, una " +
                 "chiave farebbe fallire la scrittura",
-            ["batch_jobs.CreatedBy"] = "SET NULL, diventa nullable: l'admin che ha lanciato il job",
             ["catalog_seed_drafts.created_by_user_id"] = "SET NULL, diventa nullable: l'admin che ha accodato",
             ["document_evaluation_runs.TriggeredByAdminId"] =
                 "SET NULL, diventa nullable: chi ha avviato la valutazione (l'impersonato, durante un'impersonazione)",
-            ["game_cover_assignments.created_by"] = "SET NULL, diventa nullable: admin o editor; la copertina resta",
             ["game_state_templates.created_by"] = "SET NULL, diventa nullable: admin o editor; il template resta",
             ["mechanic_analyses.created_by"] =
                 "SET NULL, diventa nullable: l'admin che ha avviato l'estrazione; le transizioni automatiche lo usano " +
@@ -141,18 +125,10 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["mechanic_card_audit_log.actor_id"] =
                 "SET NULL, diventa nullable: l'admin che pubblica; la costante 0000…0001 dell'auto-soppressione " +
                 "diventa NULL, anche nella migrazione",
-            ["mechanic_cards.published_by"] = "SET NULL, diventa nullable: l'admin che ha pubblicato la card",
             ["mechanic_cards.suppressed_by"] =
                 "SET NULL: oggi contiene solo la costante 0000…0001 dell'auto-soppressione, che diventa NULL",
-            ["mechanic_golden_claims.curator_user_id"] =
-                "SET NULL, diventa nullable: l'admin curatore; il seeder può scrivere Guid.Empty",
             ["mechanic_status_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin",
-            ["mechanic_suppression_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin del takedown",
             ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
-            ["provider_credentials.rotated_by_user_id"] =
-                "SET NULL, diventa nullable: la riga è la chiave attiva del provider, una CASCADE la cancellerebbe",
-            ["provider_probe_audit_entries.actor_id"] = "SET NULL, diventa nullable: traccia admin",
-            ["rag_executions.executed_by_user_id"] = "SET NULL, diventa nullable: l'admin che ha lanciato il replay",
             ["rulebook_analyses.created_by"] = "SET NULL, diventa nullable: admin o editor; l'analisi resta al catalogo",
             ["share_requests.reviewing_admin_id"] =
                 "SET NULL: ExpireLock, ReleaseReview e Approve leggono _reviewingAdminId!.Value, e con NULL una " +

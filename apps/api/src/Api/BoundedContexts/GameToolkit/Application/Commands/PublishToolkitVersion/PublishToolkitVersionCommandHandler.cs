@@ -171,6 +171,6 @@ internal sealed class PublishToolkitVersionCommandHandler
             VersionNumber: version.VersionNumber,
             Changelog: version.Changelog,
             PublishedAt: version.PublishedAt,
-            PublishedBy: version.PublishedBy);
+            PublishedBy: request.ViewerId);
     }
 }

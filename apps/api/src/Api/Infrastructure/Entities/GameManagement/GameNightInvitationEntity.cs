@@ -60,9 +60,8 @@ public class GameNightInvitationEntity
     [Column("created_at")]
     public DateTimeOffset CreatedAt { get; set; }
 
-    [Required]
     [Column("created_by")]
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
 
     /// <summary>Issue #1928 Task B (DEC-B-8) — E2E test seeding scope marker.</summary>
     [Column("test_run_id")]

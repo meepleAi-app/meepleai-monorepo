@@ -27,4 +27,4 @@ public sealed record GameNightInvitationDto(
     DateTimeOffset? RespondedAt,
     Guid? RespondedByUserId,
     DateTimeOffset CreatedAt,
-    Guid CreatedBy);
+    Guid? CreatedBy);

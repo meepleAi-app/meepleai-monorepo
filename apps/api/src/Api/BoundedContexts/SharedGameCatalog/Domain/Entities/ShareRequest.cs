@@ -40,7 +40,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
     private DateTime? _resolvedAt;
     private readonly DateTime _createdAt;
     private DateTime? _modifiedAt;
-    private Guid _createdBy;
+    private Guid? _createdBy;
     private Guid? _modifiedBy;
     private string? _pendingCoverR2Key;
     private int? _coverPageIndex;
@@ -153,7 +153,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
     /// <summary>
     /// Gets the ID of the user who created this request.
     /// </summary>
-    public Guid CreatedBy => _createdBy;
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>
     /// Gets the ID of the user who last modified this request.
@@ -239,7 +239,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
         DateTime? resolvedAt,
         DateTime createdAt,
         DateTime? modifiedAt,
-        Guid createdBy,
+        Guid? createdBy,
         Guid? modifiedBy,
         uint xmin = 0,
         List<ShareRequestDocument>? attachedDocuments = null,

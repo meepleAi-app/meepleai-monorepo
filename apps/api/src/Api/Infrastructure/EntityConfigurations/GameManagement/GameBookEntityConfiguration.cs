@@ -37,7 +37,7 @@ internal class GameBookEntityConfiguration : IEntityTypeConfiguration<GameBook>
         builder.Property(e => e.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(e => e.UpdatedAt).HasColumnName("updated_at").IsRequired();
         builder.Property(e => e.DeletedAt).HasColumnName("deleted_at");
-        builder.Property(e => e.CreatedBy).HasColumnName("created_by").IsRequired();
+        builder.Property(e => e.CreatedBy).HasColumnName("created_by");
         builder.Property(e => e.UpdatedBy).HasColumnName("updated_by");
         builder.Property(e => e.IsDeleted).HasColumnName("is_deleted")
                .HasDefaultValue(false).IsRequired();
@@ -86,6 +86,12 @@ internal class GameBookEntityConfiguration : IEntityTypeConfiguration<GameBook>
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — il libro comunitario resta al catalogo; NULL è anche il seed che non trova un admin.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

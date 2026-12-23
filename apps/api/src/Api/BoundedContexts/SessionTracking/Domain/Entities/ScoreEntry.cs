@@ -47,7 +47,7 @@ public class ScoreEntry
     /// <summary>
     /// User who created this score entry.
     /// </summary>
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
 
     /// <summary>
     /// Private constructor for EF Core.

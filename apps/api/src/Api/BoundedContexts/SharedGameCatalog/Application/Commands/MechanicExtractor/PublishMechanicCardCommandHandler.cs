@@ -197,7 +197,7 @@ internal sealed class PublishMechanicCardCommandHandler
             SharedGameId: card.SharedGameId,
             Version: card.Version,
             PublishedAt: card.PublishedAt,
-            PublishedBy: card.PublishedBy,
+            PublishedBy: request.PublisherId,
             Title: card.Title,
             OriginAnalysisId: card.OriginAnalysisId,
             PublicCardUrl: $"/games/{card.SharedGameId}/card");

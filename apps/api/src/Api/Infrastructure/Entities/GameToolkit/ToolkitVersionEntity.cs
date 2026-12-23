@@ -22,7 +22,7 @@ public class ToolkitVersionEntity
     public string? Changelog { get; set; }
 
     public DateTime PublishedAt { get; set; }
-    public Guid PublishedBy { get; set; }
+    public Guid? PublishedBy { get; set; }
 
     // Yank audit (soft-delete)
     public DateTime? YankedAt { get; set; }

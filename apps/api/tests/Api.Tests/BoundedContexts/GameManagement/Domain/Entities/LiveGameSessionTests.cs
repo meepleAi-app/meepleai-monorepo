@@ -958,6 +958,180 @@ public class LiveGameSessionTests
         evt.Value.Should().Be(10);
     }
 
+    // #4728 fetta 3: annullare una scrittura rimette la cella com'era. Chi annulla dichiara il valore
+    // che ha scritto: se la cella non lo porta più, qualcuno ha scritto dopo, e l'annullamento
+    // cancellerebbe il suo punteggio.
+
+    [Fact]
+    public void UndoScore_WriteIntoAnEmptyCell_EmptiesTheCell()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+
+        session.UndoScore(player.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        session.RoundScores.Should().BeEmpty();
+        player.TotalScore.Should().Be(0);
+    }
+
+    [Fact]
+    public void UndoScore_Replacement_PutsBackThePreviousValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+        session.RecordScore(player.Id, 1, "points", 8, _timeProvider);
+
+        session.UndoScore(player.Id, 1, "points", writtenValue: 8, previousValue: 5, _timeProvider);
+
+        session.RoundScores.Should().ContainSingle().Which.Value.Should().Be(5);
+        player.TotalScore.Should().Be(5);
+    }
+
+    [Fact]
+    public void UndoScore_PreviousValueZero_PutsBackZero_NotAnEmptyCell()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 0, _timeProvider);
+        session.RecordScore(player.Id, 1, "points", 3, _timeProvider);
+
+        session.UndoScore(player.Id, 1, "points", writtenValue: 3, previousValue: 0, _timeProvider);
+
+        session.RoundScores.Should().ContainSingle("a cell that held 0 was written: undoing goes back to 0")
+            .Which.Value.Should().Be(0);
+    }
+
+    [Fact]
+    public void UndoScore_PutsBackTheUnitOfTheCell()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider, unit: "pv");
+        session.RecordScore(player.Id, 1, "points", 8, _timeProvider, unit: "pv");
+
+        session.UndoScore(player.Id, 1, "points", writtenValue: 8, previousValue: 5, _timeProvider);
+
+        session.RoundScores.Should().ContainSingle().Which.Unit.Should().Be("pv");
+    }
+
+    [Fact]
+    public void UndoScore_CellWrittenAgainAfterwards_IsRefused_AndKeepsTheLaterValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+        session.RecordScore(player.Id, 1, "points", 9, _timeProvider);
+
+        var act = () => session.UndoScore(player.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        act.Should().Throw<ConflictException>().Which.ErrorCode.Should().Be("score_changed");
+        session.RoundScores.Should().ContainSingle().Which.Value.Should().Be(9);
+        player.TotalScore.Should().Be(9);
+    }
+
+    [Fact]
+    public void UndoScore_CellAlreadyEmpty_IsRefused()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+        session.UndoScore(player.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        var act = () => session.UndoScore(player.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        act.Should().Throw<ConflictException>().Which.ErrorCode.Should().Be("score_changed");
+    }
+
+    [Fact]
+    public void UndoScore_DimensionMatchesIgnoringCase_LikeTheWrite()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+
+        session.UndoScore(player.Id, 1, "Points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        session.RoundScores.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void UndoScore_LeavesTheNeighbourCellsAlone()
+    {
+        var session = CreateDefaultSession();
+        var p1 = AddDefaultPlayer(session, "P1", PlayerColor.Red);
+        var p2 = AddDefaultPlayer(session, "P2", PlayerColor.Blue);
+        session.Start(_timeProvider);
+        session.RecordScore(p1.Id, 1, "points", 5, _timeProvider);
+        session.RecordScore(p2.Id, 1, "points", 7, _timeProvider);
+        session.RecordScore(p1.Id, 2, "points", 9, _timeProvider);
+
+        session.UndoScore(p1.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        session.RoundScores.Select(s => (s.PlayerId, s.Round, s.Value)).Should().BeEquivalentTo(new[]
+        {
+            (p2.Id, 1, 7),
+            (p1.Id, 2, 9),
+        });
+        p1.TotalScore.Should().Be(9);
+        p2.TotalScore.Should().Be(7);
+    }
+
+    [Fact]
+    public void UndoScore_EmptyingTheCell_RaisesScoreRemovedEvent()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 2, "points", 5, _timeProvider);
+        session.ClearDomainEvents();
+
+        session.UndoScore(player.Id, 2, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        var evt = session.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<LiveSessionScoreRemovedEvent>().Subject;
+        evt.SessionId.Should().Be(session.Id);
+        evt.PlayerId.Should().Be(player.Id);
+        evt.Round.Should().Be(2);
+        evt.Dimension.Should().Be("points");
+    }
+
+    [Fact]
+    public void UndoScore_PuttingBackAValue_RaisesScoreRecordedEventWithThatValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+        session.RecordScore(player.Id, 1, "points", 8, _timeProvider);
+        session.ClearDomainEvents();
+
+        session.UndoScore(player.Id, 1, "points", writtenValue: 8, previousValue: 5, _timeProvider);
+
+        session.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<LiveSessionScoreRecordedEvent>()
+            .Which.Value.Should().Be(5);
+    }
+
+    [Fact]
+    public void UndoScore_SessionNotStarted_IsAStatusConflict_NotAScoreChange()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+
+        var act = () => session.UndoScore(player.Id, 1, "points", writtenValue: 5, previousValue: null, _timeProvider);
+
+        act.Should().Throw<ConflictException>().Which.ErrorCode.Should().NotBe("score_changed");
+    }
+
     #endregion
 
     #region Turn Management

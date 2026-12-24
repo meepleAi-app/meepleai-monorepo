@@ -379,6 +379,12 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
     public const string SeatProposalDeclinedErrorCode = "seat_proposal_declined";
 
     /// <summary>
+    /// The 409 code for a write that names a value the score cell no longer holds: an undo after someone
+    /// wrote the cell again (#4728), a proposal confirmed on a cell that changed (#4277).
+    /// </summary>
+    public const string ScoreChangedErrorCode = "score_changed";
+
+    /// <summary>
     /// #5368: aggiunge un posto da ospite, col solo <paramref name="displayName"/>, e lo propone all'account
     /// <paramref name="proposedUserId"/>. Finché l'account non accetta il posto non è suo: <see cref="LiveSessionPlayer.UserId"/>
     /// resta <c>null</c>, quindi niente accesso, niente <c>PlayRecord</c> alla chiusura, niente partecipante del
@@ -741,10 +747,7 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         var score = new RoundScore(playerId, round, dimension, value, now, unit);
 
         // Replace existing score for same player/round/dimension
-        bool IsThisCell(RoundScore s) =>
-            s.PlayerId == playerId &&
-            s.Round == round &&
-            string.Equals(s.Dimension, dimension, StringComparison.OrdinalIgnoreCase);
+        bool IsThisCell(RoundScore s) => IsScoreCell(s, playerId, round, dimension);
         var previous = _roundScores.FirstOrDefault(IsThisCell);
         _roundScores.RemoveAll(IsThisCell);
 
@@ -755,6 +758,59 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         AddDomainEvent(new LiveSessionScoreRecordedEvent(Id, playerId, round, dimension, value));
         return previous?.Value;
     }
+
+    /// <summary>
+    /// Undoes a write of a score cell (#4728): puts back <paramref name="previousValue"/>, or empties the cell
+    /// when it is <c>null</c>, that is when the write had filled an empty cell.
+    /// </summary>
+    /// <param name="playerId">The player of the cell.</param>
+    /// <param name="round">The round of the cell.</param>
+    /// <param name="dimension">The dimension of the cell, matched ignoring case like <see cref="RecordScore"/>.</param>
+    /// <param name="writtenValue">The value the undone write put in the cell.</param>
+    /// <param name="previousValue">The value that write replaced, as <see cref="RecordScore"/> returned it.</param>
+    /// <param name="timeProvider">The clock of the change; the system clock when absent.</param>
+    /// <exception cref="ConflictException">
+    /// <see cref="ScoreChangedErrorCode"/> when the cell no longer holds <paramref name="writtenValue"/>: someone
+    /// wrote it, or undid it, after that write, and undoing now would erase their change. The check runs on this
+    /// aggregate, and the save with <c>xmin</c> makes it atomic with the change.
+    /// </exception>
+    public void UndoScore(
+        Guid playerId,
+        int round,
+        string dimension,
+        int writtenValue,
+        int? previousValue,
+        TimeProvider? timeProvider = null)
+    {
+        if (Status != LiveSessionStatus.InProgress && Status != LiveSessionStatus.Paused)
+            throw StatusConflict($"Cannot undo scores in {Status} status. Must be InProgress or Paused.");
+
+        var cell = _roundScores.FirstOrDefault(s => IsScoreCell(s, playerId, round, dimension));
+        if (cell is null || cell.Value != writtenValue)
+        {
+            var found = cell is null ? "an empty cell" : $"{cell.Value}";
+            throw new ConflictException(
+                ScoreChangedErrorCode,
+                $"The score cell changed: expected {writtenValue}, found {found}.");
+        }
+
+        if (previousValue is { } value)
+        {
+            RecordScore(playerId, round, cell.Dimension, value, timeProvider, cell.Unit);
+            return;
+        }
+
+        _roundScores.Remove(cell);
+        RecalculatePlayerScores();
+        UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        AddDomainEvent(new LiveSessionScoreRemovedEvent(Id, playerId, round, cell.Dimension));
+    }
+
+    /// <summary>One cell of the score sheet: player, round and dimension, the dimension ignoring case.</summary>
+    private static bool IsScoreCell(RoundScore score, Guid playerId, int round, string dimension) =>
+        score.PlayerId == playerId &&
+        score.Round == round &&
+        string.Equals(score.Dimension, dimension, StringComparison.OrdinalIgnoreCase);
 
     // === Turn Management ===
 

@@ -43,6 +43,41 @@ internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLive
 }
 
 /// <summary>
+/// Handles the undo of a score write (#4728): the domain checks that the cell still holds the written value,
+/// and the save with <c>xmin</c> makes that check atomic with the change.
+/// </summary>
+internal class UndoLiveSessionScoreCommandHandler : ICommandHandler<UndoLiveSessionScoreCommand>
+{
+    private readonly ILiveSessionRepository _sessionRepository;
+    private readonly TimeProvider _timeProvider;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public UndoLiveSessionScoreCommandHandler(
+        ILiveSessionRepository sessionRepository,
+        TimeProvider timeProvider,
+        IUnitOfWork unitOfWork)
+    {
+        _sessionRepository = sessionRepository ?? throw new ArgumentNullException(nameof(sessionRepository));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+    }
+
+    public async Task Handle(UndoLiveSessionScoreCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var session = await _sessionRepository.GetByIdAsync(command.SessionId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new NotFoundException("LiveGameSession", command.SessionId.ToString());
+
+        session.UndoScore(
+            command.PlayerId, command.Round, command.Dimension, command.WrittenValue, command.PreviousValue, _timeProvider);
+        await _sessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
+        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
 /// Handles editing an existing score in a live session (upsert behavior).
 /// Issue #4749: CQRS commands for live sessions.
 /// </summary>

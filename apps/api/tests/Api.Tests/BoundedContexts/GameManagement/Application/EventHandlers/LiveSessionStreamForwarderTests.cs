@@ -49,6 +49,32 @@ public sealed class LiveSessionStreamForwarderTests
             Times.Once);
     }
 
+    // #4728 fetta 3: un annullamento che svuota la cella non ha un valore da trasmettere. Il frontend
+    // rilegge la sessione a ogni punteggio (#5592), e `useSessionSync` scarta un `session:score` senza
+    // un valore numerico: la rimozione ha il suo tipo, con la cella e senza `Value`.
+    [Fact]
+    public async Task Forwards_score_removed_event_as_session_score_removed_naming_the_cell()
+    {
+        var sid = Guid.NewGuid();
+        var pid = Guid.NewGuid();
+        var evt = new LiveSessionScoreRemovedEvent(sid, pid, round: 3, dimension: "vp");
+        LiveSessionStreamEvent? sent = null;
+        _gateway
+            .Setup(g => g.BroadcastAsync(sid, It.IsAny<LiveSessionStreamEvent>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, LiveSessionStreamEvent, CancellationToken>((_, e, _) => sent = e)
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(evt, CancellationToken.None);
+
+        sent.Should().NotBeNull();
+        sent!.Type.Should().Be("session:score-removed");
+        var data = System.Text.Json.JsonSerializer.SerializeToElement(sent.Data);
+        data.GetProperty("PlayerId").GetGuid().Should().Be(pid);
+        data.GetProperty("Round").GetInt32().Should().Be(3);
+        data.GetProperty("Dimension").GetString().Should().Be("vp");
+        data.TryGetProperty("Value", out _).Should().BeFalse("an emptied cell has no value");
+    }
+
     [Fact]
     public async Task Forwards_turn_event_as_session_turn()
     {

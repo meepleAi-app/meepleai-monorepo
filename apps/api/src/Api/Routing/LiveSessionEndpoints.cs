@@ -187,6 +187,19 @@ internal static class LiveSessionEndpoints
             .WithTags("LiveSessions")
             .WithSummary("Edit an existing score entry");
 
+        group.MapPost("/live-sessions/{sessionId}/scores/undo", HandleUndoScore)
+            .RequireAuthenticatedUser()
+            .RequireLiveSessionParticipant()
+            .Produces(204)
+            .Produces(400)
+            .Produces(404)
+            .Produces(409)
+            .WithTags("LiveSessions")
+            .WithSummary("Undo a score write")
+            .WithDescription("Puts back the value a write replaced, or empties the cell the write filled (#4728). " +
+                "The body names the written value and the replaced one, as the write answered them; 409 " +
+                "score_changed when the cell no longer holds the written value.");
+
         group.MapPost("/live-sessions/{sessionId}/advance-turn", HandleAdvanceTurn)
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
@@ -692,6 +705,18 @@ internal static class LiveSessionEndpoints
         // #4728: the write answers with the value it replaced, so the score sheet can say what changed.
         var written = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.Ok(written);
+    }
+
+    private static async Task<IResult> HandleUndoScore(
+        Guid sessionId,
+        [FromBody] UndoScoreRequest request,
+        [FromServices] IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var command = new UndoLiveSessionScoreCommand(
+            sessionId, request.PlayerId, request.Round, request.Dimension, request.WrittenValue, request.PreviousValue);
+        await mediator.Send(command, cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> HandleAdvanceTurn(
@@ -1210,6 +1235,13 @@ internal static class LiveSessionEndpoints
         string Dimension,
         int Value,
         string? Unit = null);
+
+    private sealed record UndoScoreRequest(
+        Guid PlayerId,
+        int Round,
+        string Dimension,
+        int WrittenValue,
+        int? PreviousValue);
 
     private sealed record UpdateNotesRequest(string? Notes);
 

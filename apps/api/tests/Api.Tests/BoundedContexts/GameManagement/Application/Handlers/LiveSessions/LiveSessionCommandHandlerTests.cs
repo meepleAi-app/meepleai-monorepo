@@ -1538,6 +1538,90 @@ public class LiveSessionCommandHandlerTests
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
+    // #4728 fetta 3: l'annullamento di una scrittura.
+
+    [Fact]
+    public async Task UndoScore_Replacement_PutsBackThePreviousValue_AndSaves()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        session.RecordScore(playerId, 1, "Points", 7, TimeProvider.System);
+        session.RecordScore(playerId, 1, "Points", 10, TimeProvider.System);
+        SetupRepoGetById(sessionId, session);
+        var handler = new UndoLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        await handler.Handle(
+            new UndoLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", WrittenValue: 10, PreviousValue: 7),
+            TestContext.Current.CancellationToken);
+
+        session.RoundScores.Should().ContainSingle().Which.Value.Should().Be(7);
+        _repositoryMock.Verify(r => r.UpdateAsync(session, It.IsAny<CancellationToken>()), Times.Once);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UndoScore_WriteIntoAnEmptyCell_EmptiesIt_AndSaves()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        session.RecordScore(playerId, 1, "Points", 10, TimeProvider.System);
+        SetupRepoGetById(sessionId, session);
+        var handler = new UndoLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        await handler.Handle(
+            new UndoLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", WrittenValue: 10, PreviousValue: null),
+            TestContext.Current.CancellationToken);
+
+        session.RoundScores.Should().BeEmpty();
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UndoScore_CellWrittenAgain_IsRefused_AndSavesNothing()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        session.RecordScore(playerId, 1, "Points", 10, TimeProvider.System);
+        session.RecordScore(playerId, 1, "Points", 12, TimeProvider.System);
+        SetupRepoGetById(sessionId, session);
+        var handler = new UndoLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var act = () => handler.Handle(
+            new UndoLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", WrittenValue: 10, PreviousValue: null),
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.ErrorCode.Should().Be("score_changed");
+        session.RoundScores.Should().ContainSingle().Which.Value.Should().Be(12);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UndoScore_SessionNotFound_ThrowsNotFoundException()
+    {
+        var sessionId = Guid.NewGuid();
+        SetupRepoGetById(sessionId, null);
+        var handler = new UndoLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var act = () => handler.Handle(
+            new UndoLiveSessionScoreCommand(sessionId, Guid.NewGuid(), 1, "Points", 10, null),
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.ResourceType.Should().Be("LiveGameSession");
+    }
+
+    [Fact]
+    public async Task UndoScore_NullCommand_ThrowsArgumentNullException()
+    {
+        var handler = new UndoLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var act = () => handler.Handle(null!, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ArgumentNullException>();
+    }
+
     #endregion
 
     // =============================================================================

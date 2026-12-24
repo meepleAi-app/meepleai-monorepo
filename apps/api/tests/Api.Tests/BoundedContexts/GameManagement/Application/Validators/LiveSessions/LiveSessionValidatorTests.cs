@@ -1225,6 +1225,77 @@ public sealed class LiveSessionValidatorTests
     #endregion
 
     // ──────────────────────────────────────────────────────────────────
+    // UndoLiveSessionScoreCommandValidator (#4728 fetta 3)
+    // ──────────────────────────────────────────────────────────────────
+
+    #region UndoLiveSessionScoreCommandValidator
+
+    private readonly UndoLiveSessionScoreCommandValidator _undoScoreValidator = new();
+
+    private static UndoLiveSessionScoreCommand ValidUndoScoreCommand() => new(
+        SessionId: Guid.NewGuid(),
+        PlayerId: Guid.NewGuid(),
+        Round: 1,
+        Dimension: "Points",
+        WrittenValue: 42,
+        PreviousValue: null
+    );
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public async Task UndoScore_ValidCommand_ShouldPass_WhateverThePreviousValue(int? previousValue)
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { PreviousValue = previousValue });
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public async Task UndoScore_EmptySessionId_ShouldFail()
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { SessionId = Guid.Empty });
+
+        result.ShouldHaveValidationErrorFor(x => x.SessionId).WithErrorMessage("Session ID is required");
+    }
+
+    [Fact]
+    public async Task UndoScore_EmptyPlayerId_ShouldFail()
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { PlayerId = Guid.Empty });
+
+        result.ShouldHaveValidationErrorFor(x => x.PlayerId).WithErrorMessage("Player ID is required");
+    }
+
+    [Fact]
+    public async Task UndoScore_RoundZero_ShouldFail()
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { Round = 0 });
+
+        result.ShouldHaveValidationErrorFor(x => x.Round).WithErrorMessage("Round must be at least 1");
+    }
+
+    [Fact]
+    public async Task UndoScore_EmptyDimension_ShouldFail()
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { Dimension = "" });
+
+        result.ShouldHaveValidationErrorFor(x => x.Dimension).WithErrorMessage("Score dimension is required");
+    }
+
+    [Fact]
+    public async Task UndoScore_DimensionLongerThan50_ShouldFail()
+    {
+        var result = await _undoScoreValidator.TestValidateAsync(ValidUndoScoreCommand() with { Dimension = new string('d', 51) });
+
+        result.ShouldHaveValidationErrorFor(x => x.Dimension)
+            .WithErrorMessage("Score dimension cannot exceed 50 characters");
+    }
+
+    #endregion
+
+    // ──────────────────────────────────────────────────────────────────
     // UpdateLiveSessionNotesCommandValidator
     // ──────────────────────────────────────────────────────────────────
 

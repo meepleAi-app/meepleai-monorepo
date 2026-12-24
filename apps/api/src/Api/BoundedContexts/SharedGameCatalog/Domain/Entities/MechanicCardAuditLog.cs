@@ -12,7 +12,9 @@ public sealed class MechanicCardAuditLog : Entity<Guid>
 {
     public Guid CardId { get; private set; }
     public MechanicCardAuditAction Action { get; private set; }
-    public Guid ActorId { get; private set; }
+
+    /// <summary>Chi ha agito; <c>null</c> quando è stato il sistema, o quando il suo account è stato cancellato (#5515).</summary>
+    public Guid? ActorId { get; private set; }
     public DateTime OccurredAt { get; private set; }
 
     /// <summary>Optional JSONB metadata, e.g. <c>{ "reason": "...", "previous_card_id": "..." }</c>.</summary>
@@ -27,7 +29,7 @@ public sealed class MechanicCardAuditLog : Entity<Guid>
         Guid id,
         Guid cardId,
         MechanicCardAuditAction action,
-        Guid actorId,
+        Guid? actorId,
         DateTime occurredAt,
         string? metadata)
         : base(id)
@@ -40,10 +42,16 @@ public sealed class MechanicCardAuditLog : Entity<Guid>
     }
 
     /// <summary>Creates a new audit-log entry.</summary>
+    /// <param name="cardId">La carta.</param>
+    /// <param name="action">Cosa è successo.</param>
+    /// <param name="actorId">L'admin che agisce, o <c>null</c> per il sistema (la soppressione automatica, #5515). Mai
+    /// <see cref="Guid.Empty"/>.</param>
+    /// <param name="occurredAt">Quando.</param>
+    /// <param name="metadata">JSON facoltativo (motivo, carta precedente, soglie).</param>
     public static MechanicCardAuditLog Create(
         Guid cardId,
         MechanicCardAuditAction action,
-        Guid actorId,
+        Guid? actorId,
         DateTime occurredAt,
         string? metadata = null)
     {
@@ -65,7 +73,7 @@ public sealed class MechanicCardAuditLog : Entity<Guid>
         Guid id,
         Guid cardId,
         MechanicCardAuditAction action,
-        Guid actorId,
+        Guid? actorId,
         DateTime occurredAt,
         string? metadata) =>
         new(id, cardId, action, actorId, occurredAt, metadata);

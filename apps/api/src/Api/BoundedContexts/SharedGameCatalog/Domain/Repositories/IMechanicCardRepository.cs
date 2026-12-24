@@ -24,10 +24,16 @@ public interface IMechanicCardRepository
     void Update(MechanicCard card);
 
     /// <summary>
-    /// Per-card rollup of raw <c>mechanic_card_feedback</c> rows for all ACTIVE (non-suppressed) cards
-    /// that have at least one feedback row (#534 ME-M3.2 auto-suppression evaluation).
+    /// Per-card rollup of raw <c>mechanic_card_feedback</c> rows (#534 ME-M3.2 auto-suppression evaluation), for every
+    /// card, suppressed or not, that has at least one feedback row or still carries counters.
     /// </summary>
-    Task<IReadOnlyList<MechanicCardFeedbackAggregate>> GetActiveCardFeedbackAggregatesAsync(
+    /// <remarks>
+    /// #5515: the feedback goes with the account of who gave it (<c>user_id</c> CASCADE). A card left with no feedback
+    /// comes back with zero counts, so its counters are reset instead of keeping the old ones; a card already at zero
+    /// with no feedback does not come back. Suppressed cards come back too: their counters are recounted, but the caller
+    /// never evaluates or lifts their suppression.
+    /// </remarks>
+    Task<IReadOnlyList<MechanicCardFeedbackAggregate>> GetCardFeedbackAggregatesAsync(
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -61,5 +67,7 @@ public sealed record MechanicCardApaContext(int? PublicationYear, string? Docume
 
 /// <summary>
 /// Per-card rollup of raw <c>mechanic_card_feedback</c> rows (#534 ME-M3.2). Negative = error reports.
+/// <paramref name="IsSuppressed"/> is the card's state when the rollup was read (#5515).
 /// </summary>
-public sealed record MechanicCardFeedbackAggregate(Guid CardId, Guid SharedGameId, int NegativeCount, int PositiveCount);
+public sealed record MechanicCardFeedbackAggregate(
+    Guid CardId, Guid SharedGameId, bool IsSuppressed, int NegativeCount, int PositiveCount);

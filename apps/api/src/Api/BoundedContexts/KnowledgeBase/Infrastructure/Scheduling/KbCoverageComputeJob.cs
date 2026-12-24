@@ -3,6 +3,8 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.SystemConfiguration.Domain.Repositories;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -21,6 +23,13 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Scheduling;
 ///
 /// Result stored in SystemConfiguration as "KB:Coverage:{gameId}" (JSON: {"score":75,"level":"Complete"}).
 /// </summary>
+/// <remarks>
+/// #5515: the job never saved. It wrote as a "system user" (<c>00000000-…-001</c>) that is no user, the key to
+/// <c>users</c> refused the one save after the loop (23503), and the outer catch logged it every night. The author is
+/// now <c>null</c>, as for every job. The coverage counts only the PDFs everyone may read (<see cref="PdfVisibility"/>
+/// with nobody asking): one value per game is shown to every user, so another user's private upload must not raise it.
+/// A value that has not changed is not written again, so a quiet night writes nothing.
+/// </remarks>
 [DisallowConcurrentExecution]
 internal sealed class KbCoverageComputeJob : IJob
 {
@@ -28,9 +37,6 @@ internal sealed class KbCoverageComputeJob : IJob
     private readonly IConfigurationRepository _configRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<KbCoverageComputeJob> _logger;
-
-    // Sentinel user ID used for system-generated configuration entries.
-    private static readonly Guid SystemUserId = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
     private const string CompletedStatus = "completed";
 
@@ -56,11 +62,11 @@ internal sealed class KbCoverageComputeJob : IJob
 
         try
         {
-            // Load all VectorDocuments that have a SharedGameId, joined to PdfDocuments for category.
+            // Load all VectorDocuments that have a SharedGameId, joined to the PDFs everyone may read for category.
             var rows = await _dbContext.VectorDocuments
                 .Where(v => v.SharedGameId != null)
                 .Join(
-                    _dbContext.PdfDocuments,
+                    _dbContext.PdfDocuments.Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly)),
                     v => v.PdfDocumentId,
                     p => p.Id,
                     (v, p) => new
@@ -144,15 +150,15 @@ internal sealed class KbCoverageComputeJob : IJob
                             key: new ConfigKey(configKey),
                             value: configValue,
                             valueType: "json",
-                            createdByUserId: SystemUserId,
+                            createdByUserId: null,
                             description: $"KB coverage score for game {gameId}",
                             category: "KnowledgeBase");
 
                         await _configRepository.AddAsync(newConfig, ct).ConfigureAwait(false);
                     }
-                    else
+                    else if (!string.Equals(existing.Value, configValue, StringComparison.Ordinal))
                     {
-                        existing.UpdateValue(configValue, SystemUserId);
+                        existing.UpdateValue(configValue, updatedByUserId: null);
                         await _configRepository.UpdateAsync(existing, ct).ConfigureAwait(false);
                     }
 

@@ -12,7 +12,8 @@ public class MechanicCardAuditLogEntity
     /// <summary>Lowercase string: 'published' | 'suppressed' | 'unsuppressed' | 'revised' (DB CHECK).</summary>
     public string Action { get; set; } = "published";
 
-    public Guid ActorId { get; set; }
+    /// <summary>#5515: <c>null</c> per il sistema, o dopo la cancellazione dell'account dell'admin (chiave SET NULL).</summary>
+    public Guid? ActorId { get; set; }
     public DateTime OccurredAt { get; set; }
 
     /// <summary>Optional JSONB metadata (e.g. reason, previous_card_id).</summary>

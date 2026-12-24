@@ -217,5 +217,4 @@ Infrastructure/RedisBackgroundTaskOrchestratorTests.cs
 Infrastructure/RedisOAuthStateStoreTests.cs
 Infrastructure/SecretsHelperTests.cs
 Infrastructure/Seeders/LivedIn/LivedInSeederTests.cs
-Infrastructure/SessionAutoSaveBackgroundServiceTests.cs
 Administration/SeedAdminUserCommandHandlerTests.cs

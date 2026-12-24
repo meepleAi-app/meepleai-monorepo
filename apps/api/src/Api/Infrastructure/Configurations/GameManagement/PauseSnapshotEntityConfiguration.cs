@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -61,8 +62,7 @@ internal sealed class PauseSnapshotEntityConfiguration : IEntityTypeConfiguratio
             .IsRequired();
 
         builder.Property(e => e.SavedByUserId)
-            .HasColumnName("saved_by_user_id")
-            .IsRequired();
+            .HasColumnName("saved_by_user_id");
 
         builder.Property(e => e.IsAutoSave)
             .HasColumnName("is_auto_save")
@@ -83,5 +83,12 @@ internal sealed class PauseSnapshotEntityConfiguration : IEntityTypeConfiguratio
             .WithMany()
             .HasForeignKey(e => e.LiveGameSessionId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — the host who saved it; the snapshot stays with the session, which also outlives the host
+        // (live_game_sessions.created_by_user_id is SET NULL).
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.SavedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -157,7 +157,11 @@ public sealed class MechanicCard : AggregateRoot<Guid>
     /// Applies a takedown (suppress) on the card (T5 / #529). Idempotency: throws if already
     /// suppressed so the caller can surface a 409 rather than silently no-op.
     /// </summary>
-    public void Suppress(Guid actorId, string reason, DateTime utcNow)
+    /// <param name="actorId">Chi sopprime. <c>null</c> è il sistema: la soppressione automatica per feedback (#5515).
+    /// Non è mai <see cref="Guid.Empty"/>.</param>
+    /// <param name="reason">Il motivo, da 20 a 500 caratteri.</param>
+    /// <param name="utcNow">L'ora della soppressione.</param>
+    public void Suppress(Guid? actorId, string reason, DateTime utcNow)
     {
         if (actorId == Guid.Empty)
         {

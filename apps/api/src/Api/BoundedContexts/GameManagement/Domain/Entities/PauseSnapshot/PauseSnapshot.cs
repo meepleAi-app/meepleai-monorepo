@@ -21,7 +21,12 @@ public sealed class PauseSnapshot : Entity<Guid>
     public string? AgentConversationSummary { get; private set; }
     public string? GameStateJson { get; private set; }
     public DateTime SavedAt { get; private set; }
-    public Guid SavedByUserId { get; private set; }
+
+    /// <summary>
+    /// The host who saved it. A new snapshot always has one (<see cref="Create"/> refuses an empty id); it reads back as
+    /// <c>null</c> once their account is deleted (#5515, key SET NULL).
+    /// </summary>
+    public Guid? SavedByUserId { get; private set; }
     public bool IsAutoSave { get; private set; }
 
     // EF Core parameterless constructor
@@ -74,7 +79,7 @@ public sealed class PauseSnapshot : Entity<Guid>
         int currentTurn,
         string? currentPhase,
         List<PlayerScoreSnapshot> playerScores,
-        Guid savedByUserId,
+        Guid? savedByUserId,
         bool isAutoSave,
         DateTime savedAt,
         List<Guid>? attachmentIds = null,

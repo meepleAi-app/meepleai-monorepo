@@ -26,11 +26,9 @@ vi.mock('@/lib/api', () => ({
   api: { library: { addPrivateGame: (...args: unknown[]) => addPrivateGame(...args) } },
 }));
 
-// Mounted as the two real pages mount it (`UserWizardClient`): the user wizard, with «Salta PDF».
+// Mounted as the two real pages mount it (`UserWizardClient`).
 function renderUserStep(onComplete = vi.fn()) {
-  render(
-    <GameCreationStep allowSkipPdf onSkipPdf={vi.fn()} onComplete={onComplete} onBack={vi.fn()} />
-  );
+  render(<GameCreationStep onComplete={onComplete} onBack={vi.fn()} />);
   fireEvent.change(screen.getByLabelText(/Nome del Gioco/), { target: { value: 'Catan' } });
   fireEvent.click(screen.getByRole('button', { name: /Crea e Continua/ }));
   return onComplete;

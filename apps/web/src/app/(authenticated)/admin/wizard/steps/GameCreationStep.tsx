@@ -28,23 +28,17 @@ import { api } from '@/lib/api';
 import { isPrivateGameQuotaError, PRIVATE_GAMES_FULL_MESSAGE } from '@/lib/library/add-game-errors';
 import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 
+// #5436: no «Salta PDF →» here. It closed the wizard without creating the game, and the game's name is known only
+// after the creation, so it said «Gioco "null" aggiunto». The PDF is skipped from the PDF step, after the game exists.
 interface GameCreationStepProps {
   pdfFileName?: string | null; // Optional for user wizard
-  allowSkipPdf?: boolean; // Show "Skip PDF" button for user wizard
   onComplete: (gameId: string, gameName: string) => void;
-  onSkipPdf?: () => void; // Callback for skip PDF button
   onBack: () => void;
 }
 
 type ImageInputMode = 'url' | 'upload';
 
-export function GameCreationStep({
-  pdfFileName,
-  allowSkipPdf = false,
-  onComplete,
-  onSkipPdf,
-  onBack,
-}: GameCreationStepProps) {
+export function GameCreationStep({ pdfFileName, onComplete, onBack }: GameCreationStepProps) {
   const [gameName, setGameName] = useState('');
   const [publisher, setPublisher] = useState('');
   const [yearPublished, setYearPublished] = useState<number | undefined>();
@@ -227,18 +221,13 @@ export function GameCreationStep({
           (#2943), never from a user-supplied URL/upload (BGG freeze #2123 / ADR-059). */}
 
       {/* Actions */}
-      {/* Wraps on a phone: [← Indietro] [Salta PDF →] [Crea e Continua →] is 512px wide, and the page clips sideways
+      {/* Wraps on a phone: with «Salta PDF →» (gone in #5436) the row was 512px wide, and the page clips sideways
           overflow, so the primary button used to sit mostly off screen. */}
       <div className="flex flex-wrap justify-between gap-3">
         <Button variant="outline" onClick={onBack} disabled={creating}>
           ← Indietro
         </Button>
         <div className="flex flex-wrap gap-2">
-          {allowSkipPdf && onSkipPdf && (
-            <Button variant="outline" onClick={onSkipPdf} disabled={creating}>
-              Salta PDF →
-            </Button>
-          )}
           <Button
             onClick={handleCreate}
             disabled={!gameName.trim() || creating}
@@ -249,10 +238,8 @@ export function GameCreationStep({
                 <Spinner size="sm" className="mr-2" />
                 Creazione...
               </>
-            ) : allowSkipPdf ? (
-              'Crea e Continua →'
             ) : (
-              'Crea Gioco →'
+              'Crea e Continua →'
             )}
           </Button>
         </div>

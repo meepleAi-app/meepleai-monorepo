@@ -132,16 +132,6 @@ export function UserWizardClient({
     [compactMode, onComplete, router]
   );
 
-  // Step 1: Skip PDF (go directly to complete)
-  const handleSkipPdf = useCallback(() => {
-    toast.success(`Gioco "${state.gameName}" aggiunto alla tua libreria!`);
-    if (onComplete) {
-      onComplete();
-    } else {
-      router.push('/library/private');
-    }
-  }, [onComplete, router, state.gameName]);
-
   // Step 2: PDF uploaded
   // Issue #5217: For catalog games (startAtPdf=true) the backend endpoint now supports shared
   // catalog game IDs via the library membership check. Show PdfProcessingStatus so the user
@@ -270,9 +260,7 @@ export function UserWizardClient({
           {state.currentStep === 'game' && (
             <GameCreationStep
               pdfFileName={null}
-              allowSkipPdf={true}
               onComplete={handleGameCreated}
-              onSkipPdf={handleSkipPdf}
               onBack={onCancel ?? (() => router.push('/library/private'))}
             />
           )}

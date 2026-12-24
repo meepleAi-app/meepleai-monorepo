@@ -2426,7 +2426,7 @@ Un salto per l'override non è un guasto: non apre il circuito, non passa dal te
 **Cosa non copre**:
 
 - l'orchestration-service (Python) chiama OpenRouter da sé (`apps/orchestration-service/src/application/`) e non legge l'override;
-- gli embedding non passano dal gateway. Il provider lo sceglie `Embedding:Provider` (`Embedding__Provider`), non `EMBEDDING_PROVIDER`, che serve solo al log d'avvio e al pannello: con `External`, quello dei file compose, vanno all'embedding-service locale, ma un provider OpenRouter o HuggingFace resterebbe fuori;
+- gli embedding non passano dal gateway, ma dal #5469 non escono dalla rete: i provider rimasti sono `External` (l'embedding-service, quello dei file compose), `OllamaNomic` e `OllamaMxbai`. Il provider lo sceglie `Embedding:Provider` (`Embedding__Provider`), non `EMBEDDING_PROVIDER`, che serve solo al log d'avvio e al pannello;
 - un modello cloud di Ollama (tag che finisce in `-cloud`, come `gpt-oss:120b-cloud`, o il tag nudo `:cloud`) passa, perché il client Ollama è locale ma Ollama inoltra quel testo al suo servizio cloud. Con l'override attivo, il modello di default di Ollama e le riserve dei profili devono essere modelli scaricati in locale.
 
 - le chiamate di servizio che non portano contenuti continuano a usare le chiavi: le sonde di salute (`ProviderHealthCheckService`), le quote e il saldo (`OpenRouterUsageService`, i provider di quota di OpenRouter e DeepSeek) e il controllo dei modelli disponibili (`ModelAvailabilityCheckJob`). Con una chiave forse compromessa l'override ferma i prompt, ma la chiave va comunque revocata.

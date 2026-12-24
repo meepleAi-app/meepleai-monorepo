@@ -55,21 +55,6 @@ internal sealed class EmbeddingConfiguration
     public string OllamaUrl { get; set; } = "http://localhost:11434";
 
     /// <summary>
-    /// OpenRouter API key (required for OpenRouter providers)
-    /// </summary>
-    public string? OpenRouterApiKey { get; set; }
-
-    /// <summary>
-    /// HuggingFace API endpoint (for BGE-M3)
-    /// </summary>
-    public string? HuggingFaceEndpoint { get; set; }
-
-    /// <summary>
-    /// HuggingFace API key (optional, for rate limits)
-    /// </summary>
-    public string? HuggingFaceApiKey { get; set; }
-
-    /// <summary>
     /// Override dimensions (uses model default if not set)
     /// </summary>
     public int? Dimensions { get; set; }
@@ -84,6 +69,13 @@ internal sealed class EmbeddingConfiguration
     /// Default: http://embedding-service:8000
     /// </summary>
     public string? LocalServiceUrl { get; set; }
+
+    /// <summary>
+    /// #5469: whether <see cref="Provider"/> and <see cref="FallbackProvider"/> are members of
+    /// <see cref="EmbeddingProviderType"/>. The binder accepts any number, also the number of a removed provider.
+    /// </summary>
+    public bool HasKnownProviders() =>
+        Enum.IsDefined(Provider) && (FallbackProvider is null || Enum.IsDefined(FallbackProvider.Value));
 
     /// <summary>
     /// Get effective dimensions for the configured provider
@@ -104,25 +96,10 @@ internal sealed class EmbeddingConfiguration
     {
         var errors = new List<string>();
 
-        // OpenRouter requires API key
-        if ((Provider == EmbeddingProviderType.OpenRouterLarge || Provider == EmbeddingProviderType.OpenRouterSmall)
-            && string.IsNullOrWhiteSpace(OpenRouterApiKey))
-        {
-            errors.Add("OpenRouter provider requires OpenRouterApiKey to be configured");
-        }
-
         // Fallback provider should be different from primary
         if (FallbackProvider.HasValue && FallbackProvider.Value == Provider)
         {
             errors.Add("FallbackProvider must be different from primary Provider");
-        }
-
-        // Fallback OpenRouter also needs API key
-        if (EnableFallback && FallbackProvider.HasValue
-            && (FallbackProvider.Value == EmbeddingProviderType.OpenRouterLarge || FallbackProvider.Value == EmbeddingProviderType.OpenRouterSmall)
-            && string.IsNullOrWhiteSpace(OpenRouterApiKey))
-        {
-            errors.Add("OpenRouter fallback provider requires OpenRouterApiKey to be configured");
         }
 
         return errors;

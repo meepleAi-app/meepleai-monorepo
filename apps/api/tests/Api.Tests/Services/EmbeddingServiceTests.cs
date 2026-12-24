@@ -34,7 +34,7 @@ public sealed class EmbeddingServiceTests
 
         _config = new EmbeddingConfiguration
         {
-            Provider = EmbeddingProviderType.HuggingFaceBgeM3,
+            Provider = EmbeddingProviderType.External,
             EnableFallback = true
         };
 
@@ -48,13 +48,13 @@ public sealed class EmbeddingServiceTests
             .Returns(_fallbackProviderMock.Object);
 
         // Setup provider properties
-        _primaryProviderMock.Setup(x => x.ProviderName).Returns("HuggingFace");
-        _primaryProviderMock.Setup(x => x.ModelName).Returns("bge-m3");
+        _primaryProviderMock.Setup(x => x.ProviderName).Returns("External");
+        _primaryProviderMock.Setup(x => x.ModelName).Returns("multilingual-e5-large");
         _primaryProviderMock.Setup(x => x.Dimensions).Returns(1024);
 
-        _fallbackProviderMock.Setup(x => x.ProviderName).Returns("OpenRouter");
-        _fallbackProviderMock.Setup(x => x.ModelName).Returns("text-embedding-ada-002");
-        _fallbackProviderMock.Setup(x => x.Dimensions).Returns(1536);
+        _fallbackProviderMock.Setup(x => x.ProviderName).Returns("Ollama");
+        _fallbackProviderMock.Setup(x => x.ModelName).Returns("nomic-embed-text");
+        _fallbackProviderMock.Setup(x => x.Dimensions).Returns(768);
 
         // Moq does not call default interface implementations — set up 3-param language overload explicitly
         _primaryProviderMock
@@ -98,7 +98,7 @@ public sealed class EmbeddingServiceTests
         var modelName = _service.GetModelName();
 
         // Assert
-        modelName.Should().Be("huggingface/bge-m3");
+        modelName.Should().Be("external/multilingual-e5-large");
     }
 
     #endregion
@@ -163,7 +163,7 @@ public sealed class EmbeddingServiceTests
     {
         // Arrange
         var texts = new List<string> { "test text" };
-        var expectedEmbedding = new List<float[]> { new float[1536] };
+        var expectedEmbedding = new List<float[]> { new float[768] };
 
         _primaryProviderMock
             .Setup(x => x.GenerateBatchEmbeddingsAsync(texts, It.IsAny<CancellationToken>()))
@@ -239,7 +239,7 @@ public sealed class EmbeddingServiceTests
         var texts = new List<string> { "test text" };
         var configNoFallback = new EmbeddingConfiguration
         {
-            Provider = EmbeddingProviderType.HuggingFaceBgeM3,
+            Provider = EmbeddingProviderType.External,
             EnableFallback = false
         };
 

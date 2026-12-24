@@ -453,22 +453,6 @@ internal static class InfrastructureServiceExtensions
             EnableMultipleHttp2Connections = true
         });
 
-        // ADR-016 Phase 2: HuggingFace embedding client
-        services.AddHttpClient("HuggingFace", client =>
-        {
-            // Base address will be set by HuggingFaceEmbeddingProvider based on config
-            var timeoutSeconds = configuration.GetValue<int>("Embedding:TimeoutSeconds", 60);
-            client.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
-        })
-        .AddServiceCallLogging("HuggingFace")
-        .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-            MaxConnectionsPerServer = 10,
-            EnableMultipleHttp2Connections = true
-        });
-
         // External embedding service client (Python microservice)
         services.AddHttpClient("EmbeddingService", client =>
         {

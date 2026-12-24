@@ -12,7 +12,7 @@ internal sealed class CircuitBreakerRegistrationService : IHostedService
 
     private static readonly string[] ServiceNames =
     [
-        "OpenRouter", "Ollama", "EmbeddingService", "HuggingFace",
+        "OpenRouter", "Ollama", "EmbeddingService",
         "BggApi", "Infisical", "OrchestrationService",
         "UnstructuredService", "SmolDoclingService"
     ];

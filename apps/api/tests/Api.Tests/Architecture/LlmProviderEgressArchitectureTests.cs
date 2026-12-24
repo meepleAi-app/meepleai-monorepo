@@ -25,11 +25,18 @@ namespace Api.Tests.Architecture;
 /// provider o dalla factory) può chiamare un provider senza nominare né host né endpoint, perché la
 /// richiesta HTTP la fa il client.
 /// </para>
+/// <para>
+/// #5469 aggiunge una quarta regola: chi crea il client HTTP nominato di un provider
+/// (<c>CreateClient("OpenRouter")</c>) ha la base URL e la chiave del provider, e può mandargli testo a un endpoint che
+/// le regole sopra non conoscono. Così <c>OpenRouterEmbeddingProvider</c> mandava i chunk dei PDF e le domande degli
+/// utenti a <c>embeddings</c>, senza rimozione dei dati personali, e nessuna regola lo vedeva.
+/// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "Architecture")]
 [Trait("Issue", "4165")]
 [Trait("Issue", "4179")]
+[Trait("Issue", "5469")]
 public sealed class LlmProviderEgressArchitectureTests
 {
     private const string GatewayDirectory = "Services/LlmClients/";
@@ -56,7 +63,8 @@ public sealed class LlmProviderEgressArchitectureTests
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Extensions/InfrastructureServiceExtensions.cs"] =
-                "base URL del client nominato «OpenRouter» usato dal gateway e delle sonde /v1/models (#936)",
+                "base URL del client nominato «OpenRouter» e delle sonde /v1/models (#936); chi crea il client è "
+                + "elencato in DeclaredNamedClientReferences",
             ["BoundedContexts/Administration/Infrastructure/External/OpenRouterService.cs"] =
                 "auth/key: limite e consumo della chiave, nessuna generazione",
             ["Services/Providers/Quota/OpenRouterQuotaProvider.cs"] =
@@ -95,6 +103,58 @@ public sealed class LlmProviderEgressArchitectureTests
             ["Routing/LlmEndpoints.cs"] =
                 "GET /llm/providers elenca i nomi dei provider, nessuna generazione",
         };
+
+    /// <summary>La creazione dei client HTTP nominati dei provider, registrati in <c>InfrastructureServiceExtensions</c>.</summary>
+    /// <remarks>
+    /// Il gate cerca il nome scritto per esteso. Un nome passato con una costante (<c>CreateClient(ClientName)</c>) gli
+    /// sfugge: è un limite dichiarato, come quello delle altre regole sugli host scritti per esteso.
+    /// </remarks>
+    private static readonly string[] NamedProviderClients =
+    [
+        "CreateClient(\"OpenRouter\")",
+        "CreateClient(\"DeepSeek\")",
+        "CreateClient(\"HuggingFace\")",
+    ];
+
+    /// <summary>
+    /// File fuori dal gateway che creano il client HTTP nominato di un provider, con il motivo. Nessuno manda testo:
+    /// leggono i modelli, il consumo della chiave o la raggiungibilità.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> DeclaredNamedClientReferences =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["BoundedContexts/KnowledgeBase/Application/Services/OpenRouterUsageService.cs"] =
+                "auth/key: consumo e limite della chiave, nessun testo",
+            ["BoundedContexts/KnowledgeBase/Infrastructure/Scheduling/ModelAvailabilityCheckJob.cs"] =
+                "GET models: i modelli disponibili, nessun testo",
+            ["Infrastructure/Health/Checks/OpenRouterHealthCheck.cs"] =
+                "GET api/v1/models: la sonda di salute, nessun testo",
+        };
+
+    [Fact]
+    public void NamedProviderClients_AreCreatedOnlyByTheGatewayOrByDeclaredFiles()
+    {
+        var undeclared = FilesOutsideGatewayContaining(NamedProviderClients)
+            .Where(path => !DeclaredNamedClientReferences.ContainsKey(path))
+            .ToList();
+
+        undeclared.Should().BeEmpty(
+            "chi crea il client HTTP nominato di un provider può mandargli testo fuori dal gateway, dalla rimozione dei "
+            + "dati personali e dal registro costi (#5469): usa ILlmService, oppure dichiara il file in "
+            + "DeclaredNamedClientReferences con il motivo per cui non manda testo. Non dichiarati: "
+            + string.Join(", ", undeclared));
+    }
+
+    /// <summary>Tiene la lista onesta, come <see cref="DeclaredHostReferences_AreStillNeeded"/>.</summary>
+    [Fact]
+    public void DeclaredNamedClientReferences_AreStillNeeded()
+    {
+        var withNamedClients = FilesOutsideGatewayContaining(NamedProviderClients).ToHashSet(StringComparer.Ordinal);
+
+        var stale = DeclaredNamedClientReferences.Keys.Where(path => !withNamedClients.Contains(path)).ToList();
+
+        stale.Should().BeEmpty("questi file non creano più il client nominato di un provider: rimuovili");
+    }
 
     [Fact]
     public void LlmClients_AreReachedOnlyByTheGatewayOrByDeclaredFiles()

@@ -4,46 +4,34 @@
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.EmbeddingProviders;
 
 /// <summary>
-/// Supported embedding provider types per ADR-016 Phase 2.
+/// Supported embedding provider types per ADR-016 Phase 2. All of them are local (#5469).
 /// </summary>
+/// <remarks>
+/// #5469 removed the external providers (<c>OpenRouterLarge</c> = 0, <c>OpenRouterSmall</c> = 1, <c>HuggingFaceBgeM3</c>
+/// = 4). The numbers of the members left are fixed, so that a configuration that writes the provider as a number keeps
+/// the same provider, and the numbers of the removed ones are never reused: <c>Embedding:Provider</c> is validated at
+/// startup, and a number that no member carries stops it.
+/// </remarks>
 public enum EmbeddingProviderType
 {
-    /// <summary>
-    /// OpenRouter with text-embedding-3-large (3072 dimensions, 8K context)
-    /// Production use, $0.13/M tokens
-    /// </summary>
-    OpenRouterLarge,
-
-    /// <summary>
-    /// OpenRouter with text-embedding-3-small (1536 dimensions, 8K context)
-    /// Budget option, $0.02/M tokens
-    /// </summary>
-    OpenRouterSmall,
-
     /// <summary>
     /// Ollama with nomic-embed-text (768 dimensions, 8K context)
     /// Local development, free
     /// </summary>
-    OllamaNomic,
+    OllamaNomic = 2,
 
     /// <summary>
     /// Ollama with mxbai-embed-large (1024 dimensions, 512 context)
     /// Fallback option, free
     /// </summary>
-    OllamaMxbai,
-
-    /// <summary>
-    /// HuggingFace with BGE-M3 (1024 dimensions, 8K context)
-    /// Multilingual support, free
-    /// </summary>
-    HuggingFaceBgeM3,
+    OllamaMxbai = 3,
 
     /// <summary>
     /// External embedding service (Python microservice)
     /// Offloads embedding generation to avoid OOM in API container
     /// Model: intfloat/multilingual-e5-large (1024 dimensions)
     /// </summary>
-    External
+    External = 5,
 }
 
 /// <summary>
@@ -56,11 +44,8 @@ public static class EmbeddingProviderTypeExtensions
     /// </summary>
     public static string GetModelName(this EmbeddingProviderType type) => type switch
     {
-        EmbeddingProviderType.OpenRouterLarge => "text-embedding-3-large",
-        EmbeddingProviderType.OpenRouterSmall => "text-embedding-3-small",
         EmbeddingProviderType.OllamaNomic => "nomic-embed-text",
         EmbeddingProviderType.OllamaMxbai => "mxbai-embed-large",
-        EmbeddingProviderType.HuggingFaceBgeM3 => "BAAI/bge-m3",
         EmbeddingProviderType.External => "intfloat/multilingual-e5-base",
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown provider type")
     };
@@ -70,11 +55,8 @@ public static class EmbeddingProviderTypeExtensions
     /// </summary>
     public static int GetDimensions(this EmbeddingProviderType type) => type switch
     {
-        EmbeddingProviderType.OpenRouterLarge => 3072,
-        EmbeddingProviderType.OpenRouterSmall => 1536,
         EmbeddingProviderType.OllamaNomic => 768,
         EmbeddingProviderType.OllamaMxbai => 1024,
-        EmbeddingProviderType.HuggingFaceBgeM3 => 1024,
         EmbeddingProviderType.External => 768,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown provider type")
     };
@@ -84,11 +66,8 @@ public static class EmbeddingProviderTypeExtensions
     /// </summary>
     public static int GetMaxContextTokens(this EmbeddingProviderType type) => type switch
     {
-        EmbeddingProviderType.OpenRouterLarge => 8191,
-        EmbeddingProviderType.OpenRouterSmall => 8191,
         EmbeddingProviderType.OllamaNomic => 8192,
         EmbeddingProviderType.OllamaMxbai => 512,
-        EmbeddingProviderType.HuggingFaceBgeM3 => 8192,
         EmbeddingProviderType.External => 8192,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown provider type")
     };
@@ -103,11 +82,8 @@ public static class EmbeddingProviderTypeExtensions
 
         return value.ToUpperInvariant() switch
         {
-            "OPENROUTERLARGE" or "OPENROUTER_LARGE" or "OPENROUTER-LARGE" => EmbeddingProviderType.OpenRouterLarge,
-            "OPENROUTERSMALL" or "OPENROUTER_SMALL" or "OPENROUTER-SMALL" => EmbeddingProviderType.OpenRouterSmall,
             "OLLAMANOMIC" or "OLLAMA_NOMIC" or "OLLAMA-NOMIC" or "OLLAMA" => EmbeddingProviderType.OllamaNomic,
             "OLLAMAMXBAI" or "OLLAMA_MXBAI" or "OLLAMA-MXBAI" => EmbeddingProviderType.OllamaMxbai,
-            "HUGGINGFACEBGEM3" or "HUGGINGFACE_BGE_M3" or "HUGGINGFACE-BGE-M3" or "BGE-M3" or "BGEM3" => EmbeddingProviderType.HuggingFaceBgeM3,
             "EXTERNAL" or "EXTERNAL_SERVICE" or "PYTHON_SERVICE" => EmbeddingProviderType.External,
             _ => null
         };

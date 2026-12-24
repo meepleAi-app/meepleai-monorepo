@@ -1,5 +1,7 @@
+using Api.BoundedContexts.Administration.Infrastructure.Services;
 using Api.Tests.Constants;
 using FluentAssertions;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.Architecture;
@@ -28,6 +30,7 @@ namespace Api.Tests.Architecture;
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "Architecture")]
 [Trait("Issue", "3495")]
+[Trait("Issue", "5469")]
 public sealed class EgressHttpClientPinArchitectureTests
 {
     /// <summary>
@@ -64,7 +67,6 @@ public sealed class EgressHttpClientPinArchitectureTests
         ["ai-ollama"] = "health probe for the same self-hosted Ollama runtime",
         ["OpenRouter"] = "SaaS gateway on a hardcoded public endpoint; no user/DB input reaches the URL",
         ["OpenRouterService"] = "same hardcoded OpenRouter endpoint (typed admin client)",
-        ["HuggingFace"] = "SaaS inference endpoint from static configuration; no user input in the URL",
         ["ResendClient"] = "Resend SaaS SDK endpoint, static configuration",
         ["Infisical"] = "secrets backend from static configuration",
         ["EmbeddingService"] = "internal Python microservice (compose network)",
@@ -111,6 +113,43 @@ public sealed class EgressHttpClientPinArchitectureTests
             + "MustBePinned and call ConfigureSsrfPin if it dials the public internet, or to Exempt "
             + "with the reason it targets internal/trusted infrastructure. Unclassified:\n"
             + string.Join('\n', unclassified));
+    }
+
+    /// <summary>
+    /// #5469: keeps both buckets honest. An entry whose registration is gone would classify, unseen, a future client
+    /// that reuses the name: the HuggingFace exemption outlived the provider it was written for.
+    /// </summary>
+    [Fact]
+    public void EveryClassifiedName_IsStillRegistered()
+    {
+        var registered = ScanRegistrations().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+
+        var stale = MustBePinned.Keys.Concat(Exempt.Keys)
+            .Where(name => !registered.Contains(name))
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        stale.Should().BeEmpty("these names are no longer registered with AddHttpClient: remove them. Stale:\n"
+            + string.Join('\n', stale));
+    }
+
+    /// <summary>
+    /// #5469: the admin panel lists a circuit for every name <see cref="CircuitBreakerRegistrationService"/> registers,
+    /// and each circuit is the policy of an HTTP client of the same name. A name without a client is a row that never
+    /// moves: the HuggingFace one outlived its client.
+    /// </summary>
+    [Fact]
+    public async Task EveryCircuitRegisteredAtStartup_IsAnHttpClient()
+    {
+        var names = new List<string>();
+        var tracker = new Mock<ICircuitBreakerStateTracker>();
+        tracker.Setup(t => t.RegisterService(It.IsAny<string>())).Callback<string>(names.Add);
+
+        await new CircuitBreakerRegistrationService(tracker.Object).StartAsync(TestContext.Current.CancellationToken);
+
+        var registered = ScanRegistrations().Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
+        names.Should().NotBeEmpty().And.OnlyContain(name => registered.Contains(name),
+            "every circuit shown at startup must belong to a registered HTTP client");
     }
 
     [Fact]

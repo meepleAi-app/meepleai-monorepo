@@ -2986,6 +2986,65 @@ describe('SessionLiveView — #4763: the creator controls the live game', () => 
 
     expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
   });
+
+  // #5592: the event names one cell. The totals of the roster and the score sheet are the session's, and on the
+  // devices that did not write, nothing else would reread it before the 30 s `staleTime`.
+  function scoreEvent(playerId: string, value: number) {
+    return {
+      type: 'session:score',
+      sessionId: 'session-abc-123',
+      participantId: playerId,
+      score: value,
+      updatedBy: playerId,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  function rerenderWithEvents(
+    rerender: (ui: ReactElement) => void,
+    events: ReadonlyArray<unknown>
+  ): void {
+    useSessionLiveStreamMock.mockReturnValue({
+      ...mockLiveStreamResult,
+      events: events as unknown as UseSessionLiveStreamResult['events'],
+    });
+    rerender(
+      <IntlProvider locale="it" messages={MESSAGES}>
+        <SessionLiveView />
+      </IntlProvider>
+    );
+  }
+
+  it('a score written on another device refetches the session, once per score', () => {
+    const first = scoreEvent('player-order-0', 10);
+    const { rerender } = mountWith(RUNNING_DTO, SEAT_HOST_ID);
+    expect(refetchLiveSessionMock).not.toHaveBeenCalled();
+
+    rerenderWithEvents(rerender, [first]);
+    expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
+
+    // The same events again: nothing new arrived.
+    rerenderWithEvents(rerender, [first]);
+    expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
+
+    rerenderWithEvents(rerender, [first, scoreEvent('player-order-1', 4)]);
+    expect(refetchLiveSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('an event that is not a score does not refetch the session', () => {
+    const turn = {
+      type: 'session:turn',
+      sessionId: 'session-abc-123',
+      turnNumber: 2,
+      activePlayerId: 'player-order-1',
+      timestamp: new Date().toISOString(),
+    };
+    const { rerender } = mountWith(RUNNING_DTO, SEAT_HOST_ID);
+
+    rerenderWithEvents(rerender, [turn]);
+
+    expect(refetchLiveSessionMock).not.toHaveBeenCalled();
+  });
 });
 
 // #4780: «Termina partita» completed the game, but its best-effort follow-up did not reach the night: the night

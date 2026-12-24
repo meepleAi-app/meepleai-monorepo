@@ -7,6 +7,7 @@
  * - Player-leave marks offline (does NOT remove player)
  * - Heartbeat is a no-op
  * - Multiple sequential events accumulate correctly
+ * - #5592: a session:score carries one cell, so the roster keeps the backend's totalScore
  *
  * Foundation schema (Issue #746): SessionEvent is flat-field, NO id/payload wrapper.
  * Idempotency (dedup by SSE envelope ID) is handled by useSessionLiveStream, not here.
@@ -150,11 +151,37 @@ describe('composeSessionLiveState — initial DTO → base state', () => {
 // session:score
 // ============================================================================
 
+// #5592: the event says which cell was written and its value, not the player's total. The total is the
+// backend's (ADR-089): the roster keeps the DTO's `totalScore`, and the view refetches the session on the event.
 describe('composeSessionLiveState — session:score', () => {
-  it('updates correct player score', () => {
-    const state = composeSessionLiveState(BASE_SESSION, [makeScoreEvent('p-alice', 99)]);
-    const alice = state.players.find(p => p.id === 'p-alice');
-    expect(alice?.score).toBe(99);
+  it('the cell the backend sends does not become the total: Marco has 50, not the 10 just written', () => {
+    // The payload `LiveSessionStreamForwarder` broadcasts, through the real parser.
+    const event = parseSseEvent(
+      'session:score',
+      JSON.stringify({ playerId: 'p-alice', round: 3, dimension: 'punti', value: 10 }),
+      'sess-1'
+    );
+    expect(event?.type).toBe('session:score');
+
+    const state = composeSessionLiveState(
+      { ...BASE_SESSION, players: [{ ...PLAYER_ALICE, totalScore: 50 }, PLAYER_BOB] },
+      [event!]
+    );
+
+    expect(state.players.find(p => p.id === 'p-alice')?.score).toBe(50);
+  });
+
+  it('a refetched session is not overwritten by the events already received', () => {
+    const events = [makeScoreEvent('p-alice', 20), makeScoreEvent('p-alice', 35)];
+
+    const before = composeSessionLiveState(BASE_SESSION, events);
+    const refetched = composeSessionLiveState(
+      { ...BASE_SESSION, players: [{ ...PLAYER_ALICE, totalScore: 65 }, PLAYER_BOB] },
+      events
+    );
+
+    expect(before.players.find(p => p.id === 'p-alice')?.score).toBe(10);
+    expect(refetched.players.find(p => p.id === 'p-alice')?.score).toBe(65);
   });
 
   it('does not affect other players', () => {
@@ -166,14 +193,6 @@ describe('composeSessionLiveState — session:score', () => {
   it('handles unknown participantId gracefully (no crash, no new player)', () => {
     const state = composeSessionLiveState(BASE_SESSION, [makeScoreEvent('p-unknown', 1)]);
     expect(state.players).toHaveLength(2); // no new player added
-  });
-
-  it('multiple score events accumulate correctly', () => {
-    const state = composeSessionLiveState(BASE_SESSION, [
-      makeScoreEvent('p-alice', 20),
-      makeScoreEvent('p-alice', 35), // last wins
-    ]);
-    expect(state.players.find(p => p.id === 'p-alice')?.score).toBe(35);
   });
 });
 
@@ -698,11 +717,18 @@ describe('composeSessionLiveState — heartbeat', () => {
 // Multi-event sequences
 // ============================================================================
 
+function makeTurnEvent(
+  turnNumber: number,
+  activePlayerId: string
+): Extract<SessionEvent, { type: 'session:turn' }> {
+  return { type: 'session:turn', sessionId: 'sess-1', turnNumber, activePlayerId, timestamp: TS };
+}
+
 describe('composeSessionLiveState — multi-event sequences', () => {
   it('applies multiple events in order', () => {
     const events: SessionEvent[] = [
       makeScoreEvent('p-alice', 20),
-      makeScoreEvent('p-bob', 15),
+      makeTurnEvent(4, 'p-bob'),
       {
         type: 'session:chat',
         sessionId: 'sess-1',
@@ -714,17 +740,20 @@ describe('composeSessionLiveState — multi-event sequences', () => {
       },
     ];
     const state = composeSessionLiveState(BASE_SESSION, events);
-    expect(state.players.find(p => p.id === 'p-alice')?.score).toBe(20);
-    expect(state.players.find(p => p.id === 'p-bob')?.score).toBe(15);
+    // #5592: the score event leaves the totals of the DTO.
+    expect(state.players.find(p => p.id === 'p-alice')?.score).toBe(10);
+    expect(state.players.find(p => p.id === 'p-bob')?.score).toBe(5);
+    expect(state.activePlayerId).toBe('p-bob');
     expect(state.actionLog).toHaveLength(1);
   });
 
   it('applies events in provided order (reducer assumes pre-sorted input)', () => {
-    // Score update 1 → 2: final score should be 2
+    // Turn 1 → 2: the last one wins
     const state = composeSessionLiveState(BASE_SESSION, [
-      makeScoreEvent('p-alice', 1),
-      makeScoreEvent('p-alice', 2),
+      makeTurnEvent(1, 'p-alice'),
+      makeTurnEvent(2, 'p-bob'),
     ]);
-    expect(state.players.find(p => p.id === 'p-alice')?.score).toBe(2);
+    expect(state.currentTurn).toBe(2);
+    expect(state.activePlayerId).toBe('p-bob');
   });
 });

@@ -34,6 +34,9 @@
  * 2. session:player-join — role defaults to 'Player' (see parse-sse-event.ts).
  * 3. session:endgame — finalScores normalized in parse-sse-event.ts from BE FinalRanks dict.
  * 4. session:tool-execution — BE has CoinFlipped/WheelSpun events not in FE 'dice'|'timer'|'card' enum.
+ * 5. session:score — leaves the state as it is (#5592). The event names one cell (player, round,
+ *    dimension, value), not the player's total, and the total is the backend's (ADR-089): the
+ *    players keep the DTO's `totalScore`, and SessionLiveView refetches the session on the event.
  */
 
 import type { Citation } from '@/lib/api/schemas/streaming.schemas';
@@ -173,16 +176,6 @@ function toBaseState(initial: InitialSessionData): SessionLiveState {
 // Event reducers (one per SSE event type)
 // ============================================================================
 
-function applyScore(
-  state: SessionLiveState,
-  event: Extract<SessionEvent, { type: 'session:score' }>
-): SessionLiveState {
-  const players = state.players.map(p =>
-    p.id === event.participantId ? { ...p, score: event.score } : p
-  );
-  return { ...state, players };
-}
-
 function applyTurn(
   state: SessionLiveState,
   event: Extract<SessionEvent, { type: 'session:turn' }>
@@ -320,7 +313,9 @@ function applyDiary(
 function applyEvent(state: SessionLiveState, event: SessionEvent): SessionLiveState {
   switch (event.type) {
     case 'session:score':
-      return applyScore(state, event);
+      // #5592: the value of a cell is not a total. Writing it here showed the last cell written
+      // as the player's score, over every refetch of the session.
+      return state;
     case 'session:turn':
       return applyTurn(state, event);
     case 'session:player-join':

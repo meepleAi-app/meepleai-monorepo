@@ -3776,7 +3776,13 @@
           "cellAriaTemplate": "{dimension} for {player}, round {round}",
           "saveError": "Score not saved: try again.",
           "notAnInteger": "The score must be a whole number.",
-          "replaced": "{cell}: set to {after}, replacing {before}"
+          "replaced": "{cell}: set to {after}, replacing {before}",
+          "written": "{cell}: set to {after}",
+          "undo": "Undo",
+          "undoneRestored": "{cell}: back to {before}",
+          "undoneCleared": "{cell}: score removed",
+          "undoChanged": "{cell}: not undone, it changed meanwhile",
+          "undoError": "{cell}: not undone, try again"
         }
       },
       "actionLog": {

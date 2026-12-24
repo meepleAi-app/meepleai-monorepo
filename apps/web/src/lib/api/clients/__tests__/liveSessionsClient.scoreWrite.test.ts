@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpClient } from '../../core/httpClient';
-import { SchemaValidationError } from '../../core/errors';
+import { ConflictError, SchemaValidationError } from '../../core/errors';
 import { createLiveSessionsClient } from '../liveSessionsClient';
 
 const SESSION_ID = '11111111-1111-4111-8111-111111111111';
@@ -77,5 +77,47 @@ describe('liveSessionsClient score writes — #4728', () => {
     await expect(client.recordScore(SESSION_ID, REQUEST)).rejects.toBeInstanceOf(
       SchemaValidationError
     );
+  });
+});
+
+// #4728 fetta 3b: undoing a write names the cell, the value written and the one it replaced, as the
+// write answered them. The backend restores the previous value, or empties the cell for `null`.
+describe('liveSessionsClient.undoScore — #4728', () => {
+  const UNDO = {
+    playerId: REQUEST.playerId,
+    round: 2,
+    dimension: 'punti',
+    writtenValue: 8,
+    previousValue: 5,
+  };
+
+  it('undoes a write with POST on /scores/undo, and the 204 has nothing to read', async () => {
+    const { client, fetchImpl } = clientAnswering(answer(204));
+
+    await expect(client.undoScore(SESSION_ID, UNDO)).resolves.toBeUndefined();
+    expect(sent(fetchImpl)).toEqual({
+      url: `http://localhost/api/v1/live-sessions/${SESSION_ID}/scores/undo`,
+      method: 'POST',
+      body: UNDO,
+    });
+  });
+
+  it('sends a previous value of null: the cell was empty, and undoing empties it', async () => {
+    const { client, fetchImpl } = clientAnswering(answer(204));
+
+    await client.undoScore(SESSION_ID, { ...UNDO, previousValue: null });
+
+    expect((sent(fetchImpl).body as { previousValue: unknown }).previousValue).toBeNull();
+  });
+
+  it('a cell changed meanwhile answers 409 score_changed', async () => {
+    const { client } = clientAnswering(
+      answer(409, { error: 'score_changed', message: 'The score changed' })
+    );
+
+    const failure = await client.undoScore(SESSION_ID, UNDO).catch((err: unknown) => err);
+
+    expect(failure).toBeInstanceOf(ConflictError);
+    expect((failure as ConflictError).code).toBe('score_changed');
   });
 });

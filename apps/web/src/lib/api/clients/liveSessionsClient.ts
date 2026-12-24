@@ -47,6 +47,7 @@ import {
   type RecordScoreRequest,
   LiveSessionScoreWriteSchema,
   type LiveSessionScoreWrite,
+  type UndoScoreRequest,
   type ConfigurePhasesRequest,
   type UpdateNotesRequest,
   LiveSessionDiaryEntryDtoSchema,
@@ -200,6 +201,13 @@ export interface LiveSessionsClient {
    * either way.
    */
   editScore(sessionId: string, request: RecordScoreRequest): Promise<LiveSessionScoreWrite | null>;
+
+  /**
+   * Undo a score write (#4728): the cell goes back to the value the write replaced, or empties when
+   * there was none. Rejects with a `ConflictError` coded `score_changed` when the cell no longer holds
+   * the value written: someone rewrote or undid it meanwhile.
+   */
+  undoScore(sessionId: string, request: UndoScoreRequest): Promise<void>;
 
   // ========== Turns & Phases ==========
 
@@ -547,6 +555,10 @@ export function createLiveSessionsClient({
         LiveSessionScoreWriteSchema
       );
       return written ?? null;
+    },
+
+    async undoScore(sessionId, request) {
+      await httpClient.post(`${BASE}/${encodeURIComponent(sessionId)}/scores/undo`, request);
     },
 
     async updateGameState(sessionId, state) {

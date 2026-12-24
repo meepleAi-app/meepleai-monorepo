@@ -3853,7 +3853,13 @@
           "cellAriaTemplate": "{dimension} di {player}, round {round}",
           "saveError": "Punteggio non salvato: riprova.",
           "notAnInteger": "Il punteggio deve essere un numero intero.",
-          "replaced": "{cell}: scritto {after} al posto di {before}"
+          "replaced": "{cell}: scritto {after} al posto di {before}",
+          "written": "{cell}: scritto {after}",
+          "undo": "Annulla",
+          "undoneRestored": "{cell}: tornato a {before}",
+          "undoneCleared": "{cell}: punteggio tolto",
+          "undoChanged": "{cell}: non annullato, nel frattempo è cambiato",
+          "undoError": "{cell}: non annullato, riprova"
         }
       },
       "actionLog": {

@@ -29,6 +29,7 @@ import type { ParticipantRole } from './participant-role';
  *
  * Backend event record mapping:
  *   'session:score'          → ScoreUpdatedEvent
+ *   'session:score-removed'  → LiveSessionScoreRemovedEvent (#4728: an undo emptied a cell; no value)
  *   'session:turn'           → TurnAdvancedEvent
  *   'session:phase'          → PhaseAdvancedEvent (T5 SP2 #2561: {turnIndex, newPhaseIndex, phaseName, totalPhases})
  *   'session:player-join'    → ParticipantJoinedEvent
@@ -44,6 +45,7 @@ import type { ParticipantRole } from './participant-role';
  */
 export type SessionEventType =
   | 'session:score'
+  | 'session:score-removed'
   | 'session:turn'
   | 'session:phase'
   | 'session:player-join'
@@ -64,6 +66,7 @@ export type SessionEventType =
  */
 export const SESSION_EVENT_TYPES: ReadonlyArray<SessionEventType> = [
   'session:score',
+  'session:score-removed',
   'session:turn',
   'session:phase',
   'session:player-join',
@@ -92,6 +95,18 @@ export type SessionEvent =
       participantId: string;
       score: number;
       updatedBy: string;
+      timestamp: string;
+    }
+  | {
+      /**
+       * An undo emptied a cell of the session's `RoundScores` (#4728). Unlike `session:score` it
+       * carries no value: there is none left. `participantId` is the player of the cell.
+       */
+      type: 'session:score-removed';
+      sessionId: string;
+      participantId: string;
+      round: number;
+      dimension: string;
       timestamp: string;
     }
   | {

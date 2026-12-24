@@ -411,6 +411,8 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       await writeHandled('punti di Giulia, round 2', '');
       expect(recordMock).toHaveBeenCalledTimes(1);
       expect(toastSuccessMock).not.toHaveBeenCalled();
+      // The score is saved: «non salvato» would be a lie.
+      expect(toastErrorMock).not.toHaveBeenCalled();
     });
 
     it('rewriting the value the cell already held says nothing', async () => {
@@ -421,6 +423,7 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       await writeHandled('punti di Marco, round 2', '10');
       expect(recordMock).toHaveBeenCalledTimes(1);
       expect(toastSuccessMock).not.toHaveBeenCalled();
+      expect(toastErrorMock).not.toHaveBeenCalled();
     });
 
     it('a failed write says only that it failed', async () => {

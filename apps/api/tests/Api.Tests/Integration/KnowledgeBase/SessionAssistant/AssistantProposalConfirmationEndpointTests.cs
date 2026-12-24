@@ -145,6 +145,7 @@ public sealed class AssistantProposalConfirmationEndpointTests(SessionAssistantH
         var proposal = Json(body);
         proposal.GetProperty("status").GetString().Should().Be("Accepted");
         proposal.GetProperty("cellValueBefore").GetInt32().Should().Be(7);
+        proposal.GetProperty("cellWasEmpty").GetBoolean().Should().BeFalse();
         proposal.GetProperty("resultingValue").GetInt32().Should().Be(12);
         (await MarcoFirstRoundAsync()).Should().Be(12, "RecordScore sostituisce la cella: 7 più l'incremento");
         host.Hub.Count(ScoreConfirmed).Should().Be(1);

@@ -81,9 +81,22 @@ public sealed class AssistantProposalRepositoryIntegrationTests(AssistantProposa
         loaded.Should().NotBeNull();
         loaded!.Status.Should().Be(AssistantProposalStatus.Pending);
         loaded.Payload.Should().Be(new AssistantProposalPayload(Marco, "Marco", "punti", 2, 5));
-        loaded.Expected.Should().Be(new AssistantProposalExpectation(7, null));
+        loaded.Expected.Should().Be(new AssistantProposalExpectation(7, null, CellWasEmpty: false));
         loaded.ConfirmedPayload.Should().BeNull();
         loaded.LiveSessionId.Should().Be(session);
+    }
+
+    /// <summary>#4728: che la cella fosse vuota sopravvive al salvataggio, nel jsonb di <c>expected</c>.</summary>
+    [Fact]
+    public async Task AProposalOnAnEmptyCell_KeepsThatTheCellWasEmpty()
+    {
+        var id = await SaveAsync(AssistantProposal.ForScore(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Marco, "Marco", "punti", 2, 5, null, DateTime.UtcNow));
+
+        await using var scope = host.Factory.Services.CreateAsyncScope();
+        var loaded = await scope.ServiceProvider.GetRequiredService<IAssistantProposalRepository>().GetAsync(id, Ct);
+
+        loaded!.Expected.Should().Be(new AssistantProposalExpectation(0, null, CellWasEmpty: true));
     }
 
     [Fact]

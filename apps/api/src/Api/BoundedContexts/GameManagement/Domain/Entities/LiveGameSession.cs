@@ -713,9 +713,14 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
     // === Scoring ===
 
     /// <summary>
-    /// Records a score for a player in a specific round and dimension.
+    /// Records a score for a player in a specific round and dimension. The cell is replaced, not added to.
     /// </summary>
-    public void RecordScore(
+    /// <returns>
+    /// The value the cell held before this write, or <c>null</c> if it was empty (#4728). It is read on this
+    /// aggregate, under the same match as the replacement, so it is the cell's value at the moment of the
+    /// write; the save with <c>xmin</c> makes the two atomic.
+    /// </returns>
+    public int? RecordScore(
         Guid playerId,
         int round,
         string dimension,
@@ -736,16 +741,19 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         var score = new RoundScore(playerId, round, dimension, value, now, unit);
 
         // Replace existing score for same player/round/dimension
-        _roundScores.RemoveAll(s =>
+        bool IsThisCell(RoundScore s) =>
             s.PlayerId == playerId &&
             s.Round == round &&
-            string.Equals(s.Dimension, dimension, StringComparison.OrdinalIgnoreCase));
+            string.Equals(s.Dimension, dimension, StringComparison.OrdinalIgnoreCase);
+        var previous = _roundScores.FirstOrDefault(IsThisCell);
+        _roundScores.RemoveAll(IsThisCell);
 
         _roundScores.Add(score);
         RecalculatePlayerScores();
         UpdatedAt = now;
 
         AddDomainEvent(new LiveSessionScoreRecordedEvent(Id, playerId, round, dimension, value));
+        return previous?.Value;
     }
 
     // === Turn Management ===

@@ -83,9 +83,9 @@ public sealed class LiveSessionScoringScenarioTests
         var game = await StartWizardGameAsync();
 
         (await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 10))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+            .StatusCode.Should().Be(HttpStatusCode.OK);
         (await RecordAsync(game, HttpMethod.Post, game.GiuliaId, round: 1, value: 30))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+            .StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Ricarica: i totali sono quelli che il backend ha ricalcolato, e Giulia è in testa.
         var reloaded = await ReadPlayersAsync(game);
@@ -127,7 +127,41 @@ public sealed class LiveSessionScoringScenarioTests
         record["Giulia"].Should().Be(30);
     }
 
+    // #4728: la scrittura sostituisce la cella, e la risposta dice che cosa c'era. Il valore di prima
+    // è quello della cella quando la seconda scrittura arriva, non una lettura fatta prima.
+    [Fact(DisplayName = "#4728: due scritture di fila sulla stessa cella, la seconda risponde con il valore della prima")]
+    public async Task TwoWritesInARow_TheSecondAnswersWithTheValueOfTheFirst()
+    {
+        var game = await StartWizardGameAsync();
+
+        var first = await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 10);
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadWriteAsync(first)).Should().Be((10, (int?)null), "the cell was empty");
+
+        var second = await RecordAsync(game, HttpMethod.Put, game.MarcoId, round: 1, value: 12);
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadWriteAsync(second)).Should().Be((12, (int?)10));
+
+        // Un POST su una cella appena scritta (un altro dispositivo, una coda offline) la sostituisce anche lui.
+        var third = await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 15);
+        third.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadWriteAsync(third)).Should().Be((15, (int?)12));
+    }
+
     // ─── Aiuti ──────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Il corpo di una scrittura: il valore scritto e quello sostituito. <c>previousValue</c> c'è sempre,
+    /// e vale <c>null</c> per una cella vuota: <c>GetProperty</c> fallisce se il campo manca.
+    /// </summary>
+    private static async Task<(int Value, int? PreviousValue)> ReadWriteAsync(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestCancellationToken));
+        var previous = json.RootElement.GetProperty("previousValue");
+        return (
+            json.RootElement.GetProperty("value").GetInt32(),
+            previous.ValueKind == JsonValueKind.Null ? null : previous.GetInt32());
+    }
 
     private sealed record WizardGame(
         HttpClient Client, Guid SessionId, Guid GameId, Guid MarcoId, Guid GiuliaId);

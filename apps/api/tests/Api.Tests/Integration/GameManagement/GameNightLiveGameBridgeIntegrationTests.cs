@@ -372,7 +372,7 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
             var scored = await client.PostAsJsonAsync(
                 new Uri($"/api/v1/live-sessions/{liveId}/scores", UriKind.Relative),
                 new { playerId = seats[userId], round = 1, dimension = "points", value });
-            scored.StatusCode.Should().Be(HttpStatusCode.NoContent, "a game started from the night must accept scores at once");
+            scored.StatusCode.Should().Be(HttpStatusCode.OK, "a game started from the night must accept scores at once");
         }
 
         var response = await client.PostAsync(new Uri($"/api/v1/live-sessions/{liveId}/complete", UriKind.Relative), content: null);

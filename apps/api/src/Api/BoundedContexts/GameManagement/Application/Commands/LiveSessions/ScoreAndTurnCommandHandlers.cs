@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
+using Api.BoundedContexts.GameManagement.Application.DTOs.LiveSessions;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
@@ -10,7 +11,7 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 /// Handles recording a new score in a live session.
 /// Issue #4749: CQRS commands for live sessions.
 /// </summary>
-internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLiveSessionScoreCommand>
+internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLiveSessionScoreCommand, LiveSessionScoreWriteDto>
 {
     private readonly ILiveSessionRepository _sessionRepository;
     private readonly TimeProvider _timeProvider;
@@ -26,7 +27,7 @@ internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLive
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
-    public async Task Handle(RecordLiveSessionScoreCommand command, CancellationToken cancellationToken)
+    public async Task<LiveSessionScoreWriteDto> Handle(RecordLiveSessionScoreCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -34,9 +35,10 @@ internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLive
             .ConfigureAwait(false)
             ?? throw new NotFoundException("LiveGameSession", command.SessionId.ToString());
 
-        session.RecordScore(command.PlayerId, command.Round, command.Dimension, command.Value, _timeProvider, command.Unit);
+        var previous = session.RecordScore(command.PlayerId, command.Round, command.Dimension, command.Value, _timeProvider, command.Unit);
         await _sessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new LiveSessionScoreWriteDto(command.Value, previous);
     }
 }
 
@@ -44,7 +46,7 @@ internal class RecordLiveSessionScoreCommandHandler : ICommandHandler<RecordLive
 /// Handles editing an existing score in a live session (upsert behavior).
 /// Issue #4749: CQRS commands for live sessions.
 /// </summary>
-internal class EditLiveSessionScoreCommandHandler : ICommandHandler<EditLiveSessionScoreCommand>
+internal class EditLiveSessionScoreCommandHandler : ICommandHandler<EditLiveSessionScoreCommand, LiveSessionScoreWriteDto>
 {
     private readonly ILiveSessionRepository _sessionRepository;
     private readonly TimeProvider _timeProvider;
@@ -60,7 +62,7 @@ internal class EditLiveSessionScoreCommandHandler : ICommandHandler<EditLiveSess
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
-    public async Task Handle(EditLiveSessionScoreCommand command, CancellationToken cancellationToken)
+    public async Task<LiveSessionScoreWriteDto> Handle(EditLiveSessionScoreCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -68,9 +70,10 @@ internal class EditLiveSessionScoreCommandHandler : ICommandHandler<EditLiveSess
             .ConfigureAwait(false)
             ?? throw new NotFoundException("LiveGameSession", command.SessionId.ToString());
 
-        session.RecordScore(command.PlayerId, command.Round, command.Dimension, command.Value, _timeProvider, command.Unit);
+        var previous = session.RecordScore(command.PlayerId, command.Round, command.Dimension, command.Value, _timeProvider, command.Unit);
         await _sessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        return new LiveSessionScoreWriteDto(command.Value, previous);
     }
 }
 

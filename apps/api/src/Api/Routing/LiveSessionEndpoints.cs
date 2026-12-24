@@ -172,7 +172,7 @@ internal static class LiveSessionEndpoints
         group.MapPost("/live-sessions/{sessionId}/scores", HandleRecordScore)
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
-            .Produces(204)
+            .Produces<LiveSessionScoreWriteDto>(200)
             .Produces(400)
             .Produces(404)
             .WithTags("LiveSessions")
@@ -181,7 +181,7 @@ internal static class LiveSessionEndpoints
         group.MapPut("/live-sessions/{sessionId}/scores", HandleEditScore)
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
-            .Produces(204)
+            .Produces<LiveSessionScoreWriteDto>(200)
             .Produces(400)
             .Produces(404)
             .WithTags("LiveSessions")
@@ -676,8 +676,9 @@ internal static class LiveSessionEndpoints
     {
         var command = new RecordLiveSessionScoreCommand(
             sessionId, request.PlayerId, request.Round, request.Dimension, request.Value, request.Unit);
-        await mediator.Send(command, cancellationToken).ConfigureAwait(false);
-        return Results.NoContent();
+        // #4728: the write answers with the value it replaced, so the score sheet can say what changed.
+        var written = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(written);
     }
 
     private static async Task<IResult> HandleEditScore(
@@ -688,8 +689,9 @@ internal static class LiveSessionEndpoints
     {
         var command = new EditLiveSessionScoreCommand(
             sessionId, request.PlayerId, request.Round, request.Dimension, request.Value, request.Unit);
-        await mediator.Send(command, cancellationToken).ConfigureAwait(false);
-        return Results.NoContent();
+        // #4728: the write answers with the value it replaced, so the score sheet can say what changed.
+        var written = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
+        return Results.Ok(written);
     }
 
     private static async Task<IResult> HandleAdvanceTurn(

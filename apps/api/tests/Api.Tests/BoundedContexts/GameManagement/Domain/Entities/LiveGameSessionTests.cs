@@ -808,6 +808,76 @@ public class LiveGameSessionTests
         player.TotalScore.Should().Be(10);
     }
 
+    // #4728: scrivere una cella la sostituisce, quindi chi scrive deve sapere che cosa c'era.
+
+    [Fact]
+    public void RecordScore_EmptyCell_ReturnsNoPreviousValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+
+        var previous = session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+
+        previous.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordScore_FilledCell_ReturnsTheValueItReplaces()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+
+        var previous = session.RecordScore(player.Id, 1, "points", 8, _timeProvider);
+
+        previous.Should().Be(5);
+    }
+
+    [Fact]
+    public void RecordScore_CellThatHeldZero_ReturnsZero_NotNoPreviousValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 0, _timeProvider);
+
+        var previous = session.RecordScore(player.Id, 1, "points", 3, _timeProvider);
+
+        previous.Should().Be(0, "a cell that holds 0 was written: it is not an empty cell");
+    }
+
+    [Fact]
+    public void RecordScore_SameCellWithTheDimensionInAnotherCase_ReturnsThePreviousValue()
+    {
+        var session = CreateDefaultSession();
+        var player = AddDefaultPlayer(session);
+        session.Start(_timeProvider);
+        session.RecordScore(player.Id, 1, "points", 5, _timeProvider);
+
+        var previous = session.RecordScore(player.Id, 1, "Points", 8, _timeProvider);
+
+        previous.Should().Be(5, "the replacement matches the dimension ignoring case, and so does what it reports");
+        session.RoundScores.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void RecordScore_NeighbourCells_AreNotThePreviousValue()
+    {
+        var session = CreateDefaultSession();
+        var p1 = AddDefaultPlayer(session, "P1", PlayerColor.Red);
+        var p2 = AddDefaultPlayer(session, "P2", PlayerColor.Blue);
+        session.Start(_timeProvider);
+        session.RecordScore(p1.Id, 1, "points", 5, _timeProvider);
+
+        var otherPlayer = session.RecordScore(p2.Id, 1, "points", 7, _timeProvider);
+        var otherRound = session.RecordScore(p1.Id, 2, "points", 9, _timeProvider);
+
+        otherPlayer.Should().BeNull("another player's cell in the same round is a different cell");
+        otherRound.Should().BeNull("the same player's cell in another round is a different cell");
+    }
+
     [Fact]
     public void RecordScore_MultipleRounds_SumsTotalScore()
     {

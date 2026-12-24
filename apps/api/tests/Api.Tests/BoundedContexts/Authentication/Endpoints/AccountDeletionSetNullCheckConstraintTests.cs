@@ -69,10 +69,10 @@ public sealed class AccountDeletionSetNullCheckConstraintTests
     public async Task DeletingTheAdminWhoSuppressedAnAnalysis_KeepsTheSuppressionWithoutAnAuthor(DeletionPath path)
     {
         var (departing, departingToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
-        var (_, otherToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
+        var (other, otherToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
         var gameId = await SeedSharedGameAsync();
         var suppressedAt = new DateTime(2026, 12, 20, 9, 30, 0, DateTimeKind.Utc);
-        var analysisId = await SeedAnalysisAsync(gameId, a =>
+        var analysisId = await SeedAnalysisAsync(gameId, createdBy: other, a =>
         {
             a.IsSuppressed = true;
             a.SuppressedAt = suppressedAt;
@@ -103,10 +103,10 @@ public sealed class AccountDeletionSetNullCheckConstraintTests
     public async Task DeletingTheAdminWhoOverrodeTheCostCap_KeepsTheOverrideApplied(DeletionPath path)
     {
         var (departing, departingToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
-        var (_, otherToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
+        var (other, otherToken) = await WithDbAsync(db => TestSessionHelper.CreateAdminSessionAsync(db));
         var gameId = await SeedSharedGameAsync();
         var overrideAt = new DateTime(2026, 12, 21, 15, 0, 0, DateTimeKind.Utc);
-        var analysisId = await SeedAnalysisAsync(gameId, a =>
+        var analysisId = await SeedAnalysisAsync(gameId, createdBy: other, a =>
         {
             a.CostCapUsd = 3m;
             a.CostCapOverrideAt = overrideAt;
@@ -232,7 +232,9 @@ public sealed class AccountDeletionSetNullCheckConstraintTests
         return id;
     }
 
-    private async Task<Guid> SeedAnalysisAsync(Guid sharedGameId, Action<MechanicAnalysisEntity> configure)
+    /// <remarks>#5515: <paramref name="createdBy"/> è un utente vero, perché mechanic_analyses.created_by ha una chiave
+    /// verso users.</remarks>
+    private async Task<Guid> SeedAnalysisAsync(Guid sharedGameId, Guid createdBy, Action<MechanicAnalysisEntity> configure)
     {
         var analysis = new MechanicAnalysisEntity
         {
@@ -241,7 +243,7 @@ public sealed class AccountDeletionSetNullCheckConstraintTests
             PdfDocumentId = Guid.NewGuid(),
             PromptVersion = "v1",
             Status = (int)MechanicAnalysisStatus.Draft,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = createdBy,
             CreatedAt = DateTime.UtcNow,
             ModelUsed = "deepseek-chat",
             Provider = "deepseek",

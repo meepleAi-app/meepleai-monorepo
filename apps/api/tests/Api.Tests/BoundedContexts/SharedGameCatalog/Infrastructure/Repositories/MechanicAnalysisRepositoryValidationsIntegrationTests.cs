@@ -32,6 +32,12 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
     private string _databaseName = null!;
     private string _connectionString = null!;
 
+    /// <summary>
+    /// #5515: mechanic_analyses.created_by e mechanic_status_audit.actor_id hanno una chiave verso users, quindi chi crea e
+    /// chi manda in revisione è una riga vera.
+    /// </summary>
+    private Guid _adminId;
+
     public MechanicAnalysisRepositoryValidationsIntegrationTests(SharedTestcontainersFixture fixture)
     {
         _fixture = fixture;
@@ -51,6 +57,7 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
             .Returns(new List<Api.SharedKernel.Domain.Interfaces.IDomainEvent>().AsReadOnly());
 
         _repository = new MechanicAnalysisRepository(_dbContext, mockEventCollector.Object);
+        _adminId = await SeedAdminAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -161,13 +168,13 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
     /// <see cref="MechanicClaim.Reconstitute"/> <c>validations:</c> arg — the same path the READ
     /// mapper uses — so the seed exercises the real reconstitution shape.
     /// </summary>
-    private static MechanicAnalysis BuildInReviewAnalysisWithValidatedClaim(Guid sharedGameId)
+    private MechanicAnalysis BuildInReviewAnalysisWithValidatedClaim(Guid sharedGameId)
     {
         var analysis = MechanicAnalysis.Create(
             sharedGameId: sharedGameId,
             pdfDocumentId: Guid.NewGuid(),
             promptVersion: "v1",
-            createdBy: Guid.NewGuid(),
+            createdBy: _adminId,
             createdAt: DateTime.UtcNow,
             modelUsed: "deepseek-chat",
             provider: "deepseek",
@@ -203,7 +210,7 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
             validations: validations);
 
         analysis.AddClaim(claim);
-        analysis.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
+        analysis.SubmitForReview(_adminId, DateTime.UtcNow);
         return analysis;
     }
 }

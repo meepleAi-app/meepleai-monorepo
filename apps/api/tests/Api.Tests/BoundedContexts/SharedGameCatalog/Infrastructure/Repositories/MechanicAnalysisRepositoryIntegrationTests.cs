@@ -31,6 +31,9 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
     private string _databaseName = null!;
     private string _connectionString = null!;
 
+    /// <summary>#5515: mechanic_analyses.created_by ha una chiave verso users, quindi il creatore è una riga vera.</summary>
+    private Guid _creatorId;
+
     public MechanicAnalysisRepositoryIntegrationTests(SharedTestcontainersFixture fixture)
     {
         _fixture = fixture;
@@ -50,6 +53,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
             .Returns(new List<Api.SharedKernel.Domain.Interfaces.IDomainEvent>().AsReadOnly());
 
         _repository = new MechanicAnalysisRepository(_dbContext, mockEventCollector.Object);
+        _creatorId = await SeedAdminAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -128,7 +132,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         // Act: SubmitForReview raises MechanicAnalysisStatusChangedEvent → repo must synthesize
         // a mechanic_status_audit row.
         var loaded = await _repository.GetByIdWithClaimsAsync(analysis.Id);
-        var actor = Guid.NewGuid();
+        var actor = await SeedAdminAsync(); // #5515: mechanic_status_audit.actor_id ha una chiave verso users
         var utcNow = DateTime.UtcNow;
         loaded!.SubmitForReview(actor, utcNow);
         _repository.Update(loaded);
@@ -227,12 +231,12 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
 
         // InReview #1: oldest creation time
         var inReviewOld = BuildDraftAnalysisWithClaim(sharedGameId2, createdAt: DateTime.UtcNow.AddMinutes(-10));
-        inReviewOld.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
+        inReviewOld.SubmitForReview(_creatorId, DateTime.UtcNow);
         await _repository.AddAsync(inReviewOld);
 
         // InReview #2: newer creation time, and suppressed — must still appear in queue.
         var inReviewSuppressed = BuildDraftAnalysisWithClaim(sharedGameId3, createdAt: DateTime.UtcNow.AddMinutes(-1));
-        inReviewSuppressed.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
+        inReviewSuppressed.SubmitForReview(_creatorId, DateTime.UtcNow);
         inReviewSuppressed.Suppress(await SeedAdminAsync(), "mod hold", SuppressionRequestSource.Other, DateTime.UtcNow, DateTime.UtcNow);
         await _repository.AddAsync(inReviewSuppressed);
 
@@ -274,12 +278,13 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         var copyA = await repoA.GetByIdWithClaimsAsync(analysis.Id);
         var copyB = await repoB.GetByIdWithClaimsAsync(analysis.Id);
 
-        // Act: both copies mutate; first write wins.
-        copyA!.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
+        // Act: both copies mutate; first write wins. #5515: the actors are real users, so the first save does not stop
+        // on the key of mechanic_status_audit.actor_id (23503) before the second meets the concurrency check.
+        copyA!.SubmitForReview(await SeedAdminAsync(), DateTime.UtcNow);
         repoA.Update(copyA);
         await ctxA.SaveChangesAsync();
 
-        copyB!.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
+        copyB!.SubmitForReview(await SeedAdminAsync(), DateTime.UtcNow);
         repoB.Update(copyB);
 
         var act = async () => await ctxB.SaveChangesAsync();
@@ -341,7 +346,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
             sharedGameId: sharedGameId,
             pdfDocumentId: Guid.NewGuid(),
             promptVersion: "v1",
-            createdBy: Guid.NewGuid(),
+            createdBy: _creatorId,
             createdAt: DateTime.UtcNow,
             modelUsed: "deepseek-chat",
             provider: "deepseek",
@@ -519,7 +524,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         return sharedGameId;
     }
 
-    private static MechanicAnalysis BuildDraftAnalysisWithClaim(
+    private MechanicAnalysis BuildDraftAnalysisWithClaim(
         Guid sharedGameId,
         DateTime? createdAt = null)
     {
@@ -527,7 +532,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
             sharedGameId: sharedGameId,
             pdfDocumentId: Guid.NewGuid(),
             promptVersion: "v1",
-            createdBy: Guid.NewGuid(),
+            createdBy: _creatorId,
             createdAt: createdAt ?? DateTime.UtcNow,
             modelUsed: "deepseek-chat",
             provider: "deepseek",

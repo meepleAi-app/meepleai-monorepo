@@ -12359,7 +12359,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -12477,6 +12477,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("PdfDocumentId")
                         .HasDatabaseName("ix_mechanic_analyses_pdf_document_id");
+
+                    b.HasIndex("ReviewedBy");
 
                     b.HasIndex("SharedGameId")
                         .IsUnique()
@@ -13288,7 +13290,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
@@ -13314,6 +13316,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("to_status");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
 
                     b.HasIndex("AnalysisId")
                         .HasDatabaseName("ix_mechanic_status_audit_analysis_id");
@@ -19014,6 +19018,16 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("CostCapOverrideBy")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")
                         .WithMany()
                         .HasForeignKey("SharedGameId")
@@ -19191,6 +19205,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.MechanicStatusAuditEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.MechanicAnalysisEntity", "Analysis")
                         .WithMany()
                         .HasForeignKey("AnalysisId")

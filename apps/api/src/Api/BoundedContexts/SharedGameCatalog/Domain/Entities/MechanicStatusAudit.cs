@@ -25,8 +25,11 @@ public sealed class MechanicStatusAudit : Entity<Guid>
     /// <summary>Status after the transition. Must differ from <see cref="FromStatus"/>.</summary>
     public MechanicAnalysisStatus ToStatus { get; private set; }
 
-    /// <summary>User (admin / system bot) who performed the transition.</summary>
-    public Guid ActorId { get; private set; }
+    /// <summary>
+    /// L'admin che ha fatto la transizione. <c>null</c> quando è stato il sistema (#5515, decisione D3), o quando l'admin
+    /// ha cancellato l'account: la chiave verso users è SET NULL.
+    /// </summary>
+    public Guid? ActorId { get; private set; }
 
     /// <summary>Optional explanation (e.g. rejection reason).</summary>
     public string? Note { get; private set; }
@@ -44,7 +47,7 @@ public sealed class MechanicStatusAudit : Entity<Guid>
         Guid analysisId,
         MechanicAnalysisStatus fromStatus,
         MechanicAnalysisStatus toStatus,
-        Guid actorId,
+        Guid? actorId,
         string? note,
         DateTime occurredAt)
         : base(id)
@@ -61,11 +64,12 @@ public sealed class MechanicStatusAudit : Entity<Guid>
     /// Creates a new status-transition audit row. Called from the SaveChanges interceptor
     /// after it consumes a <see cref="Events.MechanicAnalysisStatusChangedEvent"/>.
     /// </summary>
+    /// <remarks><paramref name="actorId"/> <c>null</c> è il sistema (#5515); non è mai <see cref="Guid.Empty"/>.</remarks>
     public static MechanicStatusAudit Create(
         Guid analysisId,
         MechanicAnalysisStatus fromStatus,
         MechanicAnalysisStatus toStatus,
-        Guid actorId,
+        Guid? actorId,
         string? note,
         DateTime occurredAt)
     {

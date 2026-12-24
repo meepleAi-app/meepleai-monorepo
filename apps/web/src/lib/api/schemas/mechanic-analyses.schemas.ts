@@ -202,7 +202,8 @@ export const MechanicAnalysisStatusDtoSchema = z.object({
   promptVersion: z.string(),
   status: MechanicAnalysisStatusSchema,
   rejectionReason: z.string().nullable(),
-  createdBy: z.string().uuid(),
+  // #5515: null quando il creatore ha cancellato l'account (chiave SET NULL verso users).
+  createdBy: z.string().uuid().nullable(),
   createdAt: z.string(),
   reviewedBy: z.string().uuid().nullable(),
   reviewedAt: z.string().nullable(),

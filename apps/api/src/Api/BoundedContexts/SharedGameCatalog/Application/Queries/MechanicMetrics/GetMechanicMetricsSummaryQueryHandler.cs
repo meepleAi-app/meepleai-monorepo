@@ -63,9 +63,14 @@ internal sealed class GetMechanicMetricsSummaryQueryHandler
 
         // Review time reflects HUMAN review throughput only. System auto-transitions
         // (AutoRejectFromDraft, MarkAsPartiallyExtracted) stamp ReviewedAt≈CreatedAt in the same
-        // pipeline run using the analysis' own CreatedBy as actor, so they'd drag the average toward
-        // zero. Include only terminal human decisions (Published/Rejected) reviewed by someone other
-        // than the creator (Partial=4 is always a system transition, so it's excluded by status).
+        // pipeline run, so they'd drag the average toward zero. Include only terminal human decisions
+        // (Published/Rejected) reviewed by someone other than the creator (Partial=4 is always a system
+        // transition, so it's excluded by status).
+        // #5515, decisione D3: una transizione del sistema scrive ReviewedBy NULL, che vuol dire «non umano»; le righe
+        // vecchie copiavano CreatedBy, e la seconda condizione le classifica ancora come del sistema. Anche un creatore
+        // che ha cancellato l'account è NULL, e un revisore vero è diverso da NULL: quella decisione resta umana. Un
+        // revisore che cancella l'account lascia ReviewedBy NULL, e la sua revisione passa fra le non umane (effetto
+        // accettato con D3).
         var humanReviewed = rows
             .Where(r => r.ReviewedAt.HasValue
                 && r.Status is StatusPublished or StatusRejected
@@ -94,5 +99,5 @@ internal sealed class GetMechanicMetricsSummaryQueryHandler
 
     private sealed record Row(
         int Status, decimal Cost, DateTime CreatedAt, DateTime? ReviewedAt, string? RejectionReason,
-        Guid CreatedBy, Guid? ReviewedBy);
+        Guid? CreatedBy, Guid? ReviewedBy);
 }

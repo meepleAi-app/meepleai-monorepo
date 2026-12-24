@@ -120,7 +120,9 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
         {
             await migrator.MigrateAsync(cancellationToken: Ct);
             var gameId = await SeedSharedGameAsync(db);
-            var authorless = await SeedSuppressedAnalysisAsync(db, gameId, suppressedBy: null);
+            // #5515: dopo l'ultima migrazione mechanic_analyses.created_by ha una chiave verso users.
+            var creator = await SeedAdminAsync(db);
+            var authorless = await SeedSuppressedAnalysisAsync(db, gameId, suppressedBy: null, createdBy: creator);
 
             var rollback = async () => await migrator.MigrateAsync(Previous, Ct);
             await rollback.Should().NotThrowAsync(
@@ -128,7 +130,7 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
 
             (await ReadAnalysisAsync(connectionString, authorless)).IsSuppressed.Should().BeTrue("the row stays");
 
-            var newWrite = async () => await SeedSuppressedAnalysisAsync(db, gameId, suppressedBy: null);
+            var newWrite = async () => await SeedSuppressedAnalysisAsync(db, gameId, suppressedBy: null, createdBy: creator);
             (await newWrite.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(
                 PostgresErrorCodes.CheckViolation, "back at the schema before, a new suppression needs its author again");
         });
@@ -161,7 +163,12 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
         return id;
     }
 
-    private static async Task<Guid> SeedSuppressedAnalysisAsync(MeepleAiDbContext db, Guid gameId, Guid? suppressedBy)
+    /// <remarks>
+    /// Senza <paramref name="createdBy"/> il creatore è un id che nessun utente ha, come nei database prima delle chiavi
+    /// di #5515; dopo l'ultima migrazione serve un utente vero.
+    /// </remarks>
+    private static async Task<Guid> SeedSuppressedAnalysisAsync(
+        MeepleAiDbContext db, Guid gameId, Guid? suppressedBy, Guid? createdBy = null)
     {
         var id = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -169,7 +176,7 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
                 created_at, model_used, provider, cost_cap_usd, total_tokens_used, estimated_cost_usd,
                 certification_status, is_suppressed, suppressed_at, suppressed_by, suppression_reason,
                 suppression_requested_at, suppression_request_source)
-            VALUES ({id}, {gameId}, {Guid.NewGuid()}, 'v1', 0, {Guid.NewGuid()}, now(), 'deepseek-chat',
+            VALUES ({id}, {gameId}, {Guid.NewGuid()}, 'v1', 0, {createdBy ?? Guid.NewGuid()}, now(), 'deepseek-chat',
                 'deepseek', 1, 0, 0, 0, true, {SuppressedAt}, {suppressedBy}, 'Takedown request from the publisher',
                 {SuppressedAt.AddDays(-1)}, 0);
             """, Ct);

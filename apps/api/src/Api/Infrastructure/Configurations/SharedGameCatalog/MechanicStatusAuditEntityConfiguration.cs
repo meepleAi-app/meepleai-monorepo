@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,7 +32,7 @@ internal sealed class MechanicStatusAuditEntityConfiguration : IEntityTypeConfig
         builder.Property(a => a.AnalysisId).HasColumnName("analysis_id").IsRequired();
         builder.Property(a => a.FromStatus).HasColumnName("from_status").IsRequired();
         builder.Property(a => a.ToStatus).HasColumnName("to_status").IsRequired();
-        builder.Property(a => a.ActorId).HasColumnName("actor_id").IsRequired();
+        builder.Property(a => a.ActorId).HasColumnName("actor_id");
 
         builder.Property(a => a.Note)
             .HasColumnName("note")
@@ -47,5 +48,12 @@ internal sealed class MechanicStatusAuditEntityConfiguration : IEntityTypeConfig
             .WithMany()
             .HasForeignKey(a => a.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — la traccia resta, senza l'admin che ha cancellato l'account. NULL è anche il sistema
+        // (decisione D3): le transizioni automatiche non hanno un attore.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(a => a.ActorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

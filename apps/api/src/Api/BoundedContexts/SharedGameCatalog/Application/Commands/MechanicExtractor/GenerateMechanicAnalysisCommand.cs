@@ -13,7 +13,8 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands.MechanicExt
 /// <param name="PdfDocumentId">The specific PDF document version to analyze. Must be linked to
 ///   <paramref name="SharedGameId"/> via <c>shared_game_documents</c>.</param>
 /// <param name="RequestedBy">User id of the admin triggering the run. Recorded as
-///   <c>CreatedBy</c> on the aggregate and, on mid-run abort, as <c>ReviewedBy</c> for audit.</param>
+///   <c>CreatedBy</c> on the aggregate. Un'interruzione a metà non lo copia più in <c>ReviewedBy</c>: è una
+///   transizione del sistema, senza revisore (#5515, decisione D3).</param>
 /// <param name="CostCapUsd">Hard USD cap for this run (T8 cost governance). The pipeline aborts
 ///   via <c>AutoRejectFromDraft</c> if cumulative cost exceeds the effective cap mid-run.</param>
 /// <param name="CostCapOverride">Optional planning-time override (B3=A). When present, the handler

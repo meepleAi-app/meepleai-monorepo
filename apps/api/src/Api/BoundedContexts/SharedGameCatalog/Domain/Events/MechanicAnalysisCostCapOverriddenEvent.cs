@@ -14,7 +14,11 @@ internal sealed class MechanicAnalysisCostCapOverriddenEvent : DomainEventBase
 {
     public Guid AnalysisId { get; }
 
-    public Guid ActorId { get; }
+    /// <summary>
+    /// L'admin dell'override; <c>null</c> quando è il sistema, cioè la pipeline che rileva lo sforamento a metà
+    /// (#5515, decisione D3).
+    /// </summary>
+    public Guid? ActorId { get; }
 
     public decimal PreviousCapUsd { get; }
 
@@ -39,7 +43,7 @@ internal sealed class MechanicAnalysisCostCapOverriddenEvent : DomainEventBase
 
     public MechanicAnalysisCostCapOverriddenEvent(
         Guid analysisId,
-        Guid actorId,
+        Guid? actorId,
         decimal previousCapUsd,
         decimal newCapUsd,
         string reason,

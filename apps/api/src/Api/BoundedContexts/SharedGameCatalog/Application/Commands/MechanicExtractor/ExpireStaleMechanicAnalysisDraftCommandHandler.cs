@@ -10,7 +10,8 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands.MechanicExt
 
 /// <summary>
 /// Handler for <see cref="ExpireStaleMechanicAnalysisDraftCommand"/> (#4503). Same persistence shape as the executor's
-/// own auto-rejections: <c>AutoRejectFromDraft</c> with the creating admin as actor, then one <c>SaveChangesAsync</c>.
+/// own auto-rejections: <c>AutoRejectFromDraft</c> senza attore, cioè il sistema (#5515, decisione D3: prima era l'admin
+/// che l'aveva creata), then one <c>SaveChangesAsync</c>.
 /// </summary>
 /// <remarks>
 /// The state is checked on the freshly loaded aggregate, not on what the batch saw a moment ago: a pipeline that was
@@ -55,7 +56,7 @@ internal sealed class ExpireStaleMechanicAnalysisDraftCommandHandler
 
         analysis.AutoRejectFromDraft(
             MechanicAnalysis.AutoRejectionReasons.StaleDraftExpired,
-            analysis.CreatedBy,
+            actorId: null,
             _timeProvider.GetUtcNow().UtcDateTime);
 
         _analysisRepository.Update(analysis);

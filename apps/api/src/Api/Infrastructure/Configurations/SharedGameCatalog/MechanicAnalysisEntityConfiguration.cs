@@ -59,7 +59,7 @@ internal sealed class MechanicAnalysisEntityConfiguration : IEntityTypeConfigura
             .IsRequired();
 
         builder.Property(a => a.Status).HasColumnName("status").IsRequired();
-        builder.Property(a => a.CreatedBy).HasColumnName("created_by").IsRequired();
+        builder.Property(a => a.CreatedBy).HasColumnName("created_by");
         builder.Property(a => a.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(a => a.ReviewedBy).HasColumnName("reviewed_by");
         builder.Property(a => a.ReviewedAt).HasColumnName("reviewed_at");
@@ -179,6 +179,19 @@ internal sealed class MechanicAnalysisEntityConfiguration : IEntityTypeConfigura
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.SuppressedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — l'analisi resta agli altri admin, senza chi ha avviato l'estrazione.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la decisione resta, senza il revisore. NULL è anche il sistema: le transizioni automatiche non
+        // hanno un revisore (decisione D3).
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ReviewedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

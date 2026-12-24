@@ -72,6 +72,18 @@ internal sealed class MechanicAnalysisStatusChangedNotificationHandler
             return;
         }
 
+        // #5515: il creatore è NULL quando ha cancellato l'account (chiave SET NULL). La notifica è solo per lui, quindi
+        // non c'è nessuno da avvisare.
+        if (analysis.CreatedBy is not { } recipientUserId)
+        {
+            Logger.LogInformation(
+                "MechanicAnalysis {AnalysisId} has no creator any more (account deleted): no status-changed notification ({FromStatus} → {ToStatus})",
+                domainEvent.AnalysisId,
+                domainEvent.FromStatus,
+                domainEvent.ToStatus);
+            return;
+        }
+
         var isReady = domainEvent.ToStatus == MechanicAnalysisStatus.InReview;
         var notificationType = isReady
             ? NotificationType.MechanicAnalysisReady
@@ -88,7 +100,7 @@ internal sealed class MechanicAnalysisStatusChangedNotificationHandler
         await _dispatcher.DispatchAsync(new NotificationMessage
         {
             Type = notificationType,
-            RecipientUserId = analysis.CreatedBy,
+            RecipientUserId = recipientUserId,
             Payload = new GenericPayload(title, body),
             DeepLinkPath = NotificationRoutes.AdminMechanicAnalysisReview(domainEvent.AnalysisId),
             // Issue #1937 / CF-1: propagate event id for dispatcher dedup
@@ -99,7 +111,7 @@ internal sealed class MechanicAnalysisStatusChangedNotificationHandler
             "Dispatched {NotificationType} for MechanicAnalysis {AnalysisId} (recipient={UserId}, {FromStatus} → {ToStatus})",
             notificationType,
             domainEvent.AnalysisId,
-            analysis.CreatedBy,
+            recipientUserId,
             domainEvent.FromStatus,
             domainEvent.ToStatus);
     }

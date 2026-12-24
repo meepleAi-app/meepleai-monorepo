@@ -225,8 +225,8 @@ public sealed class BodyDateWithoutOffsetIntegrationTests
 
             case "POST admin/mechanic-analyses/{id}/suppress":
                 {
-                    var (_, token) = await CreateSessionAsync(admin: true);
-                    var analysisId = await SeedMechanicAnalysisAsync();
+                    var (adminId, token) = await CreateSessionAsync(admin: true);
+                    var analysisId = await SeedMechanicAnalysisAsync(adminId);
                     return await SendJsonAsync(HttpMethod.Post, $"/api/v1/admin/mechanic-analyses/{analysisId}/suppress", token,
                         $$"""{"reason":"#4519 takedown request received by email","requestSource":"Email","requestedAt":"{{date}}"}""");
                 }
@@ -644,7 +644,8 @@ public sealed class BodyDateWithoutOffsetIntegrationTests
         return gameId;
     }
 
-    private async Task<Guid> SeedMechanicAnalysisAsync()
+    // #5515: mechanic_analyses.created_by ha una chiave verso users, quindi il creatore è l'admin della richiesta.
+    private async Task<Guid> SeedMechanicAnalysisAsync(Guid createdBy)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -653,7 +654,7 @@ public sealed class BodyDateWithoutOffsetIntegrationTests
             sharedGameId: gameId,
             pdfDocumentId: Guid.NewGuid(),
             promptVersion: "v1",
-            createdBy: Guid.NewGuid(),
+            createdBy: createdBy,
             createdAt: DateTime.UtcNow,
             modelUsed: "deepseek-chat",
             provider: "deepseek",

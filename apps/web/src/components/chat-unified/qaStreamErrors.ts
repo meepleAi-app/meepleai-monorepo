@@ -57,6 +57,9 @@ const MESSAGES: Readonly<Record<string, string>> = {
   AI_MODEL_NOT_IN_CATALOG: 'Il servizio AI non è disponibile al momento. Riprova più tardi.',
   AI_PROVIDER_UNAVAILABLE:
     'Il servizio AI è temporaneamente non disponibile. Riprova tra qualche minuto.',
+  // #5470: l'override d'emergenza force-ollama-only rifiuta un modello che solo un provider esterno serve.
+  AI_LOCAL_ONLY:
+    'Il servizio AI funziona in modalità ridotta e non può rispondere a questa richiesta. Riprova più tardi.',
   AI_STREAM_INTERRUPTED:
     'La risposta si è interrotta prima della fine, quindi non è completa. Riprova a chiedere.',
   AGENT_PROFILE_NOT_PUBLISHED: "L'assistente AI non è ancora configurato. Riprova più tardi.",

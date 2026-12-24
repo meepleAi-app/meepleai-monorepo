@@ -205,6 +205,12 @@ internal static class LlmAnswerErrorCodes
 
     /// <summary>Lo stream si è interrotto dopo il primo token: la risposta è parziale e non va mostrata come completa.</summary>
     public const string StreamInterrupted = "AI_STREAM_INTERRUPTED";
+
+    /// <summary>
+    /// #5470: l'override d'emergenza <c>force-ollama-only</c> è attivo e la chiamata chiede un modello che solo un
+    /// provider esterno serve. Il gateway non la fa partire.
+    /// </summary>
+    public const string LocalOnly = "AI_LOCAL_ONLY";
 }
 
 /// <summary>

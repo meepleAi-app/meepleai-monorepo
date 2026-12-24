@@ -1,7 +1,9 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
+using Api.Configuration;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Microsoft.Extensions.Options;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Commands.EmergencyOverride;
 
@@ -18,16 +20,20 @@ internal class ActivateEmergencyOverrideCommandHandler
     private readonly ICircuitBreakerRegistry _circuitBreakerRegistry;
     private readonly IFreeModelQuotaTracker? _quotaTracker;
     private readonly ILogger<ActivateEmergencyOverrideCommandHandler> _logger;
+    private readonly IOptions<AiProviderSettings> _aiSettings;
 
     public ActivateEmergencyOverrideCommandHandler(
         IEmergencyOverrideService overrideService,
         ICircuitBreakerRegistry circuitBreakerRegistry,
         ILogger<ActivateEmergencyOverrideCommandHandler> logger,
+        IOptions<AiProviderSettings> aiSettings,
         IFreeModelQuotaTracker? quotaTracker = null)
     {
+        ArgumentNullException.ThrowIfNull(aiSettings);
         _overrideService = overrideService;
         _circuitBreakerRegistry = circuitBreakerRegistry;
         _logger = logger;
+        _aiSettings = aiSettings;
         _quotaTracker = quotaTracker;
     }
 
@@ -66,7 +72,34 @@ internal class ActivateEmergencyOverrideCommandHandler
 
         return new EmergencyOverrideResult(
             Success: true,
-            Message: $"Emergency override '{request.Action}' activated for {request.DurationMinutes} minutes");
+            Message: $"Emergency override '{request.Action}' activated for {request.DurationMinutes} minutes",
+            Warning: WarningFor(request));
+    }
+
+    /// <summary>
+    /// #5470: with <c>force-ollama-only</c> no client that is not local answers, so with Ollama disabled in the
+    /// configuration no AI call is made at all. The override is an emergency brake and is activated anyway, but the
+    /// admin must know. Same reading as <c>LlmProviderSelector.IsProviderAvailable</c>: a provider without its own
+    /// section counts as enabled.
+    /// </summary>
+    private string? WarningFor(ActivateEmergencyOverrideCommand request)
+    {
+        if (!string.Equals(request.Action, "force-ollama-only", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var providers = _aiSettings.Value.Providers;
+        if (providers is null || !providers.TryGetValue("Ollama", out var ollama) || ollama.Enabled)
+        {
+            return null;
+        }
+
+        _logger.LogWarning(
+            "Emergency override force-ollama-only activated by admin {AdminId} while Ollama is disabled in the configuration: no AI call will be made until it expires",
+            request.AdminUserId);
+        return "Ollama is disabled in the configuration (AI:Providers:Ollama:Enabled=false): " +
+            "while this override is active, no AI call will be made.";
     }
 }
 

@@ -28,8 +28,10 @@ internal interface IEmergencyOverrideService
     Task<bool> IsOverrideActiveAsync(string action, CancellationToken ct = default);
 
     /// <summary>
-    /// Check if force-ollama-only mode is active (blocks all OpenRouter traffic).
-    /// Fast path used by HybridLlmService on every request.
+    /// Check if force-ollama-only mode is active: no call goes to a client that is not local
+    /// (<see cref="Api.Services.LlmClients.ILlmClient.IsLocal"/>), so OpenRouter and DeepSeek are both blocked (#5470).
+    /// Read through <c>ILlmProviderSelector.IsLocalOnlyAsync</c>, on every selection and by the gateway before each
+    /// attempt with a client that is not local.
     /// </summary>
     Task<bool> IsForceOllamaOnlyAsync(CancellationToken ct = default);
 

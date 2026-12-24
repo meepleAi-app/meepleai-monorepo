@@ -44,6 +44,12 @@ internal interface ILlmProviderSelector
     /// Issue #5492: Warn if approaching RPM limit before making a request.
     /// </summary>
     Task WarnIfApproachingLimitAsync(string providerName, CancellationToken ct = default);
+
+    /// <summary>
+    /// #5470: se l'override d'emergenza <c>force-ollama-only</c> è attivo, e quindi ogni client che non è locale
+    /// (<see cref="ILlmClient.IsLocal"/>) va tenuto lontano.
+    /// </summary>
+    Task<bool> IsLocalOnlyAsync(CancellationToken ct = default);
 }
 
 /// <summary>

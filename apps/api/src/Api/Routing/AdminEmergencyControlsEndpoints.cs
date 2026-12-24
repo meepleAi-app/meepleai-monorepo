@@ -24,7 +24,9 @@ internal static class AdminEmergencyControlsEndpoints
             .WithSummary("Activate an emergency operational override")
             .WithDescription(@"
 Activate an emergency override for the LLM subsystem. Actions:
-- force-ollama-only: Route all traffic to Ollama (no OpenRouter)
+- force-ollama-only: No call goes to a provider that is not local (OpenRouter, DeepSeek): only Ollama answers,
+  and without an available Ollama AI calls stop. A call for an explicit model that only an external provider
+  serves is refused with AI_LOCAL_ONLY. The response carries a warning when Ollama is disabled in the configuration.
 - reset-circuit-breaker: Reset circuit breaker state for a provider
 - flush-quota-cache: Clear free model quota cache in Redis
 

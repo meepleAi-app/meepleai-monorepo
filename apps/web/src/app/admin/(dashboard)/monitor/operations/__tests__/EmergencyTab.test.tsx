@@ -43,7 +43,11 @@ describe('EmergencyTab', () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mockGetActiveEmergencyOverrides.mockResolvedValue([]);
-    mockActivateEmergencyOverride.mockResolvedValue(undefined);
+    mockActivateEmergencyOverride.mockResolvedValue({
+      success: true,
+      message: "Emergency override 'force-ollama-only' activated for 30 minutes",
+      warning: null,
+    });
     mockDeactivateEmergencyOverride.mockResolvedValue(undefined);
   });
 
@@ -201,6 +205,44 @@ describe('EmergencyTab', () => {
         title: 'Emergency override activated: force-ollama-only',
       })
     );
+    // Senza un avviso del backend il toast non ha una descrizione.
+    expect(mockToast).not.toHaveBeenCalledWith(
+      expect.objectContaining({ description: expect.anything() })
+    );
+  });
+
+  // #5470: il backend avvisa quando l'override, con la configurazione del server, ferma ogni chiamata AI
+  // (Ollama spento). L'avviso deve arrivare a chi ha attivato l'override, non restare nella risposta.
+  it('shows the warning of the backend in the activation toast', async () => {
+    const warning =
+      'Ollama is disabled in the configuration: while this override is active, no AI call will be made.';
+    mockActivateEmergencyOverride.mockResolvedValue({
+      success: true,
+      message: "Emergency override 'force-ollama-only' activated for 30 minutes",
+      warning,
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<EmergencyTab />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('override-reason-input')).toBeInTheDocument();
+    });
+    await user.type(screen.getByTestId('override-reason-input'), 'Production incident');
+    await user.click(screen.getByTestId('activate-override-button'));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Type CONFIRM to proceed/i)).toBeInTheDocument();
+    });
+    await user.type(screen.getByLabelText(/Type CONFIRM to proceed/i), 'CONFIRM');
+    await user.click(screen.getByRole('button', { name: /conferma azione critica/i }));
+
+    await waitFor(() => {
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Emergency override activated: force-ollama-only',
+          description: warning,
+        })
+      );
+    });
   });
 
   it('shows provider input only for reset-circuit-breaker action', async () => {
@@ -305,7 +347,12 @@ describe('EmergencyTab', () => {
     render(<EmergencyTab />);
 
     await waitFor(() => {
-      expect(screen.getByText('Route all LLM requests through local Ollama')).toBeInTheDocument();
+      // #5470: l'override blocca ogni provider che non è locale, non solo OpenRouter, e senza Ollama l'AI si ferma.
+      expect(
+        screen.getByText(
+          'Block every cloud provider: only local Ollama answers, and without it AI features stop'
+        )
+      ).toBeInTheDocument();
     });
   });
 });

@@ -2406,6 +2406,31 @@ Visit `/admin/providers` (admin role required). The `CircuitBreakerGrid` section
 
 **Cosa fare**: se il tetto è giusto, la pausa è il comportamento voluto. Per alzarlo: `/admin/ai` → tab **Budget**, tetti giornaliero e mensile; vale entro un minuto. La stessa pagina mostra il consumo per classe e se il degrado è attivo. Dettagli, quote e codici d'errore: [`llm-budget-cap.md`](./llm-budget-cap.md).
 
+### LLM — override d'emergenza `force-ollama-only`
+
+**Quando**: un provider esterno non va più usato da subito (chiave forse compromessa, incidente sui dati, fornitore che cambia condizioni), e revocare la chiave non basta o richiede tempo. Si attiva dalla tab **Emergency** di `/admin/monitor/operations?tab=emergency`, oppure con `POST /api/v1/admin/llm/emergency/activate` e `action: force-ollama-only`. Scade da solo dopo la durata scelta: 30 minuti di default, al massimo 24 ore.
+
+**Cosa blocca** (#5470): finché è attivo, il gateway (`HybridLlmService`) non fa partire nessuna chiamata verso un client che non è locale (`ILlmClient.IsLocal`), cioè oggi verso OpenRouter e DeepSeek. Vale su ogni percorso:
+
+| percorso | con l'override |
+|---|---|
+| instradato (`GenerateCompletionAsync`, stream, JSON) | risponde il modello di default di Ollama (il modello Ollama attivo del catalogo, il primario o il primo per priorità, altrimenti `OLLAMA_CHAT_MODEL`); la riserva esterna del degrado non si usa |
+| catena con modello preferito (`GenerateCompletionWithModelFallbackAsync`, meccaniche) | il preferito esterno si salta, risponde Ollama |
+| modello esplicito (traduzione dei chunk, playground, test A/B) | rifiuto `AI_LOCAL_ONLY`, senza chiamata |
+| risposte dei profili agente e chat con strumenti (chat del gioco, KB, assistente) | ogni modello esterno si salta; se principale e riserva lo sono entrambi, la risposta finisce con `AI_PROVIDER_UNAVAILABLE` senza chiamate |
+
+Un salto per l'override non è un guasto: non apre il circuito, non passa dal tetto di spesa e non scrive righe nel registro dei costi.
+
+**Senza Ollama l'AI si ferma.** Se Ollama non è disponibile (circuito aperto, salute, `AI:Providers:Ollama:Enabled=false`), il selettore non sceglie nessun client: niente ripiego verso un provider esterno, nemmeno per le richieste `AutomatedTest`. Se Ollama è spento in configurazione, l'attivazione lo dice nell'avviso del toast. Con profili agente che puntano a modelli esterni, chat del gioco e assistente restano fermi finché l'override è attivo.
+
+**Cosa non copre**:
+
+- l'orchestration-service (Python) chiama OpenRouter da sé (`apps/orchestration-service/src/application/`) e non legge l'override;
+- gli embedding non passano dal gateway: con `EMBEDDING_PROVIDER=external`, quello dei file compose, vanno all'embedding-service locale, ma un provider OpenRouter o HuggingFace resterebbe fuori;
+- un modello cloud di Ollama (nome che finisce in `-cloud`, per esempio `gpt-oss:120b-cloud`) passa, perché il client Ollama è locale ma Ollama inoltra quel testo al suo servizio cloud. Con l'override attivo, il modello di default di Ollama e le riserve dei profili devono essere modelli scaricati in locale.
+
+**Tempi e Redis**: l'override sta in Redis (`llm:emergency:force-ollama-only`), e ogni processo dell'API lo rilegge con una cache di 5 secondi. Con Redis giù conta come spento, con un warning nel log a ogni lettura, e l'attivazione fallisce.
+
 ### Communication Template
 
 ```

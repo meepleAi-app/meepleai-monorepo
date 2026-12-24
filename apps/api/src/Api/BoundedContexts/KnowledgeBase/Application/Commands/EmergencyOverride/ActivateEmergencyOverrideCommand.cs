@@ -21,6 +21,14 @@ internal record DeactivateEmergencyOverrideCommand(
     string Action,
     Guid AdminUserId) : ICommand<EmergencyOverrideResult>;
 
+/// <summary>The outcome of an activation or a deactivation of an emergency override.</summary>
+/// <param name="Success">Whether the action was carried out.</param>
+/// <param name="Message">What was done, for the admin.</param>
+/// <param name="Warning">
+/// #5470: what the admin must know about the override just activated, for example that with the configuration
+/// of the server it stops every AI call. <c>null</c> when there is nothing to say.
+/// </param>
 internal record EmergencyOverrideResult(
     bool Success,
-    string Message);
+    string Message,
+    string? Warning = null);

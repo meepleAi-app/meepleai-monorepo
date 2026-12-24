@@ -220,6 +220,24 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
         External.Should().OnlyContain(c => c.Calls.Count == 0);
     }
 
+    /// <summary>
+    /// L'override si controlla prima del circuito: un modello esterno con il circuito aperto riceve comunque il codice
+    /// dell'override, che dice il motivo vero.
+    /// </summary>
+    [Fact]
+    public async Task AnExplicitModel_OfAClientThatIsNotLocal_WithItsCircuitOpen_IsStillRefusedWithLocalOnly()
+    {
+        _circuits.Setup(c => c.AllowsRequests("DeepSeek")).Returns(false);
+        _circuits.Setup(c => c.GetState("DeepSeek")).Returns(CircuitState.Open);
+
+        var result = await CreateSut().GenerateCompletionWithModelAsync(DeepSeekModel, SystemText, UserText, RequestSource.Manual);
+        var chunks = await Collect(CreateSut().GenerateCompletionStreamWithModelAsync(DeepSeekModel, SystemText, UserText, RequestSource.Manual));
+
+        result.Metadata.Should().Contain("error_code", LlmAnswerErrorCodes.LocalOnly);
+        chunks.Should().ContainSingle().Which.ErrorCode.Should().Be(LlmAnswerErrorCodes.LocalOnly);
+        AllCalls().Should().BeEmpty();
+    }
+
     [Fact]
     public async Task AChainThatPrefersDeepSeek_IsAnsweredByOllama_WithoutRecordingAFailureForDeepSeek()
     {
@@ -314,6 +332,41 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
         chunk.IsFinal.Should().BeTrue();
         chunk.ErrorCode.Should().Be(LlmAnswerErrorCodes.ProviderUnavailable);
         AllCalls().Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// La ripartenza dello stream sul modello instradato, dopo una riserva del degrado che non ha risposto (#4166), è un
+    /// tentativo nuovo e rilegge l'override. Qui l'override si accende mentre la riserva locale prova a rispondere: il
+    /// modello instradato, esterno, non deve partire.
+    /// </summary>
+    [Fact]
+    public async Task ARoutedStream_RestartingAfterASilentLocalReserve_DoesNotCallAClientThatIsNotLocal_OnceTheOverrideIsOn()
+    {
+        _override.Setup(o => o.IsForceOllamaOnlyAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => _ollama.Calls.Count > 0);
+        RouteTo("OpenRouter", OpenRouterModel);
+        var reserve = DegradeTo(LocalModel);
+        _ollama.Fails = true;
+
+        var chunks = await Collect(CreateSut(reserve).GenerateCompletionStreamAsync(SystemText, UserText, RequestSource.Manual));
+
+        _ollama.Calls.Should().Equal([LocalModel], "the local reserve is tried first, while the override is still off");
+        _openRouter.Calls.Should().BeEmpty();
+        chunks.Should().ContainSingle().Which.ErrorCode.Should().Be(LlmAnswerErrorCodes.ProviderUnavailable);
+    }
+
+    [Fact]
+    public async Task WithoutTheOverride_ARoutedStream_RestartsOnTheRoutedModel_AfterASilentLocalReserve()
+    {
+        OverrideActive(false);
+        RouteTo("OpenRouter", OpenRouterModel);
+        var reserve = DegradeTo(LocalModel);
+        _ollama.Fails = true;
+
+        var chunks = await Collect(CreateSut(reserve).GenerateCompletionStreamAsync(SystemText, UserText, RequestSource.Manual));
+
+        _ollama.Calls.Should().Equal([LocalModel]);
+        _openRouter.Calls.Should().Equal([OpenRouterModel]);
+        chunks.Should().Contain(c => c.Content == "ok");
     }
 
     /// <summary>La regola AutomatedTest (#5089) non cambia, ma con Ollama giù non apre più una strada verso OpenRouter.</summary>
@@ -442,6 +495,55 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
         selection.Client.Should().BeNull("the first client is not a way around the override");
     }
 
+    /// <summary>
+    /// La regola AutomatedTest (#5089) passa dallo stesso filtro: con Ollama giù e l'override attivo il selettore non dà
+    /// nessun client, senza override dà il ripiego configurato. Il gateway la ferma comunque, quindi solo qui si vede se
+    /// il selettore rispetta il suo contratto.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheSelector_ForAnAutomatedTest_WithOllamaDown_OffersOpenRouterOnlyWithoutTheOverride(bool overrideActive)
+    {
+        OverrideActive(overrideActive);
+        MakeOllamaUnavailable("circuit open");
+
+        var selection = await CreateSelector().SelectProviderAsync(LlmUserContext.Anonymous, RagStrategy.Balanced, RequestSource.AutomatedTest);
+
+        if (overrideActive)
+        {
+            selection.Client.Should().BeNull();
+        }
+        else
+        {
+            selection.Client.Should().BeSameAs(_openRouter);
+        }
+    }
+
+    /// <summary>
+    /// A override spento, con nessun provider disponibile, il ripiego d'emergenza sul primo client resta quello di prima
+    /// di #5470. Con l'override lo stesso stato non dà nessun client.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSelector_FallsBackToTheFirstClient_WhenNoProviderIsAvailable_OnlyWithoutTheOverride(bool overrideActive)
+    {
+        OverrideActive(overrideActive);
+        _circuits.Setup(c => c.AllowsRequests(It.IsAny<string>())).Returns(false);
+
+        var selection = await CreateSelector().SelectProviderAsync(LlmUserContext.Anonymous, RagStrategy.Balanced, RequestSource.Manual);
+
+        if (overrideActive)
+        {
+            selection.Client.Should().BeNull();
+        }
+        else
+        {
+            selection.Client.Should().BeSameAs(_ollama, "the first client, as before #5470");
+        }
+    }
+
     [Fact]
     public async Task WithTheOverride_TheFallbackOfTheSelector_OffersOnlyTheLocalClient()
     {
@@ -510,6 +612,58 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
 
         await Paths[path](CreateSut(selector.Object), OpenRouterModel, SystemText, UserText);
 
+        _openRouter.Calls.Should().Equal([OpenRouterModel]);
+    }
+
+    /// <summary>
+    /// Nel ciclo instradato il salto per override non chiude la risposta: passa al ripiego, e non registra un guasto del
+    /// provider saltato.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RoutedPathsWithAFallbackChain))]
+    public async Task TheGateway_SkipsAClientThatIsNotLocal_AndGoesOnToTheLocalFallback_WithoutRecordingAFailure(string path)
+    {
+        var selector = SelectorThatReturns(_openRouter, localOnly: true, fallback: _ollama);
+
+        await Paths[path](CreateSut(selector.Object), OpenRouterModel, SystemText, UserText);
+
+        _ollama.Calls.Should().Equal([LocalModel]);
+        _openRouter.Calls.Should().BeEmpty();
+        selector.Verify(s => s.RecordFailure(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(), It.IsAny<LlmCompletionResult?>()), Times.Never);
+        _circuits.Verify(c => c.RecordFailure(It.IsAny<string>(), It.IsAny<long>()), Times.Never);
+        _costs.Verify(c => c.LogFailureAsync(
+            It.IsAny<string?>(), It.IsAny<LlmUserContext>(), It.IsAny<long>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Nella catena con modello preferito l'override si ricontrolla a ogni salto, non solo sul preferito. Qui Ollama
+    /// fallisce e il selettore, con una lettura vecchia dell'override, propone OpenRouter.
+    /// </summary>
+    [Fact]
+    public async Task TheChain_DoesNotCallAClientThatIsNotLocal_OnALaterHop_EvenWhenTheSelectorOffersIt()
+    {
+        var selector = SelectorThatReturns(_openRouter, localOnly: true, fallback: _openRouter);
+        _ollama.Fails = true;
+
+        var result = await CreateSut(selector.Object)
+            .GenerateCompletionWithModelFallbackAsync(LocalModel, SystemText, UserText, RequestSource.Manual);
+
+        result.Success.Should().BeFalse();
+        _ollama.Calls.Should().Equal([LocalModel]);
+        _openRouter.Calls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WithoutTheOverride_TheChain_FollowsTheSelectorToAClientThatIsNotLocal()
+    {
+        var selector = SelectorThatReturns(_openRouter, localOnly: false, fallback: _openRouter);
+        _ollama.Fails = true;
+
+        var result = await CreateSut(selector.Object)
+            .GenerateCompletionWithModelFallbackAsync(LocalModel, SystemText, UserText, RequestSource.Manual);
+
+        result.Success.Should().BeTrue();
         _openRouter.Calls.Should().Equal([OpenRouterModel]);
     }
 
@@ -596,7 +750,11 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
             It.IsAny<LlmCompletionResult>(), It.IsAny<LlmUserContext>(), It.IsAny<long>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private Mock<ILlmProviderSelector> SelectorThatReturns(ILlmClient client, bool localOnly)
+    /// <summary>
+    /// Un selettore che restituisce <paramref name="client"/> e dice <paramref name="localOnly"/>, come uno che ha letto
+    /// l'override in un altro momento. Il ripiego è <paramref name="fallback"/>, oppure nessuno.
+    /// </summary>
+    private Mock<ILlmProviderSelector> SelectorThatReturns(ILlmClient client, bool localOnly, ILlmClient? fallback = null)
     {
         var selector = new Mock<ILlmProviderSelector>();
         selector
@@ -605,7 +763,10 @@ public sealed class HybridLlmServiceLocalOnlyOverrideTests : IDisposable
             .ReturnsAsync(new ProviderSelectionResult(client, new LlmRoutingDecision(client.ProviderName, OpenRouterModel, "test")));
         selector
             .Setup(s => s.GetNextFallbackAsync(It.IsAny<string>(), It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ProviderSelectionResult.NoProvider("none left"));
+            .ReturnsAsync(fallback is null
+                ? ProviderSelectionResult.NoProvider("none left")
+                : new ProviderSelectionResult(fallback, new LlmRoutingDecision(
+                    fallback.ProviderName, fallback.IsLocal ? LocalModel : OpenRouterModel, "fallback")));
         selector.Setup(s => s.IsLocalOnlyAsync(It.IsAny<CancellationToken>())).ReturnsAsync(localOnly);
         return selector;
     }

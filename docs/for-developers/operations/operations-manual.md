@@ -2426,10 +2426,12 @@ Un salto per l'override non è un guasto: non apre il circuito, non passa dal te
 **Cosa non copre**:
 
 - l'orchestration-service (Python) chiama OpenRouter da sé (`apps/orchestration-service/src/application/`) e non legge l'override;
-- gli embedding non passano dal gateway: con `EMBEDDING_PROVIDER=external`, quello dei file compose, vanno all'embedding-service locale, ma un provider OpenRouter o HuggingFace resterebbe fuori;
-- un modello cloud di Ollama (nome che finisce in `-cloud`, per esempio `gpt-oss:120b-cloud`) passa, perché il client Ollama è locale ma Ollama inoltra quel testo al suo servizio cloud. Con l'override attivo, il modello di default di Ollama e le riserve dei profili devono essere modelli scaricati in locale.
+- gli embedding non passano dal gateway. Il provider lo sceglie `Embedding:Provider` (`Embedding__Provider`), non `EMBEDDING_PROVIDER`, che serve solo al log d'avvio e al pannello: con `External`, quello dei file compose, vanno all'embedding-service locale, ma un provider OpenRouter o HuggingFace resterebbe fuori;
+- un modello cloud di Ollama (tag che finisce in `-cloud`, come `gpt-oss:120b-cloud`, o il tag nudo `:cloud`) passa, perché il client Ollama è locale ma Ollama inoltra quel testo al suo servizio cloud. Con l'override attivo, il modello di default di Ollama e le riserve dei profili devono essere modelli scaricati in locale.
 
-**Tempi e Redis**: l'override sta in Redis (`llm:emergency:force-ollama-only`), e ogni processo dell'API lo rilegge con una cache di 5 secondi. Con Redis giù conta come spento, con un warning nel log a ogni lettura, e l'attivazione fallisce.
+- le chiamate di servizio che non portano contenuti continuano a usare le chiavi: le sonde di salute (`ProviderHealthCheckService`), le quote e il saldo (`OpenRouterUsageService`, i provider di quota di OpenRouter e DeepSeek) e il controllo dei modelli disponibili (`ModelAvailabilityCheckJob`). Con una chiave forse compromessa l'override ferma i prompt, ma la chiave va comunque revocata.
+
+**Tempi e Redis**: l'override sta in Redis (`llm:emergency:force-ollama-only`), e ogni processo dell'API lo rilegge con una cache di 5 secondi. Con Redis giù conta come spento: anche quell'esito resta in cache 5 secondi, con un warning nel log a ogni nuovo tentativo su Redis, e l'attivazione fallisce.
 
 ### Communication Template
 

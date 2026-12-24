@@ -160,6 +160,11 @@ internal sealed class EmergencyOverrideService : IEmergencyOverrideService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Redis unavailable for emergency override check — defaulting to inactive (safe)");
+
+            // #5470: the outcome is cached like a successful read. The selector reads the override on every selection
+            // and the gateway before every attempt with a client that is not local: without a cache, with Redis down,
+            // every read would try Redis again and could wait for its timeout.
+            _memoryCache.Set(cacheKey, false, L1CacheTtl);
             return false; // Fail-open: if Redis is down, overrides are inactive
         }
     }

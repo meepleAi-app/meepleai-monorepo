@@ -254,12 +254,12 @@ internal class HybridLlmService : ILlmService
         HashSet<string> attemptedProviders,
         CancellationToken cancellationToken)
     {
-        // #4166: la riserva del degrado ha fallito. Si torna alla scelta dell'instradamento prima
-        // della catena di fallback: il degrado non deve rendere una risposta meno disponibile.
+        // #4166: la riserva del degrado ha fallito, o è stata saltata per l'override (#5470). Si torna alla scelta
+        // dell'instradamento prima della catena di fallback: il degrado non deve rendere una risposta meno disponibile.
         if (onReserve && !attemptedProviders.Contains(routed.Client.ProviderName))
         {
             _logger.LogWarning(
-                "Budget degrade: the reserve model {Reserve} failed, falling back to {Model}",
+                "Budget degrade: the reserve model {Reserve} did not answer, falling back to {Model}",
                 decision.ModelId, routed.Decision.ModelId);
             return (routed.Client, routed.Decision, false);
         }
@@ -331,8 +331,9 @@ internal class HybridLlmService : ILlmService
             client = _clients[0];
         }
 
-        // #5470: con l'override attivo il primo client non è una via d'uscita, e un client esterno non parte.
-        if (client == null || await BlockedByOverrideAsync(client, cancellationToken).ConfigureAwait(false))
+        // #5470: con l'override attivo il primo client non è una via d'uscita. Un client esterno lo ferma
+        // StreamRoutedAsync, a ogni tentativo.
+        if (client == null)
         {
             _logger.LogError(
                 "Streaming: emergency override force-ollama-only active and no local provider available");
@@ -382,6 +383,19 @@ internal class HybridLlmService : ILlmService
         RequestSource source,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // #5470: ogni tentativo in streaming instradato passa di qui (il primo, la riserva del degrado, la ripartenza
+        // sul modello instradato dopo una riserva senza risposta), quindi l'override si rilegge qui, prima di ammissione
+        // e chiamata. Lo streaming non ha un fallback suo: un client esterno chiude la risposta.
+        if (await BlockedByOverrideAsync(client, cancellationToken).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Streaming: emergency override force-ollama-only active, not calling {Provider} ({Model}), which is not local",
+                client.ProviderName, decision.ModelId);
+            yield return new StreamChunk(null, IsFinal: true,
+                ErrorCode: LlmAnswerErrorCodes.ProviderUnavailable, ErrorMessage: NoModelAnsweredMessage);
+            yield break;
+        }
+
         _logger.LogInformation(
             "Starting streaming completion via {Provider} ({Model}) - Reason: {Reason}",
             client.ProviderName, decision.ModelId, decision.Reason);

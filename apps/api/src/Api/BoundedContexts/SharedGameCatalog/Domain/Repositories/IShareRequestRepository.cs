@@ -113,6 +113,16 @@ public interface IShareRequestRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// #5515 (D2): the share requests in review whose lock <paramref name="adminId"/> holds, tracked for update. The
+    /// deletion of that admin's account releases them.
+    /// </summary>
+    /// <param name="adminId">The reviewing admin.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<IReadOnlyCollection<ShareRequest>> GetInReviewByReviewingAdminForUpdateAsync(
+        Guid adminId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets share requests that have been in review longer than the specified duration.
     /// Used for automatic lock release.
     /// </summary>

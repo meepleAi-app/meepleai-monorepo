@@ -4,6 +4,7 @@ using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.TestHelpers;
@@ -49,7 +50,7 @@ public class DeleteUserCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeletesTheUsersLlmDataPdfsAndPhotoBatches_BeforeTheUserRow()
+    public async Task Handle_DeletesTheUsersLlmDataPdfsAndPhotoBatches_AndReleasesTheirReviews_BeforeTheUserRow()
     {
         // #5369: i PDF passano dalla cancellazione canonica prima della riga dell'utente; dopo, la chiave esterna li
         // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato. #5515: prima ancora i dati
@@ -74,10 +75,18 @@ public class DeleteUserCommandHandlerTests
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("photos"))
             .ReturnsAsync(0);
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<ReleaseDepartingReviewerReviewsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("reviews"))
+            .ReturnsAsync(0);
         _userRepositoryMock
             .Setup(r => r.DeleteAsync(user, It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("user"))
             .Returns(Task.CompletedTask);
+        _unitOfWorkMock
+            .Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("save"))
+            .ReturnsAsync(1);
 
         await _handler.Handle(
             new DeleteUserCommand(UserId: userId.ToString(), RequestingUserId: requestingUserId.ToString()),
@@ -96,7 +105,12 @@ public class DeleteUserCommandHandlerTests
             m => m.Send(
                 It.Is<DeleteDepartingUserPhotoBatchesCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("llm", "pdfs", "photos", "user");
+        // #5515 (D2): le revisioni in corso si rilasciano per ultime, e le scrive lo stesso salvataggio della riga.
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<ReleaseDepartingReviewerReviewsCommand>(c => c.AdminId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("llm", "pdfs", "photos", "reviews", "user", "save");
     }
 
     [Fact]
@@ -126,6 +140,9 @@ public class DeleteUserCommandHandlerTests
             Times.Never);
         _mediatorMock.Verify(
             m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mediatorMock.Verify(
+            m => m.Send(It.IsAny<ReleaseDepartingReviewerReviewsCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
     [Fact]

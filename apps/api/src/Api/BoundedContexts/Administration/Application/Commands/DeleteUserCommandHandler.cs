@@ -2,6 +2,7 @@ using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Guards;
@@ -74,6 +75,10 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
 
         // #5515: i suoi lotti di foto; i file, dopo il commit.
         await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(userId), cancellationToken).ConfigureAwait(false);
+
+        // #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando non salva:
+        // le scrive il SaveChangesAsync qui sotto, con la cancellazione della riga. Per questo viene per ultimo.
+        await _mediator.Send(new ReleaseDepartingReviewerReviewsCommand(userId), cancellationToken).ConfigureAwait(false);
 
         // Delete user. #5369: every foreign key to users is CASCADE or SET NULL (gate:
         // UserForeignKeyDeleteBehaviorArchitectureTests).

@@ -189,7 +189,7 @@ public class ShareRequestStateMachineTests
         request.StartReview(adminId);
 
         // Act
-        request.ReleaseReview();
+        request.ReleaseReview(adminId);
 
         // Assert
         request.Status.Should().Be(ShareRequestStatus.Pending);
@@ -214,7 +214,7 @@ public class ShareRequestStateMachineTests
         request.StartReview(adminId);
 
         // Act
-        request.ReleaseReview();
+        request.ReleaseReview(adminId);
 
         // Assert
         request.Status.Should().Be(ShareRequestStatus.ChangesRequested);
@@ -228,7 +228,7 @@ public class ShareRequestStateMachineTests
         var request = CreateTestShareRequest();
 
         // Act
-        var act = () => request.ReleaseReview();
+        var act = () => request.ReleaseReview(Guid.NewGuid());
 
         // Assert
         act.Should().Throw<InvalidShareRequestStateException>()
@@ -246,12 +246,70 @@ public class ShareRequestStateMachineTests
         request.ClearDomainEvents();
 
         // Act
-        request.ReleaseReview();
+        request.ReleaseReview(adminId);
 
         // Assert
         var evt = request.DomainEvents.OfType<ShareRequestReviewReleasedEvent>().Single();
         evt.ShareRequestId.Should().Be(request.Id);
         evt.AdminId.Should().Be(adminId);
+        request.ModifiedBy.Should().Be(adminId);
+    }
+
+    [Fact]
+    [Trait("Issue", "5562")]
+    public void ReleaseReview_ByAnotherAdmin_ThrowsReviewerMismatch_AndKeepsTheReview()
+    {
+        // Arrange
+        var request = CreateTestShareRequest();
+        var reviewer = Guid.NewGuid();
+        request.StartReview(reviewer);
+        var expiresAt = request.ReviewLockExpiresAt;
+        request.ClearDomainEvents();
+        var otherAdmin = Guid.NewGuid();
+
+        // Act
+        var act = () => request.ReleaseReview(otherAdmin);
+
+        // Assert
+        act.Should().Throw<ShareRequestReviewerMismatchException>()
+            .Where(e => e.ExpectedAdminId == reviewer && e.ActualAdminId == otherAdmin);
+        request.Status.Should().Be(ShareRequestStatus.InReview);
+        request.ReviewingAdminId.Should().Be(reviewer);
+        request.ReviewLockExpiresAt.Should().Be(expiresAt);
+        request.ModifiedBy.Should().Be(reviewer);
+        request.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    [Trait("Issue", "5562")]
+    public void ReleaseReview_WithEmptyAdminId_ThrowsArgumentException()
+    {
+        // Arrange
+        var request = CreateTestShareRequest();
+        request.StartReview(Guid.NewGuid());
+
+        // Act
+        var act = () => request.ReleaseReview(Guid.Empty);
+
+        // Assert
+        act.Should().Throw<ArgumentException>().WithParameterName("adminId");
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public void ReleaseReview_OfAReviewWithoutReviewer_ThrowsReviewerMismatch_WithoutExpectedAdmin()
+    {
+        // Arrange: in review, and the reviewer's account is gone (the key set reviewing_admin_id to NULL).
+        var request = CreateReviewWithoutReviewer(lockExpiresAt: DateTime.UtcNow.AddMinutes(20));
+
+        // Act
+        var act = () => request.ReleaseReview(Guid.NewGuid());
+
+        // Assert
+        act.Should().Throw<ShareRequestReviewerMismatchException>()
+            .Where(e => e.ExpectedAdminId == null)
+            .WithMessage("*no reviewing admin*");
+        request.Status.Should().Be(ShareRequestStatus.InReview);
     }
 
     #endregion
@@ -351,6 +409,33 @@ public class ShareRequestStateMachineTests
     #endregion
 
     #region ExpireLock Tests
+
+    [Theory]
+    [Trait("Issue", "5515")]
+    [InlineData(ShareRequestStatus.Pending)]
+    [InlineData(ShareRequestStatus.ChangesRequested)]
+    public void ExpireLock_OfAReviewWithoutReviewer_ReturnsToTheStatusBefore_WithANullAdminInTheEvent(
+        ShareRequestStatus originStatus)
+    {
+        // Arrange: the reviewer's account is gone, and nobody can release the lock but its expiry.
+        var request = CreateReviewWithoutReviewer(lockExpiresAt: DateTime.UtcNow.AddMinutes(-5), originStatus);
+
+        // Act
+        request.ExpireLock();
+
+        // Assert
+        request.Status.Should().Be(originStatus);
+        request.ReviewingAdminId.Should().BeNull();
+        request.ReviewLockExpiresAt.Should().BeNull();
+        var evt = request.DomainEvents.OfType<ShareRequestLockExpiredEvent>().Single();
+        evt.AdminId.Should().BeNull();
+        evt.ReturnedToStatus.Should().Be(originStatus);
+
+        // Then any admin can start a review again.
+        var nextAdmin = Guid.NewGuid();
+        request.StartReview(nextAdmin);
+        request.ReviewingAdminId.Should().Be(nextAdmin);
+    }
 
     [Fact]
     public void ExpireLock_FromPendingOrigin_ReturnsToPending()
@@ -496,6 +581,29 @@ public class ShareRequestStateMachineTests
 
         // Assert
         act.Should().Throw<ShareRequestReviewerMismatchException>();
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public void Approve_OfAReviewWithoutReviewer_ThrowsReviewerMismatch_AndKeepsTheReview()
+    {
+        // Arrange: the reviewer's account is gone; the lock has not expired yet.
+        var request = CreateReviewWithoutReviewer(lockExpiresAt: DateTime.UtcNow.AddMinutes(20));
+        var admin = Guid.NewGuid();
+
+        // Act
+        var approve = () => request.Approve(admin, Guid.NewGuid());
+        var reject = () => request.Reject(admin, "Not a board game");
+        var requestChanges = () => request.RequestChanges(admin, "Add the rulebook");
+        var extend = () => request.ExtendReviewLock(admin);
+
+        // Assert: nobody decides on a review that nobody holds, and the refusal is the reviewer's, not a crash.
+        approve.Should().Throw<ShareRequestReviewerMismatchException>().Where(e => e.ExpectedAdminId == null);
+        reject.Should().Throw<ShareRequestReviewerMismatchException>().Where(e => e.ExpectedAdminId == null);
+        requestChanges.Should().Throw<ShareRequestReviewerMismatchException>().Where(e => e.ExpectedAdminId == null);
+        extend.Should().Throw<ShareRequestReviewerMismatchException>().Where(e => e.ExpectedAdminId == null);
+        request.Status.Should().Be(ShareRequestStatus.InReview);
+        request.ResolvedAt.Should().BeNull();
     }
 
     [Fact]
@@ -786,6 +894,36 @@ public class ShareRequestStateMachineTests
             DateTime.UtcNow.AddMinutes(-35),
             userId,
             reviewerId);
+    }
+
+    /// <summary>
+    /// #5515: a request in review whose reviewer deleted the account — the key on reviewing_admin_id set it to NULL — as
+    /// the repository rebuilds it.
+    /// </summary>
+    private static ShareRequest CreateReviewWithoutReviewer(
+        DateTime lockExpiresAt,
+        ShareRequestStatus originStatus = ShareRequestStatus.Pending)
+    {
+        var userId = Guid.NewGuid();
+        return new ShareRequest(
+            Guid.NewGuid(),
+            userId,
+            Guid.NewGuid(),
+            null,
+            null, // sourcePrivateGameId
+            ShareRequestStatus.InReview,
+            originStatus,
+            ContributionType.NewGame,
+            null,
+            null,
+            null, // reviewingAdminId: the reviewer is gone
+            lockExpiresAt.AddMinutes(-30),
+            lockExpiresAt,
+            null,
+            DateTime.UtcNow.AddMinutes(-60),
+            DateTime.UtcNow.AddMinutes(-35),
+            userId,
+            null);
     }
 
     #endregion

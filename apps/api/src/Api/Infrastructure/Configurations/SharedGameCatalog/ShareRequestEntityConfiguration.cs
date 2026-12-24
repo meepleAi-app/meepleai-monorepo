@@ -166,5 +166,13 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
             .WithMany()
             .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515, gruppo E: SET NULL — l'admin che ha revisionato. Una richiesta già chiusa resta col revisore a NULL; una
+        // ancora in revisione la cancellazione dell'account la rilascia prima (ReleaseDepartingReviewerReviewsCommand,
+        // decisione D2). La chiave usa l'indice parziale ix_share_requests_reviewing_admin_id.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ReviewingAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

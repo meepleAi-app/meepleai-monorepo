@@ -29,9 +29,9 @@ internal sealed class UserActivatedFromInvitationEvent : DomainEventBase
     public string Tier { get; }
 
     /// <summary>
-    /// Gets the ID of the admin who originally invited this user.
+    /// Gets the ID of the admin who originally invited this user; null when that admin has deleted the account (#5515).
     /// </summary>
-    public Guid InvitedByUserId { get; }
+    public Guid? InvitedByUserId { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserActivatedFromInvitationEvent"/> class.
@@ -41,7 +41,7 @@ internal sealed class UserActivatedFromInvitationEvent : DomainEventBase
         string email,
         string role,
         string tier,
-        Guid invitedByUserId)
+        Guid? invitedByUserId)
     {
         UserId = userId;
         Email = email;

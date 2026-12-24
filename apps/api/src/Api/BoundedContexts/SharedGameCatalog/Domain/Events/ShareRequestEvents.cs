@@ -148,13 +148,18 @@ internal sealed class ShareRequestWithdrawnEvent : DomainEventBase
 internal sealed class ShareRequestLockExpiredEvent : DomainEventBase
 {
     public Guid ShareRequestId { get; }
-    public Guid AdminId { get; }
+
+    /// <summary>
+    /// The admin who held the lock; null when the request was in review without a reviewer, because the reviewer's
+    /// account is gone (#5515).
+    /// </summary>
+    public Guid? AdminId { get; }
     public DateTime ExpiredAt { get; }
     public ShareRequestStatus ReturnedToStatus { get; }
 
     public ShareRequestLockExpiredEvent(
         Guid shareRequestId,
-        Guid adminId,
+        Guid? adminId,
         DateTime expiredAt,
         ShareRequestStatus returnedToStatus)
     {

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -71,7 +72,13 @@ internal sealed class DeleteOwnAccountCommandHandler
         await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(command.UserId), cancellationToken)
             .ConfigureAwait(false);
 
-        // 5. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+        // 5. #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando non
+        //    salva: le scrive il SaveChangesAsync qui sotto, con la cancellazione della riga, nella stessa transazione.
+        //    Per questo viene per ultimo.
+        await _mediator.Send(new ReleaseDepartingReviewerReviewsCommand(command.UserId), cancellationToken)
+            .ConfigureAwait(false);
+
+        // 6. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
         //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other users
         //    keep (the games they played, the comments on the rules) stays with the author set to null, and so does the
         //    trail of the admin tools (prompts, configuration, catalog jobs).

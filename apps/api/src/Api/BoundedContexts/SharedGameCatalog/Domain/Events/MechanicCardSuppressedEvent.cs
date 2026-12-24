@@ -12,11 +12,12 @@ internal sealed class MechanicCardSuppressedEvent : DomainEventBase
 
     public Guid SharedGameId { get; }
 
-    public Guid ActorId { get; }
+    /// <summary>Chi ha soppresso la carta; <c>null</c> quando è stato il sistema (#5515).</summary>
+    public Guid? ActorId { get; }
 
     public string Reason { get; }
 
-    public MechanicCardSuppressedEvent(Guid cardId, Guid sharedGameId, Guid actorId, string reason)
+    public MechanicCardSuppressedEvent(Guid cardId, Guid sharedGameId, Guid? actorId, string reason)
     {
         CardId = cardId;
         SharedGameId = sharedGameId;

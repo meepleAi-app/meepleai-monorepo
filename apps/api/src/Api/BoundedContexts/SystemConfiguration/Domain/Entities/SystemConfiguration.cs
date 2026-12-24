@@ -38,7 +38,7 @@ public sealed class SystemConfiguration : AggregateRoot<Guid>
         ConfigKey key,
         string value,
         string valueType,
-        Guid createdByUserId,
+        Guid? createdByUserId,
         string? description = null,
         string category = "General",
         string environment = "All",
@@ -125,7 +125,9 @@ public sealed class SystemConfiguration : AggregateRoot<Guid>
             LastToggledAt = lastToggledAt,
         };
 
-    public void UpdateValue(string newValue, Guid updatedByUserId)
+    /// <param name="newValue">The new value.</param>
+    /// <param name="updatedByUserId">Who changes it; <c>null</c> when a job does (#5515: there is no system user).</param>
+    public void UpdateValue(string newValue, Guid? updatedByUserId)
     {
         if (string.IsNullOrWhiteSpace(newValue))
             throw new ArgumentException("Value cannot be empty", nameof(newValue));

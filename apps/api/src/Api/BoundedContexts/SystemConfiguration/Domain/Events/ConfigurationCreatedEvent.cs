@@ -15,7 +15,8 @@ internal sealed class ConfigurationCreatedEvent : DomainEventBase
     public string Category { get; }
     public string Environment { get; }
     public bool RequiresRestart { get; }
-    public Guid CreatedByUserId { get; }
+    /// <summary>Who created it; <c>null</c> when a job did (#5515).</summary>
+    public Guid? CreatedByUserId { get; }
 
     public ConfigurationCreatedEvent(
         Guid configurationId,
@@ -25,7 +26,7 @@ internal sealed class ConfigurationCreatedEvent : DomainEventBase
         string category,
         string environment,
         bool requiresRestart,
-        Guid createdByUserId)
+        Guid? createdByUserId)
     {
         ConfigurationId = configurationId;
         Key = key;

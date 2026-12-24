@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -25,10 +26,16 @@ internal sealed class MechanicCardAuditLogEntityConfiguration : IEntityTypeConfi
         builder.Property(a => a.Id).HasColumnName("id").IsRequired();
         builder.Property(a => a.CardId).HasColumnName("card_id").IsRequired();
         builder.Property(a => a.Action).HasColumnName("action").HasMaxLength(32).IsRequired();
-        builder.Property(a => a.ActorId).HasColumnName("actor_id").IsRequired();
+        builder.Property(a => a.ActorId).HasColumnName("actor_id");
         builder.Property(a => a.OccurredAt).HasColumnName("occurred_at").IsRequired();
         builder.Property(a => a.Metadata).HasColumnName("metadata").HasColumnType("jsonb");
 
         builder.HasIndex(a => a.CardId).HasDatabaseName("ix_mechanic_card_audit_log_card_id");
+
+        // #5515: SET NULL — l'admin che ha agito; la riga dell'audit resta. NULL è anche il sistema.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(a => a.ActorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

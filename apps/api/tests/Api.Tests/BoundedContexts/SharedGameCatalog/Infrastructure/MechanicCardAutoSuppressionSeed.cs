@@ -12,8 +12,25 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Infrastructure;
 /// </summary>
 internal static class MechanicCardAutoSuppressionSeed
 {
+    /// <summary>The reason a seeded suppressed card carries.</summary>
+    public const string SeededSuppressionReason = "seed suppressed for exclusion test coverage";
+
+    /// <param name="scope">The scope whose context saves the rows.</param>
+    /// <param name="userId">A real user: the game's, analysis' and card's author, who gave every feedback row and, when
+    /// <paramref name="isSuppressed"/>, suppressed the card.</param>
+    /// <param name="negatives">Feedback rows reporting an error.</param>
+    /// <param name="positives">Positive feedback rows.</param>
+    /// <param name="isSuppressed">Whether the card is suppressed.</param>
+    /// <param name="errorReportsCount">The counter as stored, whatever the feedback rows (#5515: stale counters).</param>
+    /// <param name="feedbackScore">The score as stored, whatever the feedback rows.</param>
     public static async Task<Guid> CardWithFeedbackAsync(
-        IServiceScope scope, Guid userId, int negatives, int positives, bool isSuppressed = false)
+        IServiceScope scope,
+        Guid userId,
+        int negatives,
+        int positives,
+        bool isSuppressed = false,
+        int errorReportsCount = 0,
+        decimal? feedbackScore = null)
     {
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
@@ -63,11 +80,11 @@ internal static class MechanicCardAutoSuppressionSeed
             Content = "{}",
             Version = 1,
             IsSuppressed = isSuppressed,
-            SuppressedReason = isSuppressed ? "seed suppressed for exclusion test coverage" : null,
+            SuppressedReason = isSuppressed ? SeededSuppressionReason : null,
             SuppressedAt = isSuppressed ? DateTime.UtcNow : (DateTime?)null,
             SuppressedBy = isSuppressed ? userId : (Guid?)null,
-            ErrorReportsCount = 0,
-            FeedbackScore = null,
+            ErrorReportsCount = errorReportsCount,
+            FeedbackScore = feedbackScore,
             PublishedAt = DateTime.UtcNow,
             PublishedBy = userId,
             CreatedAt = DateTime.UtcNow,
@@ -115,6 +132,13 @@ internal static class MechanicCardAutoSuppressionSeed
             existing.Value = value;
             existing.ValueType = valueType;
         }
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>One more feedback row on an existing card, from a real user.</summary>
+    public static async Task AddFeedbackAsync(MeepleAiDbContext db, Guid cardId, Guid userId, bool isPositive)
+    {
+        db.MechanicCardFeedback.Add(Feedback(cardId, userId, isPositive));
         await db.SaveChangesAsync();
     }
 

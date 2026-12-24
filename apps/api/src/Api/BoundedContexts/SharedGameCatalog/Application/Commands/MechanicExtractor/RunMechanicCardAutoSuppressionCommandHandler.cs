@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
@@ -19,13 +20,16 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands.MechanicExt
 /// active cards breaching the admin-tunable thresholds (#534 ME-M3.2). Reprocess-with-bumped-prompt is
 /// deferred (no v2 prompt exists) — the raised <c>MechanicCardSuppressedEvent</c> signals manual review.
 /// </summary>
+/// <remarks>
+/// #5515: the suppression is the system's, so its actor is <c>null</c>, on the card and on the audit row. There is no
+/// system user: the old constant (<c>00000000-…-001</c>) was no user at all, and with the key to <c>users</c> it would
+/// stop the run. Suppressed cards are recounted too, because their feedback may have gone with a deleted account, but
+/// only their counters change: the threshold is not evaluated and nothing lifts the suppression, which stays until an
+/// admin republishes the card.
+/// </remarks>
 internal sealed class RunMechanicCardAutoSuppressionCommandHandler
     : ICommandHandler<RunMechanicCardAutoSuppressionCommand, AutoSuppressionResult>
 {
-    // Seeded system user (00000000-…-001); suppressed_by has no FK, so this is an honest audit actor
-    // for a system-initiated (non-human) suppression.
-    private static readonly Guid SystemActorId = new("00000000-0000-0000-0000-000000000001");
-
     private readonly IMechanicCardRepository _cardRepository;
     private readonly IConfigurationService _configuration;
     private readonly IUnitOfWork _unitOfWork;
@@ -72,11 +76,12 @@ internal sealed class RunMechanicCardAutoSuppressionCommandHandler
             .ConfigureAwait(false);
 
         var aggregates = await _cardRepository
-            .GetActiveCardFeedbackAggregatesAsync(cancellationToken)
+            .GetCardFeedbackAggregatesAsync(cancellationToken)
             .ConfigureAwait(false);
         var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
         var evaluated = 0;
         var suppressed = 0;
+        var recounted = 0;
 
         foreach (var agg in aggregates)
         {
@@ -94,9 +99,28 @@ internal sealed class RunMechanicCardAutoSuppressionCommandHandler
             var card = await _cardRepository
                 .GetByIdIgnoringFiltersAsync(agg.CardId, cancellationToken)
                 .ConfigureAwait(false);
-            if (card is null || card.IsSuppressed)
+            if (card is null)
             {
-                // Race: the card was suppressed between the aggregate scan and this load.
+                continue;
+            }
+
+            if (card.IsSuppressed)
+            {
+                // #5515: only the counters of a suppressed card change, and only when they do (feedback_score is
+                // numeric(4,2): the stored value is the rounded one). Also the race where the card was suppressed
+                // between the aggregate scan and this load lands here.
+                var storedScore = score is { } s ? Math.Round(s, 2, MidpointRounding.AwayFromZero) : (decimal?)null;
+                if (card.ErrorReportsCount == agg.NegativeCount && card.FeedbackScore == storedScore)
+                {
+                    continue;
+                }
+
+                card.ApplyFeedbackAggregates(agg.NegativeCount, score, utcNow);
+                if (await TrySaveAsync(card, cancellationToken).ConfigureAwait(false))
+                {
+                    recounted++;
+                }
+
                 continue;
             }
 
@@ -110,7 +134,7 @@ internal sealed class RunMechanicCardAutoSuppressionCommandHandler
             {
                 var reason =
                     $"auto_feedback: {agg.NegativeCount} error reports, feedback score {score!.Value:0.00} below {scoreThreshold:0.00} threshold";
-                card.Suppress(SystemActorId, reason, utcNow);
+                card.Suppress(actorId: null, reason, utcNow);
 
                 var metadata = JsonSerializer.Serialize(new
                 {
@@ -121,25 +145,33 @@ internal sealed class RunMechanicCardAutoSuppressionCommandHandler
                     scoreThreshold
                 });
                 _cardRepository.AddAuditLog(
-                    MechanicCardAuditLog.Create(card.Id, MechanicCardAuditAction.Suppressed, SystemActorId, utcNow, metadata));
+                    MechanicCardAuditLog.Create(card.Id, MechanicCardAuditAction.Suppressed, actorId: null, utcNow, metadata));
                 suppressed++;
             }
 
-            _cardRepository.Update(card);
-            try
-            {
-                await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (DbUpdateConcurrencyException ex)
-            {
-                _logger.LogWarning(
-                    ex, "Concurrency conflict auto-processing mechanic card {CardId}; skipping.", agg.CardId);
-            }
+            await TrySaveAsync(card, cancellationToken).ConfigureAwait(false);
         }
 
         _logger.LogInformation(
-            "Mechanic-card auto-suppression complete: evaluated={Evaluated}, suppressed={Suppressed}.",
-            evaluated, suppressed);
+            "Mechanic-card auto-suppression complete: evaluated={Evaluated}, suppressed={Suppressed}, recounted suppressed={Recounted}.",
+            evaluated, suppressed, recounted);
         return new AutoSuppressionResult(evaluated, suppressed);
+    }
+
+    /// <summary>Saves one card; a concurrency conflict skips it (the next run sees it again).</summary>
+    private async Task<bool> TrySaveAsync(MechanicCard card, CancellationToken cancellationToken)
+    {
+        _cardRepository.Update(card);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            _logger.LogWarning(
+                ex, "Concurrency conflict auto-processing mechanic card {CardId}; skipping.", card.Id);
+            return false;
+        }
     }
 }

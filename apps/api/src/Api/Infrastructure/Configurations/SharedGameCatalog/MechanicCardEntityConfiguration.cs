@@ -12,7 +12,8 @@ namespace Api.Infrastructure.Configurations.SharedGameCatalog;
 /// Enforces at DB level:
 /// - Partial unique index: at most one non-suppressed card per SharedGame (T5 / AC-1).
 /// - CHECK origin IN ('ai_reviewed','manual','imported_external'), version >= 1.
-/// - CHECK suppression completeness (suppressed rows carry actor + reason + timestamp).
+/// - CHECK suppression completeness (suppressed rows carry reason + timestamp; the actor is NULL for the system, or
+///   once the admin's account is deleted — #5515).
 /// - Global query filter hides suppressed cards from player-facing queries.
 /// </remarks>
 internal sealed class MechanicCardEntityConfiguration : IEntityTypeConfiguration<MechanicCardEntity>
@@ -29,10 +30,12 @@ internal sealed class MechanicCardEntityConfiguration : IEntityTypeConfiguration
                 "ck_mechanic_cards_version_positive",
                 "version >= 1");
 
+            // #5515: lo stato si legge dall'ora e dal motivo, non da chi. suppressed_by ha una chiave SET NULL, ed è
+            // NULL anche per la soppressione automatica.
             t.HasCheckConstraint(
                 "ck_mechanic_cards_suppression_completeness",
                 "(is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL AND suppressed_reason IS NULL) "
-                + "OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_by IS NOT NULL AND suppressed_reason IS NOT NULL)");
+                + "OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_reason IS NOT NULL)");
 
             t.HasCheckConstraint(
                 "ck_mechanic_cards_error_reports_non_negative",
@@ -106,6 +109,12 @@ internal sealed class MechanicCardEntityConfiguration : IEntityTypeConfiguration
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.PublishedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — chi ha soppresso la card; la soppressione resta. NULL è anche il sistema.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.SuppressedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

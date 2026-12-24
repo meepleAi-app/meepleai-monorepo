@@ -51,24 +51,24 @@ internal sealed class MechanicCardRepository : RepositoryBase, IMechanicCardRepo
         CollectDomainEvents(card);
     }
 
-    public async Task<IReadOnlyList<MechanicCardFeedbackAggregate>> GetActiveCardFeedbackAggregatesAsync(
+    public async Task<IReadOnlyList<MechanicCardFeedbackAggregate>> GetCardFeedbackAggregatesAsync(
         CancellationToken cancellationToken = default)
     {
-        // MechanicCards reads apply the !IsSuppressed query filter → active cards only. The inner join
-        // to feedback means only cards with ≥1 feedback row are returned.
+        // #5515: every card, suppressed or not (IgnoreQueryFilters), that has feedback or still carries counters. The
+        // inner join this replaces dropped a card whose last feedback went with a deleted account, and its counters
+        // stayed as they were. The counts are correlated subqueries, so such a card comes back with zero.
         var aggregates = await DbContext.MechanicCards
             .AsNoTracking()
-            .Join(
-                DbContext.MechanicCardFeedback,
-                card => card.Id,
-                fb => fb.CardId,
-                (card, fb) => new { card.Id, card.SharedGameId, fb.IsPositive })
-            .GroupBy(x => new { x.Id, x.SharedGameId })
-            .Select(g => new MechanicCardFeedbackAggregate(
-                g.Key.Id,
-                g.Key.SharedGameId,
-                g.Count(x => !x.IsPositive),
-                g.Count(x => x.IsPositive)))
+            .IgnoreQueryFilters()
+            .Where(card => card.ErrorReportsCount != 0
+                || card.FeedbackScore != null
+                || DbContext.MechanicCardFeedback.Any(fb => fb.CardId == card.Id))
+            .Select(card => new MechanicCardFeedbackAggregate(
+                card.Id,
+                card.SharedGameId,
+                card.IsSuppressed,
+                DbContext.MechanicCardFeedback.Count(fb => fb.CardId == card.Id && !fb.IsPositive),
+                DbContext.MechanicCardFeedback.Count(fb => fb.CardId == card.Id && fb.IsPositive)))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

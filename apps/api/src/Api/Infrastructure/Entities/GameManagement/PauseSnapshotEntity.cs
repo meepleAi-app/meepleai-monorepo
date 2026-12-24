@@ -29,6 +29,7 @@ public class PauseSnapshotEntity
     public string? GameStateJson { get; set; }
 
     public DateTime SavedAt { get; set; }
-    public Guid SavedByUserId { get; set; }
+    /// <summary>#5515: <c>null</c> once the account of who saved it is deleted (key SET NULL).</summary>
+    public Guid? SavedByUserId { get; set; }
     public bool IsAutoSave { get; set; }
 }

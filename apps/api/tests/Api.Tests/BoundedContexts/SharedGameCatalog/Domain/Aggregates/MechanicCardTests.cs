@@ -197,6 +197,43 @@ public sealed class MechanicCardTests
         card.DomainEvents.Should().ContainSingle(e => e is MechanicCardSuppressedEvent);
     }
 
+    /// <summary>#5515: the system suppresses with no actor, and there is no system user to name.</summary>
+    [Fact]
+    public void Suppress_ByTheSystem_HasNoActor()
+    {
+        var card = NewCard();
+
+        card.Suppress(actorId: null, "auto_feedback: 5 error reports, feedback score 0.00 below 0.50 threshold", Now);
+
+        card.IsSuppressed.Should().BeTrue();
+        card.SuppressedBy.Should().BeNull();
+        card.DomainEvents.OfType<MechanicCardSuppressedEvent>().Should().ContainSingle()
+            .Which.ActorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Suppress_WithAnEmptyActor_Throws()
+    {
+        var card = NewCard();
+
+        var act = () => card.Suppress(Guid.Empty, "Publisher DMCA takedown request received via legal.", Now);
+
+        act.Should().Throw<ArgumentException>();
+        card.IsSuppressed.Should().BeFalse();
+    }
+
+    /// <summary>#5515: the audit row of a system suppression has no actor; an empty one is still refused.</summary>
+    [Fact]
+    public void AuditLog_ByTheSystem_HasNoActor_AndRefusesAnEmptyOne()
+    {
+        var cardId = Guid.NewGuid();
+
+        MechanicCardAuditLog.Create(cardId, MechanicCardAuditAction.Suppressed, actorId: null, Now)
+            .ActorId.Should().BeNull();
+        var act = () => MechanicCardAuditLog.Create(cardId, MechanicCardAuditAction.Suppressed, Guid.Empty, Now);
+        act.Should().Throw<ArgumentException>();
+    }
+
     [Fact]
     public void Suppress_WhenAlreadySuppressed_Throws()
     {

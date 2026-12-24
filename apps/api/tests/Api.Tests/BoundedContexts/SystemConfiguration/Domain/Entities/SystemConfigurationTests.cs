@@ -56,6 +56,26 @@ public class SystemConfigurationTests
         config.Version.Should().Be(2);
     }
 
+    /// <summary>#5515: a job creates and updates a value with no author: there is no system user.</summary>
+    [Fact]
+    public void SystemConfiguration_WrittenByAJob_HasNoAuthor_AndNeitherDoItsEvents()
+    {
+        var config = new SystemConfigEntity(
+            Guid.NewGuid(),
+            new ConfigKey("KB:Coverage:game"),
+            """{"score":62,"level":"Standard"}""",
+            "json",
+            createdByUserId: null);
+        config.UpdateValue("""{"score":85,"level":"Complete"}""", updatedByUserId: null);
+
+        config.CreatedByUserId.Should().BeNull();
+        config.UpdatedByUserId.Should().BeNull();
+        config.DomainEvents.OfType<Api.BoundedContexts.SystemConfiguration.Domain.Events.ConfigurationCreatedEvent>()
+            .Should().ContainSingle().Which.CreatedByUserId.Should().BeNull();
+        config.DomainEvents.OfType<Api.BoundedContexts.SystemConfiguration.Domain.Events.ConfigurationUpdatedEvent>()
+            .Should().ContainSingle().Which.UpdatedByUserId.Should().BeNull();
+    }
+
     [Fact]
     public void SystemConfiguration_UpdateValue_WithEmptyValue_ThrowsException()
     {

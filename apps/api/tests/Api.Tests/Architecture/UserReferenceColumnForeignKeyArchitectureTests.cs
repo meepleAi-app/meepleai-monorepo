@@ -95,9 +95,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["live_session_diary_entries.author_id"] =
                 "SET NULL, diventa nullable: il diario della partita resta; il mapper rifà DiaryEntry, che rifiuta un " +
                 "autore vuoto",
-            ["pause_snapshots.saved_by_user_id"] =
-                "SET NULL, diventa nullable: l'host che ha messo in pausa; la costante 0000…0001 dei salvataggi " +
-                "automatici diventa NULL (IsAutoSave c'è già), anche nella migrazione",
             ["play_record_photos.UploadedByUserId"] =
                 "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21; i DTO hanno un Guid non nullable",
             ["play_record_versions.CreatedByUserId"] = "SET NULL, diventa nullable: la versione della partita resta",
@@ -122,11 +119,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "SET NULL, insieme a created_by: le transizioni automatiche (AutoRejectFromDraft, " +
                 "MarkAsPartiallyExtracted) ci copiano created_by, e finché quella resta senza chiave può tenere l'id " +
                 "di un admin che non c'è più; con la chiave solo su reviewed_by la transizione fallirebbe con 23503",
-            ["mechanic_card_audit_log.actor_id"] =
-                "SET NULL, diventa nullable: l'admin che pubblica; la costante 0000…0001 dell'auto-soppressione " +
-                "diventa NULL, anche nella migrazione",
-            ["mechanic_cards.suppressed_by"] =
-                "SET NULL: oggi contiene solo la costante 0000…0001 dell'auto-soppressione, che diventa NULL",
             ["mechanic_status_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin",
             ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
             ["rulebook_analyses.created_by"] = "SET NULL, diventa nullable: admin o editor; l'analisi resta al catalogo",

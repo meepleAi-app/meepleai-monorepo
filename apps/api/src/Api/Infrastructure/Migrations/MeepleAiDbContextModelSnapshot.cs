@@ -6629,7 +6629,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("saved_at");
 
-                    b.Property<Guid>("SavedByUserId")
+                    b.Property<Guid?>("SavedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("saved_by_user_id");
 
@@ -6637,6 +6637,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("LiveGameSessionId")
                         .HasDatabaseName("ix_pause_snapshots_live_game_session_id");
+
+                    b.HasIndex("SavedByUserId");
 
                     b.HasIndex("LiveGameSessionId", "IsAutoSave")
                         .HasDatabaseName("ix_pause_snapshots_session_is_auto_save");
@@ -12699,7 +12701,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("action");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
@@ -12716,6 +12718,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("occurred_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
 
                     b.HasIndex("CardId")
                         .HasDatabaseName("ix_mechanic_card_audit_log_card_id");
@@ -12827,13 +12831,15 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ux_mechanic_cards_active_per_game")
                         .HasFilter("is_suppressed = false");
 
+                    b.HasIndex("SuppressedBy");
+
                     b.ToTable("mechanic_cards", null, t =>
                         {
                             t.HasCheckConstraint("ck_mechanic_cards_error_reports_non_negative", "error_reports_count >= 0");
 
                             t.HasCheckConstraint("ck_mechanic_cards_origin", "origin IN ('ai_reviewed', 'manual', 'imported_external')");
 
-                            t.HasCheckConstraint("ck_mechanic_cards_suppression_completeness", "(is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL AND suppressed_reason IS NULL) OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_by IS NOT NULL AND suppressed_reason IS NOT NULL)");
+                            t.HasCheckConstraint("ck_mechanic_cards_suppression_completeness", "(is_suppressed = false AND suppressed_at IS NULL AND suppressed_by IS NULL AND suppressed_reason IS NULL) OR (is_suppressed = true AND suppressed_at IS NOT NULL AND suppressed_reason IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_mechanic_cards_version_positive", "version >= 1");
                         });
@@ -17964,6 +17970,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("LiveGameSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SavedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.PlayRecordEntity", b =>
@@ -19049,6 +19060,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.SharedGameCatalog.MechanicCardAuditLogEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.MechanicCardEntity", "Card")
                         .WithMany("AuditLog")
                         .HasForeignKey("CardId")
@@ -19076,6 +19092,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("SharedGameId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SuppressedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("OriginAnalysis");
 

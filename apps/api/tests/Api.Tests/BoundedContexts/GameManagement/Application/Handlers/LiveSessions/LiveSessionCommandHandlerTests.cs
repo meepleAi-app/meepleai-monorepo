@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
+using Api.BoundedContexts.GameManagement.Application.DTOs.LiveSessions;
 using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
@@ -1372,6 +1373,42 @@ public class LiveSessionCommandHandlerTests
             Times.Once);
     }
 
+    // #4728: la scrittura risponde con il valore scritto e con quello che ha sostituito.
+
+    [Fact]
+    public async Task RecordScore_EmptyCell_ReturnsTheValueAndNoPreviousValue()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        SetupRepoGetById(sessionId, session);
+        var handler = new RecordLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var result = await handler.Handle(
+            new RecordLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", Value: 10),
+            TestContext.Current.CancellationToken);
+
+        result.Should().Be(new LiveSessionScoreWriteDto(Value: 10, PreviousValue: null));
+    }
+
+    [Fact]
+    public async Task RecordScore_FilledCell_ReturnsTheValueItReplaced()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        session.RecordScore(playerId, 1, "Points", 7, TimeProvider.System);
+        SetupRepoGetById(sessionId, session);
+        var handler = new RecordLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var result = await handler.Handle(
+            new RecordLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", Value: 10),
+            TestContext.Current.CancellationToken);
+
+        result.Should().Be(new LiveSessionScoreWriteDto(Value: 10, PreviousValue: 7),
+            "a POST on a cell another device has just written replaces it too, and must say so");
+    }
+
     [Fact]
     public async Task RecordScore_WithUnit_RecordsScoreWithUnit()
     {
@@ -1453,6 +1490,23 @@ public class LiveSessionCommandHandlerTests
         _repositoryMock.Verify(
             r => r.UpdateAsync(session, It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task EditScore_FilledCell_ReturnsTheValueItReplaced()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var playerId = session.Players[0].Id;
+        session.RecordScore(playerId, 1, "Points", 10, TimeProvider.System);
+        SetupRepoGetById(sessionId, session);
+        var handler = new EditLiveSessionScoreCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+
+        var result = await handler.Handle(
+            new EditLiveSessionScoreCommand(sessionId, playerId, Round: 1, Dimension: "Points", Value: 20),
+            TestContext.Current.CancellationToken);
+
+        result.Should().Be(new LiveSessionScoreWriteDto(Value: 20, PreviousValue: 10));
     }
 
     [Fact]

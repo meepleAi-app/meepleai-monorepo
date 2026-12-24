@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Application.DTOs.LiveSessions;
 using Api.SharedKernel.Application.Interfaces;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
@@ -14,4 +15,4 @@ internal record EditLiveSessionScoreCommand(
     string Dimension,
     int Value,
     string? Unit = null
-) : ICommand;
+) : ICommand<LiveSessionScoreWriteDto>;

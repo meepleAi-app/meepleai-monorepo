@@ -52,4 +52,18 @@ describe('useRecordRoundScore', () => {
     expect(editScore).toHaveBeenCalledWith('live-1', REQUEST);
     expect(recordScore).not.toHaveBeenCalled();
   });
+
+  // #4728: the backend answers with the value written and the one it replaced, and the score
+  // sheet needs both.
+  it.each([
+    ['a new cell', false, recordScore],
+    ['a correction', true, editScore],
+  ])('%s returns what the backend wrote and replaced', async (_case, correction, write) => {
+    write.mockResolvedValueOnce({ value: 30, previousValue: 12 });
+    const { result } = setup();
+    await expect(result.current.mutateAsync({ request: REQUEST, correction })).resolves.toEqual({
+      value: 30,
+      previousValue: 12,
+    });
+  });
 });

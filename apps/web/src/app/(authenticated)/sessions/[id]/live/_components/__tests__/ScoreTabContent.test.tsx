@@ -16,7 +16,8 @@ import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import { ScoreTabContent } from '../ScoreTabContent';
 
 const toastErrorMock = vi.hoisted(() => vi.fn());
-vi.mock('sonner', () => ({ toast: { error: toastErrorMock } }));
+const toastSuccessMock = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { error: toastErrorMock, success: toastSuccessMock } }));
 
 const recordMock = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/queries/useRecordRoundScore', () => ({
@@ -36,6 +37,8 @@ const MESSAGES: Record<string, string> = {
   'pages.sessionLive.scoring.rounds.cellAriaTemplate': '{dimension} di {player}, round {round}',
   'pages.sessionLive.scoring.rounds.saveError': 'Punteggio non salvato',
   'pages.sessionLive.scoring.rounds.notAnInteger': 'Numero intero',
+  // #4728
+  'pages.sessionLive.scoring.rounds.replaced': '{cell}: scritto {after} al posto di {before}',
   // #4844
   'pages.sessionLive.conflicts.notStarted': 'La partita non è ancora avviata',
   'pages.sessionLive.conflicts.completed': 'La partita è già conclusa.',
@@ -94,10 +97,15 @@ function write(label: string, value: string) {
   fireEvent.blur(cell);
 }
 
+/** The cell is back to what the session holds: the write has been handled, message included. */
+async function writeHandled(label: string, shown: string) {
+  await waitFor(() => expect(screen.getByLabelText(label)).toHaveDisplayValue(shown));
+}
+
 describe('ScoreTabContent — #4156 fetta 2', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    recordMock.mockResolvedValue(undefined);
+    recordMock.mockResolvedValue(null);
   });
 
   describe('what the tab shows', () => {
@@ -308,5 +316,124 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
         expect(toastErrorMock).not.toHaveBeenCalledWith('Punteggio non salvato', expect.anything());
       }
     );
+  });
+
+  // #4728: writing replaces the cell, and the backend answers with the value it replaced. The host
+  // sees it, because the cell on screen can be stale: someone else may have written it meanwhile.
+  describe('#4728: what a write replaced', () => {
+    it('a correction says what it replaced', async () => {
+      recordMock.mockResolvedValueOnce({ value: 25, previousValue: 10 });
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: scritto 25 al posto di 10',
+          expect.anything()
+        )
+      );
+    });
+
+    it('the value it replaced is the backend one, not the one on screen', async () => {
+      // On screen Marco has 10; meanwhile someone else wrote 7, and that is what 25 replaced.
+      recordMock.mockResolvedValueOnce({ value: 25, previousValue: 7 });
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: scritto 25 al posto di 7',
+          expect.anything()
+        )
+      );
+    });
+
+    it('replacing a 0 says so: a 0 was written', async () => {
+      recordMock.mockResolvedValueOnce({ value: 4, previousValue: 0 });
+      renderTab(
+        session({
+          roundScores: [
+            {
+              playerId: 'marco',
+              round: 2,
+              dimension: 'punti',
+              value: 0,
+              unit: null,
+              recordedAt: '',
+            },
+          ],
+        })
+      );
+      write('punti di Marco, round 2', '4');
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: scritto 4 al posto di 0',
+          expect.anything()
+        )
+      );
+    });
+
+    it('two cells written one after the other keep a message each', async () => {
+      recordMock
+        .mockResolvedValueOnce({ value: 25, previousValue: 10 })
+        .mockResolvedValueOnce({ value: 3, previousValue: 1 });
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      write('punti di Giulia, round 2', '3');
+      await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledTimes(2));
+      const [first, second] = toastSuccessMock.mock.calls.map(
+        call => (call[1] as { id: string }).id
+      );
+      expect(first).not.toBe(second);
+    });
+
+    it('the message arrives even if the tab closed meanwhile: it is still true', async () => {
+      let answer: (written: unknown) => void = () => undefined;
+      recordMock.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
+      const { unmount } = renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await waitFor(() => expect(recordMock).toHaveBeenCalledTimes(1));
+      unmount();
+      answer({ value: 25, previousValue: 10 });
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: scritto 25 al posto di 10',
+          expect.anything()
+        )
+      );
+    });
+
+    it.each([
+      ['a first score on an empty cell', { value: 30, previousValue: null }],
+      ['a backend from before #5590, which answers 204', null],
+    ])('%s says nothing', async (_case, written) => {
+      recordMock.mockResolvedValueOnce(written);
+      renderTab(session());
+      write('punti di Giulia, round 2', '30');
+      await writeHandled('punti di Giulia, round 2', '');
+      expect(recordMock).toHaveBeenCalledTimes(1);
+      expect(toastSuccessMock).not.toHaveBeenCalled();
+      // The score is saved: «non salvato» would be a lie.
+      expect(toastErrorMock).not.toHaveBeenCalled();
+    });
+
+    it('rewriting the value the cell already held says nothing', async () => {
+      // On screen 10, but someone else already wrote 25: writing 25 changed nothing.
+      recordMock.mockResolvedValueOnce({ value: 25, previousValue: 25 });
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await writeHandled('punti di Marco, round 2', '10');
+      expect(recordMock).toHaveBeenCalledTimes(1);
+      expect(toastSuccessMock).not.toHaveBeenCalled();
+      expect(toastErrorMock).not.toHaveBeenCalled();
+    });
+
+    it('a failed write says only that it failed', async () => {
+      recordMock.mockRejectedValueOnce(new Error('500'));
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await waitFor(() =>
+        expect(toastErrorMock).toHaveBeenCalledWith('Punteggio non salvato', expect.anything())
+      );
+      expect(toastSuccessMock).not.toHaveBeenCalled();
+    });
   });
 });

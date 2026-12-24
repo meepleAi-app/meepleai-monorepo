@@ -38,7 +38,7 @@ public sealed class MechanicMetricsSummaryQueryTests
     private readonly MechanicMetricsSummaryQueryTestsHostFixture _hostFixture;
     private WebApplicationFactory<Program> _factory = null!;
     private Guid _userId;
-    private readonly Guid _reviewerId = Guid.NewGuid();
+    private Guid _reviewerId;
 
     public MechanicMetricsSummaryQueryTests(MechanicMetricsSummaryQueryTestsHostFixture hostFixture)
     {
@@ -52,6 +52,8 @@ public sealed class MechanicMetricsSummaryQueryTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         (_userId, _) = await TestSessionHelper.CreateUserSessionAsync(db, Guid.NewGuid());
+        // #5515: mechanic_analyses.reviewed_by ha una chiave verso users, quindi il revisore è una riga vera.
+        (_reviewerId, _) = await TestSessionHelper.CreateAdminSessionAsync(db, Guid.NewGuid());
     }
 
     // Host, client e database appartengono alla fixture.
@@ -100,6 +102,34 @@ public sealed class MechanicMetricsSummaryQueryTests
         var dto = await RunAsync(new GetMechanicMetricsSummaryQuery());
         dto.AverageReviewTimeHours.Should().NotBeNull();
         dto.AverageReviewTimeHours!.Value.Should().BeApproximately(4.0, 0.05); // only the human-reviewed 4h row
+    }
+
+    /// <summary>
+    /// #5515, decisione D3: una transizione del sistema scrive <c>ReviewedBy</c> NULL, e la metrica la conta fra le non
+    /// umane. Un creatore che ha cancellato l'account lascia <c>CreatedBy</c> NULL, e la revisione di un admin vero resta
+    /// umana. Le due righe tirano la media in direzioni opposte: se una delle due condizioni sbaglia, la media non è 4.
+    /// </summary>
+    [Fact]
+    public async Task ReviewTime_CountsNullReviewerAsSystem_AndKeepsTheHumanReviewOfADeletedCreator()
+    {
+        var now = DateTime.UtcNow;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var orphanGame = await MechanicMetricsSeed.GameAsync(scope, _userId, "CreatorGone");
+            var systemGame = await MechanicMetricsSeed.GameAsync(scope, _userId, "SystemRejected");
+            // Il creatore se n'è andato (NULL), un admin l'ha approvata dopo 4h: è una revisione umana.
+            await MechanicMetricsSeed.AnalysisAsync(scope, orphanGame, createdBy: null, status: 2, costUsd: 1.00m,
+                createdAt: now.AddHours(-4), reviewedAt: now, reviewedBy: _reviewerId);
+            // Rifiuto del sistema, come lo scrive oggi la pipeline: nessun revisore. 10h, così che contarla si veda.
+            await MechanicMetricsSeed.AnalysisAsync(scope, systemGame, _userId, status: 3, costUsd: 0.10m,
+                createdAt: now.AddHours(-10), reviewedAt: now, reviewedBy: null, rejectionReason: "stale_draft_expired");
+        }
+
+        var dto = await RunAsync(new GetMechanicMetricsSummaryQuery());
+
+        dto.TotalAnalyses.Should().Be(2);
+        dto.AverageReviewTimeHours.Should().NotBeNull("the review of the deleted creator's analysis is human");
+        dto.AverageReviewTimeHours!.Value.Should().BeApproximately(4.0, 0.05, "the system rejection is not a review");
     }
 
     private static void MechanicMetricsSummaryDtoAsserts(

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands.MechanicExtractor;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
+using Api.BoundedContexts.SharedGameCatalog.Domain.Events;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -45,7 +46,7 @@ public sealed class ExpireStaleMechanicAnalysisDraftCommandHandlerTests
             .ReturnsAsync(analysis);
 
     [Fact]
-    public async Task Handle_RejectsTheDraft_WithTheStaleReasonAndTheCreatingAdmin_AndSavesOnce()
+    public async Task Handle_RejectsTheDraft_WithTheStaleReasonAndNoReviewer_AndSavesOnce()
     {
         var admin = Guid.NewGuid();
         var draft = NewDraft(admin);
@@ -56,8 +57,12 @@ public sealed class ExpireStaleMechanicAnalysisDraftCommandHandlerTests
         draft.Status.Should().Be(MechanicAnalysisStatus.Rejected);
         draft.RejectionReason.Should().Be(MechanicAnalysis.AutoRejectionReasons.StaleDraftExpired);
         draft.RejectionReason.Should().Be("stale_draft_expired");
-        draft.ReviewedBy.Should().Be(admin);
+        // #5515, decisione D3: la scadenza è del sistema. Prima copiava il creatore, che può non esserci più.
+        draft.ReviewedBy.Should().BeNull("the expiry is the system's, not the creating admin's");
         draft.ReviewedAt.Should().Be(Now.UtcDateTime);
+        draft.DomainEvents.OfType<MechanicAnalysisStatusChangedEvent>()
+            .Should().ContainSingle()
+            .Which.ActorId.Should().BeNull();
         _repository.Verify(r => r.Update(draft), Times.Once);
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -82,7 +87,7 @@ public sealed class ExpireStaleMechanicAnalysisDraftCommandHandlerTests
         var draft = NewDraft(Guid.NewGuid());
         draft.AutoRejectFromDraft(
             MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed,
-            draft.CreatedBy,
+            actorId: null,
             Now.UtcDateTime);
         Loads(draft);
 

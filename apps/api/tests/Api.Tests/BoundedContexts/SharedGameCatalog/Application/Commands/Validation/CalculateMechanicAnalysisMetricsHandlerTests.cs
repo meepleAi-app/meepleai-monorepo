@@ -443,7 +443,7 @@ public class CalculateMechanicAnalysisMetricsHandlerTests
         evt.SharedGameId.Should().Be(analysis.SharedGameId);
         evt.WasOverride.Should().BeFalse();
         evt.OverrideReason.Should().BeNull();
-        evt.CertifiedByUserId.Should().Be(Guid.Empty);
+        evt.CertifiedByUserId.Should().BeNull("the automatic certification is the system's: no user (#5515)");
         evt.CertifiedAt.Should().Be(capturedMetrics.ComputedAt);
 
         // Keyword + embedding invoked once per claim (2 claims).

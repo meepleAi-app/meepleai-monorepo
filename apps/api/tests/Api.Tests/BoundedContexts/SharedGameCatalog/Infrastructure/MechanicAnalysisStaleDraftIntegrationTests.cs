@@ -81,7 +81,7 @@ public sealed class MechanicAnalysisStaleDraftIntegrationTests
         var (status, reason, reviewedBy) = await ReadAsync(orphanId);
         status.Should().Be(MechanicAnalysisStatus.Rejected);
         reason.Should().Be("stale_draft_expired");
-        reviewedBy.Should().Be(_adminId, "the creating admin is recorded as actor, as the executor does");
+        reviewedBy.Should().BeNull("the expiry is the system's: no reviewer, as in the executor (#5515, decisione D3)");
 
         var retry = () => InsertAnalysisAsync(gameId, pdfId, MechanicAnalysisStatus.Draft, HoursAgo(0));
         await retry.Should().NotThrowAsync("a Rejected row no longer counts for the unique index");
@@ -89,7 +89,7 @@ public sealed class MechanicAnalysisStaleDraftIntegrationTests
         // L'audit del cambio di stato, scritto dal repository nello stesso SaveChanges.
         var audit = await ReadAuditAsync(orphanId);
         audit.Should().ContainSingle()
-            .Which.Should().Be((MechanicAnalysisStatus.Draft, MechanicAnalysisStatus.Rejected, _adminId));
+            .Which.Should().Be((MechanicAnalysisStatus.Draft, MechanicAnalysisStatus.Rejected, (Guid?)null));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class MechanicAnalysisStaleDraftIntegrationTests
         return (row.IsSuppressed, row.SuppressionReason);
     }
 
-    private async Task<List<(MechanicAnalysisStatus From, MechanicAnalysisStatus To, Guid Actor)>> ReadAuditAsync(Guid analysisId)
+    private async Task<List<(MechanicAnalysisStatus From, MechanicAnalysisStatus To, Guid? Actor)>> ReadAuditAsync(Guid analysisId)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();

@@ -148,7 +148,7 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
             var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
             analysis.AutoRejectFromDraft(
                 MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed,
-                analysis.CreatedBy,
+                actorId: null,
                 utcNow);
             _analysisRepository.Update(analysis);
             await _unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -243,7 +243,7 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
                 result.TotalCostUsd);
             analysis.AutoRejectFromDraft(
                 MechanicAnalysis.AutoRejectionReasons.ValidationFailedBeyondRetry,
-                analysis.CreatedBy,
+                actorId: null,
                 utcNow);
             return;
         }
@@ -259,9 +259,9 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
             result.TotalPromptTokens + result.TotalCompletionTokens,
             result.TotalCostUsd);
 
-        // Transition Draft → InReview. CreatedBy is used as the actor because M1.2 treats the
-        // AI author as the submitter; human review starts in the subsequent phase.
-        analysis.SubmitForReview(analysis.CreatedBy, utcNow);
+        // Transition Draft → InReview. #5515, decisione D3: chi manda in revisione è la pipeline, quindi l'attore è NULL,
+        // il sistema; prima si copiava CreatedBy. La revisione umana comincia dopo.
+        analysis.SubmitForReview(actorId: null, utcNow);
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
@@ -385,10 +385,11 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
             if (result.Outcome == MechanicPipelineOutcome.AbortedCostCap
                 && result.TotalCostUsd > analysis.CostCapUsd)
             {
-                analysis.RecordMidStreamCostCapOverrun(result.TotalCostUsd, analysis.CreatedBy);
+                analysis.RecordMidStreamCostCapOverrun(result.TotalCostUsd, actorId: null);
             }
 
-            analysis.MarkAsPartiallyExtracted(reason, analysis.CreatedBy, utcNow);
+            // #5515, decisione D3: una transizione del sistema non ha revisore né attore (NULL), invece del creatore.
+            analysis.MarkAsPartiallyExtracted(reason, actorId: null, utcNow);
 
             return new MechanicAbortRecoverySummary(reason, salvaged.Count, IsPartialCheckpoint: true);
         }
@@ -397,7 +398,7 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
         analysis.RecordUsage(
             result.TotalPromptTokens + result.TotalCompletionTokens,
             result.TotalCostUsd);
-        analysis.AutoRejectFromDraft(reason, analysis.CreatedBy, utcNow);
+        analysis.AutoRejectFromDraft(reason, actorId: null, utcNow);
 
         return new MechanicAbortRecoverySummary(reason, PartialClaimCount: 0, IsPartialCheckpoint: false);
     }
@@ -430,7 +431,7 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
 
             analysis.AutoRejectFromDraft(
                 MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed,
-                analysis.CreatedBy,
+                actorId: null,
                 _timeProvider.GetUtcNow().UtcDateTime);
             _analysisRepository.Update(analysis);
             await _unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);
@@ -466,7 +467,7 @@ internal sealed class MechanicAnalysisExecutor : IMechanicAnalysisExecutor
 
             analysis.AutoRejectFromDraft(
                 rejectionReason,
-                analysis.CreatedBy,
+                actorId: null,
                 _timeProvider.GetUtcNow().UtcDateTime);
             _analysisRepository.Update(analysis);
             await _unitOfWork.SaveChangesAsync(CancellationToken.None).ConfigureAwait(false);

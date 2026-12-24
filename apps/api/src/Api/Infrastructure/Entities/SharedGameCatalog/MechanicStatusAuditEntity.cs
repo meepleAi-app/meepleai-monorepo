@@ -16,7 +16,11 @@ public class MechanicStatusAuditEntity
     /// <summary>New lifecycle status code.</summary>
     public int ToStatus { get; set; }
 
-    public Guid ActorId { get; set; }
+    /// <summary>
+    /// L'admin della transizione; <c>null</c> per il sistema e dopo la cancellazione dell'account (#5515: chiave SET NULL
+    /// verso users).
+    /// </summary>
+    public Guid? ActorId { get; set; }
 
     /// <summary>Optional admin note (e.g. rejection reason).</summary>
     public string? Note { get; set; }

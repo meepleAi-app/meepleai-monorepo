@@ -188,6 +188,21 @@ describe('MechanicAnalysesPage', () => {
       });
     });
 
+    // #5515: il creatore che cancella l'account lascia l'analisi con createdBy null. La pagina di revisione deve aprirla.
+    it('opens an analysis whose creator deleted the account (createdBy null)', async () => {
+      const seededId = '11111111-1111-1111-1111-111111111111';
+      mockSearchParamsRef.current = new URLSearchParams(`analysisId=${seededId}`);
+      mockGetMechanicAnalysisStatus.mockResolvedValue({
+        ...SAMPLE_STATUS_IN_REVIEW,
+        id: seededId,
+        createdBy: null,
+      });
+
+      renderWithQuery(<MechanicAnalysesPage />);
+
+      expect(await screen.findByTestId('analysis-status-badge')).toHaveTextContent('In Review');
+    });
+
     it('pushes ?analysisId=… when an analysis is selected from the discovery list', async () => {
       mockListMechanicAnalyses.mockResolvedValue({
         items: [

@@ -9,6 +9,7 @@ using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -219,11 +220,13 @@ public sealed class MechanicAnalysisMetricsRepositoryIntegrationTests : IAsyncLi
 
     private async Task<Guid> SeedMechanicAnalysisAsync(Guid sharedGameId)
     {
+        // #5515: mechanic_analyses.created_by ha una chiave verso users, quindi l'admin è una riga vera.
+        var (createdBy, _) = await TestSessionHelper.CreateAdminSessionAsync(_dbContext);
         var analysis = MechanicAnalysis.Create(
             sharedGameId: sharedGameId,
             pdfDocumentId: Guid.NewGuid(),
             promptVersion: "v1",
-            createdBy: Guid.NewGuid(),
+            createdBy: createdBy,
             createdAt: DateTime.UtcNow,
             modelUsed: "deepseek-chat",
             provider: "deepseek",

@@ -2,6 +2,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -41,6 +42,8 @@ public sealed class MechanicSectionRunStatus3IntegrationTests : IAsyncLifetime
         _connectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
         _dbContext = _fixture.CreateDbContext(_connectionString);
         await _dbContext.Database.MigrateAsync();
+        // #5515: mechanic_analyses.created_by ha una chiave verso users, quindi l'admin è una riga vera.
+        await TestSessionHelper.CreateAdminSessionAsync(_dbContext, TestAdminId);
     }
 
     public async ValueTask DisposeAsync()

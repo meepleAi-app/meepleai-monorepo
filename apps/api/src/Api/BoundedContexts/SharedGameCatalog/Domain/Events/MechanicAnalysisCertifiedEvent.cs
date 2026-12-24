@@ -11,8 +11,8 @@ namespace Api.BoundedContexts.SharedGameCatalog.Domain.Events;
 /// Two provenance paths are encoded via <paramref name="WasOverride"/>:
 /// <list type="bullet">
 ///   <item><description><c>false</c>: automatic certification — the computed metrics passed the
-///     configured thresholds. <paramref name="CertifiedByUserId"/> is <see cref="Guid.Empty"/>
-///     (system sentinel — no human actor) and <paramref name="OverrideReason"/> is <c>null</c>.
+///     configured thresholds. <paramref name="CertifiedByUserId"/> is <c>null</c>, the system: no human actor
+///     (#5515: prima era <see cref="Guid.Empty"/>), and <paramref name="OverrideReason"/> is <c>null</c>.
 ///     Raised by <c>CalculateMechanicAnalysisMetricsHandler</c>.</description></item>
 ///   <item><description><c>true</c>: admin escalation — an operator overrode failing metrics with a
 ///     justification. <paramref name="CertifiedByUserId"/> carries the admin user id and
@@ -29,7 +29,7 @@ public sealed record MechanicAnalysisCertifiedEvent(
     Guid SharedGameId,
     bool WasOverride,
     string? OverrideReason,
-    Guid CertifiedByUserId,
+    Guid? CertifiedByUserId,
     DateTimeOffset CertifiedAt) : IDomainEvent
 {
     /// <inheritdoc />

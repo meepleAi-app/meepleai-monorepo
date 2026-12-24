@@ -72,8 +72,20 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     // === Lifecycle ===
 
     public MechanicAnalysisStatus Status { get; private set; }
-    public Guid CreatedBy { get; private set; }
+
+    /// <summary>
+    /// L'admin che ha avviato l'estrazione. <see cref="Create"/> lo chiede sempre; diventa <c>null</c> quando quell'admin
+    /// cancella l'account (#5515: la chiave verso users è SET NULL), e l'analisi resta agli altri.
+    /// </summary>
+    public Guid? CreatedBy { get; private set; }
+
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>
+    /// L'admin della decisione di revisione. <c>null</c> finché nessuno ha deciso, quando la transizione è stata del
+    /// sistema (<see cref="AutoRejectFromDraft"/>, <see cref="MarkAsPartiallyExtracted"/>), e quando il revisore ha
+    /// cancellato l'account (#5515, decisione D3).
+    /// </summary>
     public Guid? ReviewedBy { get; private set; }
     public DateTime? ReviewedAt { get; private set; }
     public string? RejectionReason { get; private set; }
@@ -250,6 +262,10 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// <remarks>
     /// Pre-loaded <paramref name="claims"/> are attached as-is; the repository is responsible
     /// for materializing the full graph (Claim + Citations) before calling this factory.
+    /// <para>
+    /// #5515: <paramref name="createdBy"/> è nullable come la colonna. Un NULL letto in un <see cref="Guid"/> diventerebbe
+    /// <see cref="Guid.Empty"/> senza errori, e il salvataggio successivo fallirebbe sulla chiave verso users (23503).
+    /// </para>
     /// </remarks>
     public static MechanicAnalysis Reconstitute(
         Guid id,
@@ -257,7 +273,7 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
         Guid pdfDocumentId,
         string promptVersion,
         MechanicAnalysisStatus status,
-        Guid createdBy,
+        Guid? createdBy,
         DateTime createdAt,
         Guid? reviewedBy,
         DateTime? reviewedAt,
@@ -392,7 +408,10 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// Submits the analysis for admin review. Allowed from Draft (first submit) or Rejected
     /// (resubmit after edits).
     /// </summary>
-    public void SubmitForReview(Guid actorId, DateTime utcNow)
+    /// <param name="actorId">L'admin che manda in revisione. <c>null</c> è il sistema: la pipeline che passa la sua bozza
+    /// in revisione (#5515, decisione D3). Non è mai <see cref="Guid.Empty"/>.</param>
+    /// <param name="utcNow">L'ora della transizione.</param>
+    public void SubmitForReview(Guid? actorId, DateTime utcNow)
     {
         if (actorId == Guid.Empty)
         {
@@ -524,7 +543,7 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
 
     /// <summary>
     /// Rejects the analysis with a reason. The analysis can later be resubmitted via
-    /// <see cref="SubmitForReview(Guid, DateTime)"/> after the author edits the claims.
+    /// <see cref="SubmitForReview(Guid?, DateTime)"/> after the author edits the claims.
     /// </summary>
     public void Reject(Guid reviewerId, string reason, DateTime utcNow)
     {
@@ -557,13 +576,14 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// </summary>
     /// <param name="reason">One of <see cref="AutoRejectionReasons"/> constants; free-form strings
     /// are accepted for forward-compatibility but discouraged.</param>
-    /// <param name="actorId">The admin who initiated the generation run; recorded as reviewer for
-    /// audit consistency (T6).</param>
+    /// <param name="actorId">L'attore registrato come revisore e sull'evento. Le transizioni automatiche passano
+    /// <c>null</c>, cioè il sistema (#5515, decisione D3): prima copiavano <see cref="CreatedBy"/>. Non è mai
+    /// <see cref="Guid.Empty"/>.</param>
     /// <param name="utcNow">Timestamp for the rejection event.</param>
     /// <exception cref="InvalidMechanicAnalysisStateException">
     /// Thrown if the aggregate is not currently in <see cref="MechanicAnalysisStatus.Draft"/>.
     /// </exception>
-    public void AutoRejectFromDraft(string reason, Guid actorId, DateTime utcNow)
+    public void AutoRejectFromDraft(string reason, Guid? actorId, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -602,13 +622,13 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// </summary>
     /// <param name="reason">One of <see cref="AutoRejectionReasons"/> constants; the same vocabulary
     /// as <see cref="AutoRejectFromDraft"/> is reused since the failure modes are identical.</param>
-    /// <param name="actorId">The admin who initiated the generation run; recorded as reviewer for
-    /// audit consistency (T6).</param>
+    /// <param name="actorId">L'attore registrato come revisore e sull'evento. La pipeline passa <c>null</c>, cioè il
+    /// sistema (#5515, decisione D3): prima copiava <see cref="CreatedBy"/>. Non è mai <see cref="Guid.Empty"/>.</param>
     /// <param name="utcNow">Timestamp for the checkpoint event.</param>
     /// <exception cref="InvalidMechanicAnalysisStateException">
     /// Thrown if the aggregate is not currently in <see cref="MechanicAnalysisStatus.Draft"/>.
     /// </exception>
-    public void MarkAsPartiallyExtracted(string reason, Guid actorId, DateTime utcNow)
+    public void MarkAsPartiallyExtracted(string reason, Guid? actorId, DateTime utcNow)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
@@ -939,15 +959,15 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// Pipeline-observed cumulative cost at the moment of detection. Must be &gt; <see cref="CostCapUsd"/>.
     /// </param>
     /// <param name="actorId">
-    /// Actor recorded on the event. Pass the analysis <see cref="CreatedBy"/> when the pipeline
-    /// is the trigger (AI is the submitter per M1.2).
+    /// Actor recorded on the event. La pipeline passa <c>null</c>, cioè il sistema (#5515, decisione D3): prima passava
+    /// <see cref="CreatedBy"/>. Non è mai <see cref="Guid.Empty"/>.
     /// </param>
     /// <remarks>
     /// State transition to <see cref="MechanicAnalysisStatus.PartiallyExtracted"/> is handled
     /// separately by <c>SubmitForReview</c>/auto-rejection paths in the executor; this method
     /// only records the cost-cap breach event.
     /// </remarks>
-    public void RecordMidStreamCostCapOverrun(decimal cumulativeCostUsd, Guid actorId)
+    public void RecordMidStreamCostCapOverrun(decimal cumulativeCostUsd, Guid? actorId)
     {
         if (actorId == Guid.Empty)
         {
@@ -1015,8 +1035,9 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
     /// event dispatch to the aggregate.
     /// </para>
     /// <para>
-    /// <see cref="CertifiedByUserId"/> is <see cref="Guid.Empty"/> for the automatic path — there
-    /// is no human actor. The override path (<see cref="CertifyViaOverride"/>) carries a real user id.
+    /// <see cref="CertifiedByUserId"/> is <c>null</c> for the automatic path — there is no human actor, and NULL is the
+    /// system (#5515: prima era <see cref="Guid.Empty"/>). The override path (<see cref="CertifyViaOverride"/>) carries a
+    /// real user id.
     /// </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">
@@ -1038,7 +1059,7 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
             SharedGameId: SharedGameId,
             WasOverride: false,
             OverrideReason: null,
-            CertifiedByUserId: Guid.Empty,
+            CertifiedByUserId: null,
             CertifiedAt: certifiedAt));
     }
 
@@ -1109,7 +1130,7 @@ public sealed class MechanicAnalysis : AggregateRoot<Guid>
             SharedGameId: SharedGameId,
             WasOverride: true,
             OverrideReason: CertificationOverrideReason,
-            CertifiedByUserId: CertifiedByUserId.Value,
+            CertifiedByUserId: CertifiedByUserId,
             CertifiedAt: certifiedAt));
     }
 

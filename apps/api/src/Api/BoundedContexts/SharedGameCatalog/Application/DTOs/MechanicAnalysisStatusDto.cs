@@ -16,7 +16,8 @@ public sealed record MechanicAnalysisStatusDto(
     string PromptVersion,
     MechanicAnalysisStatus Status,
     string? RejectionReason,
-    Guid CreatedBy,
+    // #5515: null quando l'admin che ha avviato l'estrazione ha cancellato l'account.
+    Guid? CreatedBy,
     DateTime CreatedAt,
     Guid? ReviewedBy,
     DateTime? ReviewedAt,

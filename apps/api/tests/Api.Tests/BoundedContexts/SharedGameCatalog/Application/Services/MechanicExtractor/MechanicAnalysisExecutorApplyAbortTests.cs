@@ -80,7 +80,12 @@ public sealed class MechanicAnalysisExecutorApplyAbortTests
         analysis.Claims.Should().HaveCount(summary.PartialClaimCount);
         analysis.RejectionReason.Should().Be(MechanicAnalysis.AutoRejectionReasons.CostCapExceeded);
         analysis.ReviewedAt.Should().Be(now);
-        analysis.ReviewedBy.Should().Be(analysis.CreatedBy);
+        // #5515, decisione D3: il checkpoint è del sistema, non del creatore. Prima copiava CreatedBy, e la metrica
+        // lo prendeva per una revisione umana solo per caso.
+        analysis.ReviewedBy.Should().BeNull("the checkpoint is the system's: no reviewer");
+        analysis.DomainEvents.OfType<MechanicAnalysisStatusChangedEvent>()
+            .Should().ContainSingle()
+            .Which.ActorId.Should().BeNull("mechanic_status_audit.actor_id is NULL for the system");
 
         // Cost telemetry preserved before terminal transition (T23 invariant).
         analysis.TotalTokensUsed.Should().Be(2_300);
@@ -136,6 +141,12 @@ public sealed class MechanicAnalysisExecutorApplyAbortTests
         analysis.Status.Should().Be(MechanicAnalysisStatus.Rejected);
         analysis.Claims.Should().BeEmpty();
         analysis.RejectionReason.Should().Be(MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed);
+        // #5515, decisione D3: il rifiuto automatico non ha revisore né attore.
+        analysis.ReviewedBy.Should().BeNull("the automatic rejection is the system's");
+        analysis.ReviewedAt.Should().Be(now);
+        analysis.DomainEvents.OfType<MechanicAnalysisStatusChangedEvent>()
+            .Should().ContainSingle()
+            .Which.ActorId.Should().BeNull();
 
         // Telemetry recorded even on full-abort path.
         analysis.TotalTokensUsed.Should().Be(600);
@@ -195,7 +206,7 @@ public sealed class MechanicAnalysisExecutorApplyAbortTests
         overrunEvent.NewCapUsd.Should().Be(1m, "the cap is NOT raised on the mid-stream path");
         overrunEvent.ObservedCumulativeCostUsd.Should().Be(1.25m,
             "the observed cumulative cost lives in its own field, separate from cap semantics");
-        overrunEvent.ActorId.Should().Be(analysis.CreatedBy);
+        overrunEvent.ActorId.Should().BeNull("the overrun is recorded by the system (#5515, decisione D3)");
     }
 
     // Below-cap cost-cap aborts (e.g., a defensive abort triggered for non-cost reasons but

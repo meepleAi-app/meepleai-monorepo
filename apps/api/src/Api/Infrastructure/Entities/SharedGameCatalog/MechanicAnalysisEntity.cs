@@ -17,7 +17,8 @@ public class MechanicAnalysisEntity
     // === Lifecycle ===
     /// <summary>0=Draft, 1=InReview, 2=Published, 3=Rejected.</summary>
     public int Status { get; set; }
-    public Guid CreatedBy { get; set; }
+    /// <summary>L'admin che ha avviato l'estrazione; <c>null</c> dopo la cancellazione dell'account (#5515, SET NULL).</summary>
+    public Guid? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public Guid? ReviewedBy { get; set; }
     public DateTime? ReviewedAt { get; set; }

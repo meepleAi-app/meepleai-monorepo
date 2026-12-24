@@ -112,14 +112,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["document_evaluation_runs.TriggeredByAdminId"] =
                 "SET NULL, diventa nullable: chi ha avviato la valutazione (l'impersonato, durante un'impersonazione)",
             ["game_state_templates.created_by"] = "SET NULL, diventa nullable: admin o editor; il template resta",
-            ["mechanic_analyses.created_by"] =
-                "SET NULL, diventa nullable: l'admin che ha avviato l'estrazione; le transizioni automatiche lo usano " +
-                "come attore e rifiutano Guid.Empty, quindi serve un attore di sistema",
-            ["mechanic_analyses.reviewed_by"] =
-                "SET NULL, insieme a created_by: le transizioni automatiche (AutoRejectFromDraft, " +
-                "MarkAsPartiallyExtracted) ci copiano created_by, e finché quella resta senza chiave può tenere l'id " +
-                "di un admin che non c'è più; con la chiave solo su reviewed_by la transizione fallirebbe con 23503",
-            ["mechanic_status_audit.actor_id"] = "SET NULL, diventa nullable: traccia admin",
             ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
             ["rulebook_analyses.created_by"] = "SET NULL, diventa nullable: admin o editor; l'analisi resta al catalogo",
             ["share_requests.reviewing_admin_id"] =

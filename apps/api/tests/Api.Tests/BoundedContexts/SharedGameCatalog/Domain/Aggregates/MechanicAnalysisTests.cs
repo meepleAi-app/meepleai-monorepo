@@ -471,7 +471,7 @@ public sealed class MechanicAnalysisTests
     {
         var analysis = NewAnalysisWithClaim();
         var claimsBefore = analysis.Claims.Select(c => c.Id).ToArray();
-        var actor = analysis.CreatedBy; // executor records the run initiator as actor (T6 audit)
+        var actor = Guid.NewGuid(); // un admin; la pipeline passa null (#5515, decisione D3)
         var now = DateTime.UtcNow;
 
         analysis.MarkAsPartiallyExtracted(
@@ -613,6 +613,142 @@ public sealed class MechanicAnalysisTests
 
         var act = () => analysis.AddClaim(stranded);
         act.Should().Throw<InvalidMechanicAnalysisStateException>();
+    }
+
+    // ============================================================
+    // #5515, decisione D3: le transizioni del sistema non hanno attore
+    // ============================================================
+    // Prima la pipeline passava CreatedBy come attore e revisore. Con la chiave SET NULL il creatore può non esserci
+    // più, e una transizione automatica che lo copia lo farebbe passare per un revisore umano.
+
+    [Fact]
+    public void AutoRejectFromDraft_BySystem_LeavesNoReviewer_AndTheEventHasNoActor()
+    {
+        var analysis = NewAnalysisWithClaim();
+        var now = DateTime.UtcNow;
+
+        analysis.AutoRejectFromDraft(MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed, actorId: null, now);
+
+        analysis.Status.Should().Be(MechanicAnalysisStatus.Rejected);
+        analysis.ReviewedBy.Should().BeNull();
+        analysis.ReviewedAt.Should().Be(now);
+        analysis.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<MechanicAnalysisStatusChangedEvent>()
+            .Which.ActorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void MarkAsPartiallyExtracted_BySystem_LeavesNoReviewer_AndTheEventHasNoActor()
+    {
+        var analysis = NewAnalysisWithClaim();
+
+        analysis.MarkAsPartiallyExtracted(
+            MechanicAnalysis.AutoRejectionReasons.CostCapExceeded, actorId: null, DateTime.UtcNow);
+
+        analysis.Status.Should().Be(MechanicAnalysisStatus.PartiallyExtracted);
+        analysis.ReviewedBy.Should().BeNull();
+        analysis.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<MechanicAnalysisStatusChangedEvent>()
+            .Which.ActorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SubmitForReview_BySystem_RaisesAnEventWithoutActor()
+    {
+        var analysis = NewAnalysisWithClaim();
+
+        analysis.SubmitForReview(actorId: null, DateTime.UtcNow);
+
+        analysis.Status.Should().Be(MechanicAnalysisStatus.InReview);
+        analysis.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<MechanicAnalysisStatusChangedEvent>()
+            .Which.ActorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordMidStreamCostCapOverrun_BySystem_RaisesAnEventWithoutActor()
+    {
+        var analysis = NewAnalysisWithClaim(costCap: 2m);
+
+        analysis.RecordMidStreamCostCapOverrun(cumulativeCostUsd: 2.50m, actorId: null);
+
+        analysis.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<MechanicAnalysisCostCapOverriddenEvent>()
+            .Which.ActorId.Should().BeNull();
+    }
+
+    [Fact]
+    public void SubmitForReview_WithEmptyActor_StillThrows()
+    {
+        // null è il sistema; l'id vuoto resta un errore di programmazione.
+        var analysis = NewAnalysisWithClaim();
+
+        var act = () => analysis.SubmitForReview(Guid.Empty, DateTime.UtcNow);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*ActorId*");
+    }
+
+    [Fact]
+    public void AutoRejectFromDraft_WithEmptyActor_StillThrows()
+    {
+        var analysis = NewAnalysisWithClaim();
+
+        var act = () => analysis.AutoRejectFromDraft(
+            MechanicAnalysis.AutoRejectionReasons.LlmGenerationFailed, Guid.Empty, DateTime.UtcNow);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*ActorId*");
+    }
+
+    [Fact]
+    public void Reconstitute_WithoutCreator_KeepsItNull()
+    {
+        // La riga di un creatore che ha cancellato l'account: tornare a Guid.Empty farebbe fallire il salvataggio
+        // successivo sulla chiave (23503).
+        var analysis = MechanicAnalysis.Reconstitute(
+            id: Guid.NewGuid(),
+            sharedGameId: Guid.NewGuid(),
+            pdfDocumentId: Guid.NewGuid(),
+            promptVersion: "v1",
+            status: MechanicAnalysisStatus.InReview,
+            createdBy: null,
+            createdAt: DateTime.UtcNow,
+            reviewedBy: null,
+            reviewedAt: null,
+            rejectionReason: null,
+            totalTokensUsed: 0,
+            estimatedCostUsd: 0m,
+            modelUsed: "deepseek-chat",
+            provider: "deepseek",
+            costCapUsd: 1m,
+            costCapOverrideAt: null,
+            costCapOverrideBy: null,
+            costCapOverrideReason: null,
+            isSuppressed: false,
+            suppressedAt: null,
+            suppressedBy: null,
+            suppressionReason: null,
+            suppressionRequestedAt: null,
+            suppressionRequestSource: null,
+            claims: Array.Empty<MechanicClaim>());
+
+        analysis.CreatedBy.Should().BeNull();
+    }
+
+    [Fact]
+    public void Create_WithEmptyCreator_StillThrows()
+    {
+        // Un'analisi nuova ha sempre il suo creatore: NULL nasce solo dalla cancellazione dell'account.
+        var act = () => MechanicAnalysis.Create(
+            sharedGameId: Guid.NewGuid(),
+            pdfDocumentId: Guid.NewGuid(),
+            promptVersion: "v1",
+            createdBy: Guid.Empty,
+            createdAt: DateTime.UtcNow,
+            modelUsed: "deepseek-chat",
+            provider: "deepseek",
+            costCapUsd: 1m);
+
+        act.Should().Throw<ArgumentException>();
     }
 
     // ============================================================

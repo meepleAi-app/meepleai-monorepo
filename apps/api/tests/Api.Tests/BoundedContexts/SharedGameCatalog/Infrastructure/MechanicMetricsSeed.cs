@@ -34,10 +34,12 @@ internal static class MechanicMetricsSeed
         return gameId;
     }
 
+    /// <remarks>#5515: <paramref name="createdBy"/> e <paramref name="reviewedBy"/> hanno una chiave verso users: sono
+    /// utenti veri, oppure <c>null</c>.</remarks>
     public static async Task<Guid> AnalysisAsync(
         IServiceScope scope,
         Guid gameId,
-        Guid createdBy,
+        Guid? createdBy,
         int status,
         decimal costUsd,
         DateTime createdAt,

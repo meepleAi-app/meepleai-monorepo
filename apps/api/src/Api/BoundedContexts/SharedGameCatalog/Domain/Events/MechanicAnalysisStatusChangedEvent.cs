@@ -19,7 +19,8 @@ internal sealed class MechanicAnalysisStatusChangedEvent : DomainEventBase
 
     public MechanicAnalysisStatus ToStatus { get; }
 
-    public Guid ActorId { get; }
+    /// <summary>Chi ha fatto la transizione; <c>null</c> quando è stato il sistema (#5515, decisione D3).</summary>
+    public Guid? ActorId { get; }
 
     public string? Note { get; }
 
@@ -27,7 +28,7 @@ internal sealed class MechanicAnalysisStatusChangedEvent : DomainEventBase
         Guid analysisId,
         MechanicAnalysisStatus fromStatus,
         MechanicAnalysisStatus toStatus,
-        Guid actorId,
+        Guid? actorId,
         string? note)
     {
         AnalysisId = analysisId;

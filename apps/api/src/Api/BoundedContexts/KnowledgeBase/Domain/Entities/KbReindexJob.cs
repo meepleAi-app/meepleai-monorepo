@@ -34,7 +34,7 @@ public sealed class KbReindexJob : AggregateRoot<Guid>
     public Guid GameId { get; private set; }
 
     /// <summary>The user who triggered the reindex (for authorization on poll).</summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
 
     /// <summary>Current status — one of <see cref="KbReindexJobStatus"/> constants.</summary>
     public string Status { get; private set; }
@@ -118,7 +118,7 @@ public sealed class KbReindexJob : AggregateRoot<Guid>
     public static KbReindexJob Hydrate(
         Guid id,
         Guid gameId,
-        Guid userId,
+        Guid? userId,
         string status,
         int totalPdfs,
         int processedPdfs,

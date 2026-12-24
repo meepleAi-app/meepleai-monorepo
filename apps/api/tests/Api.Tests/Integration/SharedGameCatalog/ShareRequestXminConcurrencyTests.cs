@@ -77,24 +77,27 @@ public sealed class ShareRequestXminConcurrencyTests : IAsyncLifetime
         });
         await _dbContext.SaveChangesAsync();
 
+        // #5515: share_requests.created_by ha la chiave verso users, e Create vi scrive chi propone.
         return ShareRequest.Create(
-            userId: Guid.NewGuid(),
+            userId: await SeedUserAsync("user", "Proponente"),
             sourceGameId: sourceGameId,
             contributionType: ContributionType.NewGame,
             userNotes: "Proposta iniziale");
     }
 
     /// <summary>#5515: <c>share_requests.modified_by</c> ha una chiave verso users, quindi l'admin che prende in carico è una riga vera.</summary>
-    private async Task<Guid> SeedAdminAsync()
+    private Task<Guid> SeedAdminAsync() => SeedUserAsync("admin", "Admin");
+
+    private async Task<Guid> SeedUserAsync(string role, string displayName)
     {
         var id = Guid.NewGuid();
         await using var db = _fixture.CreateDbContext(_connectionString);
         db.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
             Id = id,
-            Email = $"admin-{id:N}@meepleai.test",
-            DisplayName = "Admin",
-            Role = "admin",
+            Email = $"{role}-{id:N}@meepleai.test",
+            DisplayName = displayName,
+            Role = role,
             Tier = "free",
             CreatedAt = DateTime.UtcNow,
         });

@@ -46,6 +46,12 @@ internal class GameBookSeeder
     }
 
     /// <summary>
+    /// #5515: l'admin che ha lanciato il seed, oppure NULL, che è il sistema. Il seed passa Guid.Empty quando non
+    /// trova un admin, e con la chiave verso users quel valore farebbe fallire l'inserimento con 23503.
+    /// </summary>
+    private static Guid? AuthorOrSystem(Guid adminUserId) => adminUserId == Guid.Empty ? null : adminUserId;
+
+    /// <summary>
     /// Seeds the four canonical Nanolith books (Press Start, Rules, Storybook, Encounter).
     /// </summary>
     /// <param name="nanolithSharedGameId">SharedGame id of the Nanolith catalog entry.</param>
@@ -66,22 +72,22 @@ internal class GameBookSeeder
             GameBook.CreateCommunity(nanolithRef, "Press Start",
                 GameBookRole.Tutorial | GameBookRole.Setup, ParagraphScheme.None, "en",
                 sequentialRead: false, kbSourceDocId: pressStartPdfId,
-                physicalOnly: false, createdBy: adminUserId),
+                physicalOnly: false, createdBy: AuthorOrSystem(adminUserId)),
 
             GameBook.CreateCommunity(nanolithRef, "Rules",
                 GameBookRole.RulesReference, ParagraphScheme.None, "en",
                 sequentialRead: false, kbSourceDocId: rulesPdfId,
-                physicalOnly: false, createdBy: adminUserId),
+                physicalOnly: false, createdBy: AuthorOrSystem(adminUserId)),
 
             GameBook.CreateCommunity(nanolithRef, "Storybook",
                 GameBookRole.Narrative, ParagraphScheme.ParagraphNumber, "en",
                 sequentialRead: true, kbSourceDocId: null,
-                physicalOnly: true, createdBy: adminUserId),
+                physicalOnly: true, createdBy: AuthorOrSystem(adminUserId)),
 
             GameBook.CreateCommunity(nanolithRef, "Encounter Book",
                 GameBookRole.Encounter, ParagraphScheme.Section, "en",
                 sequentialRead: false, kbSourceDocId: null,
-                physicalOnly: true, createdBy: adminUserId),
+                physicalOnly: true, createdBy: AuthorOrSystem(adminUserId)),
         };
 
         foreach (var book in books)
@@ -115,7 +121,7 @@ internal class GameBookSeeder
             sequentialRead: false,
             kbSourceDocId: pdfId,
             physicalOnly: false,
-            createdBy: adminUserId);
+            createdBy: AuthorOrSystem(adminUserId));
 
         await _repo.AddAsync(book, cancellationToken).ConfigureAwait(false);
         await _uow.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -141,13 +147,13 @@ internal class GameBookSeeder
                 GameBookRole.Tutorial | GameBookRole.RulesReference,
                 ParagraphScheme.None, "en",
                 sequentialRead: false, kbSourceDocId: rulebookPdfId,
-                physicalOnly: false, createdBy: adminUserId),
+                physicalOnly: false, createdBy: AuthorOrSystem(adminUserId)),
 
             GameBook.CreateCommunity(maracaiboRef, "Story Book",
                 GameBookRole.Narrative,
                 ParagraphScheme.ParagraphNumber, "en",
                 sequentialRead: true, kbSourceDocId: null,
-                physicalOnly: true, createdBy: adminUserId),
+                physicalOnly: true, createdBy: AuthorOrSystem(adminUserId)),
         };
 
         foreach (var book in books)

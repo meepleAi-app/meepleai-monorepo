@@ -162,7 +162,7 @@ public class Session : IDomainEventSource
     /// <summary>
     /// Audit: Creator user ID.
     /// </summary>
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
 
     /// <summary>
     /// Audit: Last updater user ID.

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -49,7 +50,7 @@ internal class GameNightInvitationEntityConfiguration
             .HasColumnName("responded_by_name")
             .HasMaxLength(120);
         builder.Property(i => i.CreatedAt).HasColumnName("created_at").IsRequired();
-        builder.Property(i => i.CreatedBy).HasColumnName("created_by").IsRequired();
+        builder.Property(i => i.CreatedBy).HasColumnName("created_by");
 
         // #4744: optimistic concurrency via PostgreSQL's xmin system column (ADR-060). Server-owned and
         // collision-safe (xmin is the id of the transaction that last wrote the row); there is no column to create.
@@ -85,5 +86,11 @@ internal class GameNightInvitationEntityConfiguration
             .WithMany()
             .HasForeignKey(i => i.GameNightId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — l'organizzatore che ha invitato; l'invito resta alla serata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

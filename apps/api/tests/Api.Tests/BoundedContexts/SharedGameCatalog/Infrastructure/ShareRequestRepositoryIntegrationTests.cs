@@ -8,6 +8,7 @@ using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Domain.Interfaces;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,9 @@ public sealed class ShareRequestRepositoryIntegrationTests : IAsyncLifetime
 
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
+        // #5515: share_requests.created_by ha la chiave verso users: chi propone è un utente vero.
+        await TestSessionHelper.CreateUserSessionAsync(_dbContext, TestUserId);
+        _dbContext.ChangeTracker.Clear();
 
         _repository = new ShareRequestRepository(_dbContext, eventCollectorMock.Object);
         _sharedGameRepository = new SharedGameRepository(_dbContext, eventCollectorMock.Object);

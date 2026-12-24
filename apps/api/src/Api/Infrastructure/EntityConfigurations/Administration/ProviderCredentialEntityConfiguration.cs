@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Domain.Aggregates.ProviderCredentials;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -42,8 +43,7 @@ internal sealed class ProviderCredentialEntityConfiguration
             .IsRequired();
 
         builder.Property(e => e.RotatedByUserId)
-            .HasColumnName("rotated_by_user_id")
-            .IsRequired();
+            .HasColumnName("rotated_by_user_id");
 
         builder.Property(e => e.PreviousCredentialId)
             .HasColumnName("previous_credential_id");
@@ -80,5 +80,11 @@ internal sealed class ProviderCredentialEntityConfiguration
 
         // Domain events are not persisted (in-memory only)
         builder.Ignore(e => e.DomainEvents);
+
+        // #5515: SET NULL — chi ha ruotato la chiave; la riga è la chiave attiva del provider, e una CASCADE la cancellerebbe.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.RotatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

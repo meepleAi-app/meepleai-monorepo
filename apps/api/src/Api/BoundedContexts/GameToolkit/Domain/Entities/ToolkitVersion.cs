@@ -40,7 +40,7 @@ internal sealed class ToolkitVersion : AggregateRoot<Guid>
     public string VersionNumber { get; private set; } = default!;
     public string? Changelog { get; private set; }
     public DateTime PublishedAt { get; private set; }
-    public Guid PublishedBy { get; private set; }
+    public Guid? PublishedBy { get; private set; }
     public DateTime? YankedAt { get; private set; }
     public string? YankReason { get; private set; }
     public Guid? YankedBy { get; private set; }

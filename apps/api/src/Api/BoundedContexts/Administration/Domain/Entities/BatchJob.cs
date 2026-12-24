@@ -22,7 +22,7 @@ public sealed class BatchJob
     public string? ErrorMessage { get; private set; }
     public string? ErrorStack { get; private set; }
     public int RetryCount { get; private set; }
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
     private BatchJob() { Parameters = string.Empty; }

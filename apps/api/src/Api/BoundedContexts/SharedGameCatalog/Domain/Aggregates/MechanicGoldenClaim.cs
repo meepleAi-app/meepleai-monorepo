@@ -13,7 +13,7 @@ public sealed class MechanicGoldenClaim
     public string SourceQuote { get; private set; } = string.Empty;
     public string[] Keywords { get; private set; } = Array.Empty<string>();
     public float[]? Embedding { get; private set; }
-    public Guid CuratorUserId { get; private set; }
+    public Guid? CuratorUserId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
     public DateTimeOffset? DeletedAt { get; private set; }
@@ -85,7 +85,7 @@ public sealed class MechanicGoldenClaim
         string sourceQuote,
         string[] keywords,
         float[]? embedding,
-        Guid curatorUserId,
+        Guid? curatorUserId,
         DateTimeOffset createdAt,
         DateTimeOffset updatedAt,
         DateTimeOffset? deletedAt)

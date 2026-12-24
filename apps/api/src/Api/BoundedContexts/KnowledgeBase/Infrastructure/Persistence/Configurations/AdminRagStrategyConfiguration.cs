@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,8 +33,7 @@ public sealed class AdminRagStrategyConfiguration : IEntityTypeConfiguration<Adm
             .IsRequired();
 
         builder.Property(s => s.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         builder.Property(s => s.CreatedAt)
             .HasColumnName("created_at")
@@ -47,5 +47,11 @@ public sealed class AdminRagStrategyConfiguration : IEntityTypeConfiguration<Adm
             .HasDefaultValue(false);
 
         builder.HasQueryFilter(s => !s.IsDeleted);
+
+        // #5515: SET NULL — l'admin che ha creato la strategia; la configurazione resta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

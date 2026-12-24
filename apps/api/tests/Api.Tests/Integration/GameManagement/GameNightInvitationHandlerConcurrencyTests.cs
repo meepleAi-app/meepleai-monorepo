@@ -10,6 +10,7 @@ using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -54,11 +55,12 @@ public sealed class GameNightInvitationHandlerConcurrencyTests : IAsyncLifetime
     {
         _databaseName = $"invitation_handler_{Guid.NewGuid():N}";
         _connectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
-        _organizerId = Guid.NewGuid();
         _nightId = Guid.NewGuid();
 
         var db = NewContext();
         await db.Database.MigrateAsync();
+        // #5515: game_night_invitations.created_by ha la chiave verso users: l'organizzatore è un utente vero.
+        (_organizerId, _) = await TestSessionHelper.CreateUserSessionAsync(db);
         db.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = _nightId,

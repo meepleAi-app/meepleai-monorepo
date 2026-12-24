@@ -11,6 +11,7 @@ using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.Infrastructure.Seeders.Catalog.BggCoverPackage;
 using Api.Tests.Infrastructure.Seeders.ReferenceQuestions;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -53,7 +54,16 @@ public sealed class BggCoverPackageSeedLayerTests : IClassFixture<BggCoverPackag
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public ValueTask InitializeAsync() => _hostFixture.BeginTestAsync();
+    public async ValueTask InitializeAsync()
+    {
+        await _hostFixture.BeginTestAsync();
+
+        // #5515: l'assegnazione nomina come autore l'admin del seed, e created_by ha la chiave verso users. In
+        // produzione è un admin che c'è (SeedOrchestrator.ResolveSystemUserIdAsync), altrimenti il livello non scrive.
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        await TestSessionHelper.CreateAdminSessionAsync(
+            scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>(), AdminId, Ct);
+    }
 
     public ValueTask DisposeAsync()
     {

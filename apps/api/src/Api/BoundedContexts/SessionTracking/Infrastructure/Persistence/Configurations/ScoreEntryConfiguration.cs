@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SessionTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -44,8 +45,7 @@ public class ScoreEntryConfiguration : IEntityTypeConfiguration<ScoreEntryEntity
             .IsRequired();
 
         builder.Property(s => s.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         // Index for session + participant queries
         builder.HasIndex(s => new { s.SessionId, s.ParticipantId })
@@ -66,5 +66,11 @@ public class ScoreEntryConfiguration : IEntityTypeConfiguration<ScoreEntryEntity
             .WithMany()
             .HasForeignKey(s => s.ParticipantId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — chi ha scritto il punteggio; il punteggio resta alla sessione.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

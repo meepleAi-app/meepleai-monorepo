@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -71,8 +72,7 @@ internal sealed class BatchJobConfiguration : IEntityTypeConfiguration<BatchJob>
             .IsRequired()
             .HasDefaultValue(0);
 
-        builder.Property(x => x.CreatedBy)
-            .IsRequired();
+        builder.Property(x => x.CreatedBy);
 
         builder.Property(x => x.CreatedAt)
             .IsRequired();
@@ -86,5 +86,11 @@ internal sealed class BatchJobConfiguration : IEntityTypeConfiguration<BatchJob>
 
         builder.HasIndex(x => new { x.Status, x.CreatedAt })
             .HasDatabaseName("ix_batch_jobs_status_created_at");
+
+        // #5515: SET NULL — l'admin che ha lanciato il job; il job resta, anonimo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

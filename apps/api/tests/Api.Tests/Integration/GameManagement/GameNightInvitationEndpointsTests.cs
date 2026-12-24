@@ -154,6 +154,14 @@ public sealed partial class GameNightInvitationEndpointsTests
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
+        // #5515: created_by ha la chiave verso users. Un organizzatore inventato dal test diventa un utente vero;
+        // uno che ha già una sessione resta com'è.
+        if (!await dbContext.Users.AnyAsync(u => u.Id == createdBy))
+        {
+            await TestSessionHelper.CreateUserSessionAsync(dbContext, createdBy);
+            dbContext.ChangeTracker.Clear();
+        }
+
         var entity = new GameNightInvitationEntity
         {
             Id = Guid.NewGuid(),

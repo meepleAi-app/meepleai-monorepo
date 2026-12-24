@@ -6,6 +6,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -193,7 +194,9 @@ public sealed class GameNightTokenRateLimitTests
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
-        var organizerId = Guid.NewGuid();
+        // #5515: game_night_invitations.created_by ha la chiave verso users: l'organizzatore è un utente vero.
+        var (organizerId, _) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+        dbContext.ChangeTracker.Clear();
         var eventId = Guid.NewGuid();
         dbContext.GameNightEvents.Add(new GameNightEventEntity
         {

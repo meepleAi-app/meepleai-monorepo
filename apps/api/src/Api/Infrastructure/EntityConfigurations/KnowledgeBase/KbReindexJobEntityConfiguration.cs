@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,7 +17,7 @@ internal class KbReindexJobEntityConfiguration : IEntityTypeConfiguration<KbRein
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.GameId).IsRequired();
-        builder.Property(e => e.UserId).IsRequired();
+        builder.Property(e => e.UserId);
         builder.Property(e => e.Status).IsRequired().HasMaxLength(32);
         builder.Property(e => e.TotalPdfs).IsRequired();
         builder.Property(e => e.ProcessedPdfs).IsRequired();
@@ -27,5 +28,11 @@ internal class KbReindexJobEntityConfiguration : IEntityTypeConfiguration<KbRein
         builder.HasIndex(e => new { e.GameId, e.UserId, e.Status });
         // Index for status polling (read-by-id is already by PK)
         builder.HasIndex(e => e.CreatedAt);
+
+        // #5515: SET NULL — chi ha chiesto la reindicizzazione; lo stato lo vede solo lui, e dopo la cancellazione nessuno.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

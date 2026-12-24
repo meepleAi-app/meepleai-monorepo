@@ -35,7 +35,7 @@ public class MechanicCardEntity
 
     // === Publication audit ===
     public DateTime PublishedAt { get; set; }
-    public Guid PublishedBy { get; set; }
+    public Guid? PublishedBy { get; set; }
 
     // === Housekeeping ===
     public DateTime CreatedAt { get; set; }

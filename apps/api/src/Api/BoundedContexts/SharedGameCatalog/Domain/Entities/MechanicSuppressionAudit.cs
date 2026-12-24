@@ -28,7 +28,7 @@ public sealed class MechanicSuppressionAudit : Entity<Guid>
     public bool ToSuppressed { get; private set; }
 
     /// <summary>Admin who toggled suppression.</summary>
-    public Guid ActorId { get; private set; }
+    public Guid? ActorId { get; private set; }
 
     /// <summary>
     /// Takedown reference (required). For suppress events: editor email subject / legal ticket.

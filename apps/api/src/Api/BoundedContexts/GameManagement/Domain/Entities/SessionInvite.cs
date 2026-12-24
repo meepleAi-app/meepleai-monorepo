@@ -11,7 +11,7 @@ public class SessionInvite
 {
     public Guid Id { get; private set; }
     public Guid SessionId { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
+    public Guid? CreatedByUserId { get; private set; }
     public string Pin { get; private set; } = null!;
     public string LinkToken { get; private set; } = null!;
     public int MaxUses { get; private set; }

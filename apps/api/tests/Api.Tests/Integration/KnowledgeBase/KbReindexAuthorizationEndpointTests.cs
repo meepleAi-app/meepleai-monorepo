@@ -162,11 +162,13 @@ public sealed class KbReindexAuthorizationEndpointTests : IClassFixture<KbReinde
     {
         // The worker picks a queued job up at once: a second click usually meets a running one.
         var game = await CatalogGameAsync();
+        // #5515: kb_reindex_jobs.UserId ha la chiave verso users: il primo clic è di un altro editor.
+        var (firstClick, _) = await SessionAsync("editor");
         await WithDbAsync(async db =>
         {
             db.KbReindexJobs.Add(new KbReindexJobEntity
             {
-                Id = Guid.NewGuid(), GameId = game.Id, UserId = Guid.NewGuid(), Status = "running", TotalPdfs = 2,
+                Id = Guid.NewGuid(), GameId = game.Id, UserId = firstClick, Status = "running", TotalPdfs = 2,
                 CreatedAt = DateTime.UtcNow.AddMinutes(-1), StartedAt = DateTime.UtcNow.AddMinutes(-1),
             });
             await db.SaveChangesAsync(Ct);

@@ -4,6 +4,7 @@ using Api.BoundedContexts.Administration.Infrastructure.Repositories;
 using Api.Infrastructure;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -59,11 +60,14 @@ public sealed class ProviderCredentialRepositoryIntegrationTests
         // Also covers the row_version NOT-NULL-on-INSERT regression: AddAsync + SaveChangesAsync
         // must succeed (nullable column lets Npgsql omit the store-generated token).
         await ResetDatabaseAsync();
+        // #5515: rotated_by_user_id ha la chiave verso users: chi ruota la chiave è un utente vero.
+        var (rotatedBy, _) = await TestSessionHelper.CreateUserSessionAsync(DbContext);
+        DbContext.ChangeTracker.Clear();
         var credential = ProviderCredential.Create(
             ProviderName.Create("openrouter"),
             "encrypted-ciphertext",
             KeyFingerprint.FromPlaintext("sk-xx-abcd1234"),
-            Guid.NewGuid(),
+            rotatedBy,
             previousCredentialId: null,
             new FakeTimeProvider(FixedNow));
 

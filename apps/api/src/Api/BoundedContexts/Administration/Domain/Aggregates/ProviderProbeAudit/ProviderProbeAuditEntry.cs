@@ -14,7 +14,7 @@ internal sealed class ProviderProbeAuditEntry
 
     public Guid Id { get; private set; }
     public string ProviderName { get; private set; } = null!;
-    public Guid ActorId { get; private set; }
+    public Guid? ActorId { get; private set; }
     public string? TokenFingerprint { get; private set; }
     public ProbeOutcome Outcome { get; private set; }
     public string? ErrorCode { get; private set; }

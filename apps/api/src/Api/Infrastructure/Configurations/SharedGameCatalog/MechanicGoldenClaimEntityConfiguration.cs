@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -57,7 +58,7 @@ internal sealed class MechanicGoldenClaimEntityConfiguration : IEntityTypeConfig
             .HasColumnName("embedding")
             .HasColumnType("vector(768)");
 
-        builder.Property(c => c.CuratorUserId).HasColumnName("curator_user_id").IsRequired();
+        builder.Property(c => c.CuratorUserId).HasColumnName("curator_user_id");
         builder.Property(c => c.CreatedAt).HasColumnName("created_at").IsRequired();
         builder.Property(c => c.UpdatedAt).HasColumnName("updated_at").IsRequired();
 
@@ -85,5 +86,11 @@ internal sealed class MechanicGoldenClaimEntityConfiguration : IEntityTypeConfig
 
         // === Soft delete global query filter ===
         builder.HasQueryFilter(c => !c.IsDeleted);
+
+        // #5515: SET NULL — l'admin curatore; il claim resta al catalogo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CuratorUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

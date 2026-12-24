@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,7 +24,7 @@ internal sealed class MechanicSuppressionAuditEntityConfiguration : IEntityTypeC
         builder.Property(a => a.Id).HasColumnName("id").IsRequired();
         builder.Property(a => a.AnalysisId).HasColumnName("analysis_id").IsRequired();
         builder.Property(a => a.IsSuppressed).HasColumnName("is_suppressed").IsRequired();
-        builder.Property(a => a.ActorId).HasColumnName("actor_id").IsRequired();
+        builder.Property(a => a.ActorId).HasColumnName("actor_id");
 
         builder.Property(a => a.Reason)
             .HasColumnName("reason")
@@ -42,5 +43,11 @@ internal sealed class MechanicSuppressionAuditEntityConfiguration : IEntityTypeC
             .WithMany()
             .HasForeignKey(a => a.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — l'admin del takedown; la traccia resta, anonima.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ActorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

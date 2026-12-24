@@ -51,7 +51,7 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
     public string? RespondedByName { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
 
     /// <summary>
     /// Timestamp of the last RSVP confirmation email successfully sent for this invitation
@@ -112,7 +112,7 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
         Guid? respondedByUserId,
         string? respondedByName,
         DateTimeOffset createdAt,
-        Guid createdBy,
+        Guid? createdBy,
         DateTimeOffset? rsvpConfirmationSentAt = null,
         DateTimeOffset? cancellationNoticeSentAt = null,
         string? unsubscribeKey = null,
@@ -207,7 +207,7 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
         DateTimeOffset? respondedAt,
         Guid? respondedByUserId,
         DateTimeOffset createdAt,
-        Guid createdBy,
+        Guid? createdBy,
         string? respondedByName = null,
         DateTimeOffset? rsvpConfirmationSentAt = null,
         DateTimeOffset? cancellationNoticeSentAt = null,

@@ -3,6 +3,7 @@ using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -33,6 +34,8 @@ public sealed class GuestInvitationCountsIntegrationTests(SharedTestcontainersFi
         _connectionString = await fixture.CreateIsolatedDatabaseAsync(_databaseName);
         await using var db = fixture.CreateDbContext(_connectionString);
         await db.Database.MigrateAsync(Ct);
+        // #5515: game_night_invitations.created_by ha la chiave verso users: l'organizzatore è un utente vero.
+        await TestSessionHelper.CreateUserSessionAsync(db, _organizerId, Ct);
     }
 
     public async ValueTask DisposeAsync()

@@ -11,7 +11,7 @@ public sealed class AdminRagStrategy
     public string Name { get; private set; } = string.Empty;
     public string Description { get; private set; } = string.Empty;
     public string StepsJson { get; private set; } = "[]";
-    public Guid CreatedBy { get; private set; }
+    public Guid? CreatedBy { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
     public bool IsDeleted { get; private set; }

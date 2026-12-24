@@ -72,8 +72,7 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
             .HasColumnName("modified_at");
 
         builder.Property(e => e.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         builder.Property(e => e.ModifiedBy)
             .HasColumnName("modified_by");
@@ -160,6 +159,12 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.ModifiedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — chi ha creato la richiesta, sempre uguale a user_id; la traccia resta, anonima.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

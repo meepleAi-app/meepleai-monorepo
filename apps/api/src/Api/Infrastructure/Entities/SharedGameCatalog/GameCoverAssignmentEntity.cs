@@ -20,7 +20,7 @@ public class GameCoverAssignmentEntity
     public double FocalY { get; set; }
     public string? GeneratedR2Key { get; set; }
     public DateTime CreatedAt { get; set; }
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
     public DateTime? UpdatedAt { get; set; }
     public Guid? UpdatedBy { get; set; }
 

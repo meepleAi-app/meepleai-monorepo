@@ -5,6 +5,7 @@ using Api.BoundedContexts.Administration.Infrastructure.Repositories;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -40,6 +41,8 @@ public sealed class BatchJobRepositoryTests : IClassFixture<SharedTestcontainers
         // Apply migrations to create schema
         using var dbContext = _fixture.CreateDbContext(_connectionString);
         await dbContext.Database.MigrateAsync();
+        // #5515: batch_jobs.CreatedBy ha la chiave verso users: l'autore dei job è un utente vero.
+        await TestSessionHelper.CreateUserSessionAsync(dbContext, TestUserId);
     }
 
     public async ValueTask DisposeAsync()

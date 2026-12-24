@@ -553,8 +553,12 @@ export function SessionLiveView(): ReactElement {
   // #5592: a `session:score` names one cell, not a total. The totals of the roster and the
   // cells of the score sheet are the session's, and on a device that did not write nothing
   // else rereads it before the `staleTime`. The writer's own read comes from its mutation too.
+  // #4728: an undo that empties a cell sends `session:score-removed`, which reads the same way.
   const scoreEventCount = useMemo(
-    () => liveStream.events.filter(e => e.type === 'session:score').length,
+    () =>
+      liveStream.events.filter(
+        e => e.type === 'session:score' || e.type === 'session:score-removed'
+      ).length,
     [liveStream.events]
   );
   useEffect(() => {

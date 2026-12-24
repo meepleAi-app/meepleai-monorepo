@@ -94,6 +94,23 @@ function parseScore(
   return { type: 'session:score', sessionId, participantId, score, updatedBy, timestamp };
 }
 
+/** #4728: an undo emptied a cell. The payload names the cell (`playerId`, `round`, `dimension`). */
+function parseScoreRemoved(
+  data: Record<string, unknown>,
+  sessionId: string
+): Extract<SessionEvent, { type: 'session:score-removed' }> | null {
+  const participantId = resolveParticipantId(data);
+  if (!participantId) return null;
+  const round = data['round'];
+  const dimension = data['dimension'];
+  if (typeof round !== 'number' || typeof dimension !== 'string' || dimension.length === 0) {
+    return null;
+  }
+  const timestamp =
+    typeof data['timestamp'] === 'string' ? data['timestamp'] : new Date().toISOString();
+  return { type: 'session:score-removed', sessionId, participantId, round, dimension, timestamp };
+}
+
 function parseTurn(
   data: Record<string, unknown>,
   sessionId: string
@@ -403,6 +420,9 @@ export function parseSseEvent(
     switch (eventType as SessionEventType) {
       case 'session:score':
         event = parseScore(data, resolvedSessionId);
+        break;
+      case 'session:score-removed':
+        event = parseScoreRemoved(data, resolvedSessionId);
         break;
       case 'session:turn':
         event = parseTurn(data, resolvedSessionId);

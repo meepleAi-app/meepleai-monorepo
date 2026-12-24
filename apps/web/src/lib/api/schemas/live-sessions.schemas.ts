@@ -399,6 +399,21 @@ export const LiveSessionScoreWriteSchema = z.object({
 
 export type LiveSessionScoreWrite = z.infer<typeof LiveSessionScoreWriteSchema>;
 
+/**
+ * Undo a score write (#4728): the cell, the value written and the one it replaced, as the write
+ * answered them (`LiveSessionScoreWrite`). The backend restores `previousValue`, or empties the cell
+ * when it is `null`, and answers `409 score_changed` if the cell no longer holds `writtenValue`.
+ */
+export const UndoScoreRequestSchema = z.object({
+  playerId: z.string().uuid(),
+  round: z.number().int().min(1),
+  dimension: z.string().min(1),
+  writtenValue: z.number().int(),
+  previousValue: z.number().int().nullable(),
+});
+
+export type UndoScoreRequest = z.infer<typeof UndoScoreRequestSchema>;
+
 export const ConfigurePhasesRequestSchema = z.object({
   phaseNames: z.array(z.string()),
 });

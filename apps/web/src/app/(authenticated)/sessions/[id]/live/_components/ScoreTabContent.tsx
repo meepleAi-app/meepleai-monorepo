@@ -5,7 +5,8 @@
  * the dimensions are the ones the wizard configured (`ScoringConfig`), and the round is the derived
  * round of the game (D6), which the host can change. The host writes a cell on blur or Enter; the
  * others read. The totals are the backend's (`totalScore`, recalculated on every write). A write
- * replaces the cell, and when it replaced a value the host is told which one (#4728).
+ * replaces the cell, and the host is told what it wrote and which value it replaced (#4728), in one
+ * notice for the last write with «Annulla»: a new write takes the place of the notice before.
  *
  * Before #4156 the tab read a polymorphic `scoringType` that nothing ever set — it stayed on
  * "Caricamento punteggi…" — and wrote to `/game-sessions/{id}/scores-polymorphic` with the id of a
@@ -21,8 +22,13 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/primitives/button';
 import { useRecordRoundScore } from '@/hooks/queries/useRecordRoundScore';
+import { useUndoRoundScore } from '@/hooks/queries/useUndoRoundScore';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
+import { ConflictError } from '@/lib/api/core/errors';
+import type {
+  LiveSessionDto,
+  LiveSessionScoreWrite,
+} from '@/lib/api/schemas/live-sessions.schemas';
 import { liveSessionConflictKey } from '@/lib/session-live/live-session-conflicts';
 import {
   canRecordScores,
@@ -50,6 +56,13 @@ interface Cell {
   readonly label: string;
 }
 
+/** The one notice of the sheet (#4728, decided on 2026-12-24): a new write takes its place. */
+const WRITTEN_NOTICE_ID = 'round-score-written';
+/** What an undo answered. Never in the notice's place: by then the notice may name a later write. */
+const UNDO_ANSWER_ID = 'round-score-undo';
+/** The 409 of an undo whose cell no longer holds the value written (`LiveGameSession.ScoreChangedErrorCode`). */
+const SCORE_CHANGED_CODE = 'score_changed';
+
 function cellKey(playerId: string, round: number, dimension: string): string {
   return `${playerId}|${round}|${dimension.toLowerCase()}`;
 }
@@ -62,6 +75,7 @@ export function ScoreTabContent({
 }: ScoreTabContentProps): ReactElement {
   const { t } = useTranslation();
   const mutation = useRecordRoundScore(sessionId);
+  const { mutateAsync: undoAsync } = useUndoRoundScore(sessionId);
 
   /** The round the host picked; `null` follows the derived round of the game. */
   const [chosenRound, setChosenRound] = useState<number | null>(null);
@@ -89,6 +103,48 @@ export function ScoreTabContent({
       return next;
     });
   }, []);
+
+  // #4728: «Annulla» on the notice. It joins the queue of the writes, and sends what the write
+  // answered: the backend refuses with `score_changed` if the cell changed since.
+  const undo = useCallback(
+    (cell: Cell, written: LiveSessionScoreWrite) => {
+      queueRef.current = queueRef.current.then(async () => {
+        try {
+          await undoAsync({
+            playerId: cell.playerId,
+            round: cell.round,
+            dimension: cell.dimension,
+            writtenValue: written.value,
+            previousValue: written.previousValue,
+          });
+          toast.success(
+            written.previousValue === null
+              ? t('pages.sessionLive.scoring.rounds.undoneCleared', { cell: cell.label })
+              : t('pages.sessionLive.scoring.rounds.undoneRestored', {
+                  cell: cell.label,
+                  before: written.previousValue,
+                }),
+            { id: UNDO_ANSWER_ID }
+          );
+        } catch (err) {
+          // Said whether or not the tab is still mounted, unlike a failed write: the notice outlives
+          // the tab, and an undo that did not happen must be said, or the host believes it did.
+          let message: string;
+          if (err instanceof ConflictError && err.code === SCORE_CHANGED_CODE) {
+            message = t('pages.sessionLive.scoring.rounds.undoChanged', { cell: cell.label });
+          } else {
+            const conflictKey = liveSessionConflictKey(err);
+            message =
+              conflictKey !== null
+                ? t(conflictKey)
+                : t('pages.sessionLive.scoring.rounds.undoError', { cell: cell.label });
+          }
+          toast.error(message, { id: UNDO_ANSWER_ID });
+        }
+      });
+    },
+    [undoAsync, t]
+  );
 
   const commit = useCallback(
     (key: string, cell: Cell) => {
@@ -119,22 +175,30 @@ export function ScoreTabContent({
             },
             correction: cell.current !== undefined,
           });
-          // #4728: say what the write replaced, with the backend's value: the cell on screen can be
-          // stale, if someone else wrote it meanwhile. Nothing to say for an empty cell, for a value
-          // rewritten as it was, or for a backend from before #5590 (no answer). Not tied to the tab
-          // being mounted, unlike the errors below: what it says stays true either way.
-          if (
-            written !== null &&
-            written.previousValue !== null &&
-            written.previousValue !== written.value
-          ) {
+          // #4728: say what the write did, with «Annulla», in the one notice of the sheet. The value
+          // it replaced is the backend's: the cell on screen can be stale, if someone else wrote it
+          // meanwhile. Nothing to say, nor to undo, for a value rewritten as it was or for a backend
+          // from before #5590 (no answer). Not tied to the tab being mounted, unlike the errors
+          // below: what it says stays true either way.
+          if (written !== null && written.previousValue !== written.value) {
             toast.success(
-              t('pages.sessionLive.scoring.rounds.replaced', {
-                cell: cell.label,
-                after: written.value,
-                before: written.previousValue,
-              }),
-              { id: `round-score-replaced:${key}` }
+              written.previousValue === null
+                ? t('pages.sessionLive.scoring.rounds.written', {
+                    cell: cell.label,
+                    after: written.value,
+                  })
+                : t('pages.sessionLive.scoring.rounds.replaced', {
+                    cell: cell.label,
+                    after: written.value,
+                    before: written.previousValue,
+                  }),
+              {
+                id: WRITTEN_NOTICE_ID,
+                action: {
+                  label: t('pages.sessionLive.scoring.rounds.undo'),
+                  onClick: () => undo(cell, written),
+                },
+              }
             );
           }
         } catch (err) {
@@ -151,7 +215,7 @@ export function ScoreTabContent({
         }
       });
     },
-    [drafts, dropDraft, mutateAsync, t]
+    [drafts, dropDraft, mutateAsync, t, undo]
   );
 
   if (session == null) {

@@ -24,6 +24,11 @@ vi.mock('@/hooks/queries/useRecordRoundScore', () => ({
   useRecordRoundScore: () => ({ mutateAsync: recordMock, isPending: false }),
 }));
 
+const undoMock = vi.hoisted(() => vi.fn());
+vi.mock('@/hooks/queries/useUndoRoundScore', () => ({
+  useUndoRoundScore: () => ({ mutateAsync: undoMock, isPending: false }),
+}));
+
 const MESSAGES: Record<string, string> = {
   'pages.sessionLive.scoring.loadingLabel': 'Caricamento punteggi…',
   'pages.sessionLive.scoring.rounds.roundLabel': 'Round {round}',
@@ -39,6 +44,12 @@ const MESSAGES: Record<string, string> = {
   'pages.sessionLive.scoring.rounds.notAnInteger': 'Numero intero',
   // #4728
   'pages.sessionLive.scoring.rounds.replaced': '{cell}: scritto {after} al posto di {before}',
+  'pages.sessionLive.scoring.rounds.written': '{cell}: scritto {after}',
+  'pages.sessionLive.scoring.rounds.undo': 'Annulla',
+  'pages.sessionLive.scoring.rounds.undoneRestored': '{cell}: tornato a {before}',
+  'pages.sessionLive.scoring.rounds.undoneCleared': '{cell}: punteggio tolto',
+  'pages.sessionLive.scoring.rounds.undoChanged': '{cell}: non annullato, nel frattempo è cambiato',
+  'pages.sessionLive.scoring.rounds.undoError': '{cell}: non annullato, riprova',
   // #4844
   'pages.sessionLive.conflicts.notStarted': 'La partita non è ancora avviata',
   'pages.sessionLive.conflicts.completed': 'La partita è già conclusa.',
@@ -106,6 +117,7 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     recordMock.mockResolvedValue(null);
+    undoMock.mockResolvedValue(undefined);
   });
 
   describe('what the tab shows', () => {
@@ -320,7 +332,9 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
 
   // #4728: writing replaces the cell, and the backend answers with the value it replaced. The host
   // sees it, because the cell on screen can be stale: someone else may have written it meanwhile.
-  describe('#4728: what a write replaced', () => {
+  // One notice for the last write (decided on 2026-12-24): a new write takes the place of the one
+  // before, and «Annulla» undoes the write it names.
+  describe('#4728: one notice for the last write', () => {
     it('a correction says what it replaced', async () => {
       recordMock.mockResolvedValueOnce({ value: 25, previousValue: 10 });
       renderTab(session());
@@ -371,10 +385,30 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       );
     });
 
-    it('two cells written one after the other keep a message each', async () => {
+    it('a first score on an empty cell says it was written: it can be undone too', async () => {
+      recordMock.mockResolvedValueOnce({ value: 30, previousValue: null });
+      renderTab(session());
+      write('punti di Giulia, round 2', '30');
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Giulia, round 2: scritto 30',
+          expect.objectContaining({ action: expect.objectContaining({ label: 'Annulla' }) })
+        )
+      );
+    });
+
+    it('the notice offers «Annulla»', async () => {
+      recordMock.mockResolvedValueOnce({ value: 25, previousValue: 10 });
+      renderTab(session());
+      write('punti di Marco, round 2', '25');
+      await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledTimes(1));
+      expect(lastNotice().options.action.label).toBe('Annulla');
+    });
+
+    it('a second write takes the place of the first notice, and «Annulla» undoes the second', async () => {
       recordMock
         .mockResolvedValueOnce({ value: 25, previousValue: 10 })
-        .mockResolvedValueOnce({ value: 3, previousValue: 1 });
+        .mockResolvedValueOnce({ value: 3, previousValue: null });
       renderTab(session());
       write('punti di Marco, round 2', '25');
       write('punti di Giulia, round 2', '3');
@@ -382,7 +416,14 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       const [first, second] = toastSuccessMock.mock.calls.map(
         call => (call[1] as { id: string }).id
       );
-      expect(first).not.toBe(second);
+      expect(second).toBe(first);
+
+      lastNotice().options.action.onClick();
+
+      await waitFor(() => expect(undoMock).toHaveBeenCalledTimes(1));
+      expect(undoMock).toHaveBeenCalledWith(
+        expect.objectContaining({ playerId: 'giulia', writtenValue: 3, previousValue: null })
+      );
     });
 
     it('the message arrives even if the tab closed meanwhile: it is still true', async () => {
@@ -401,11 +442,8 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       );
     });
 
-    it.each([
-      ['a first score on an empty cell', { value: 30, previousValue: null }],
-      ['a backend from before #5590, which answers 204', null],
-    ])('%s says nothing', async (_case, written) => {
-      recordMock.mockResolvedValueOnce(written);
+    it('a backend from before #5590, which answers 204, says nothing: there is nothing to undo with', async () => {
+      recordMock.mockResolvedValueOnce(null);
       renderTab(session());
       write('punti di Giulia, round 2', '30');
       await writeHandled('punti di Giulia, round 2', '');
@@ -436,4 +474,174 @@ describe('ScoreTabContent — #4156 fetta 2', () => {
       expect(toastSuccessMock).not.toHaveBeenCalled();
     });
   });
+
+  // #4728 fetta 3b: «Annulla» sends the cell with the value written and the one it replaced, as the
+  // write answered them. The backend restores the previous value, or empties the cell for `null`,
+  // and refuses with `score_changed` if the cell no longer holds what was written.
+  describe('#4728: «Annulla»', () => {
+    async function noticeAfterWriting(
+      label: string,
+      value: string,
+      written: { value: number; previousValue: number | null }
+    ) {
+      recordMock.mockResolvedValueOnce(written);
+      write(label, value);
+      await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledTimes(1));
+      return lastNotice();
+    }
+
+    it('undoing a correction sends what the write answered, and says the cell is back', async () => {
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+
+      notice.options.action.onClick();
+
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: tornato a 10',
+          expect.anything()
+        )
+      );
+      expect(undoMock).toHaveBeenCalledWith({
+        playerId: 'marco',
+        round: 2,
+        dimension: 'punti',
+        writtenValue: 25,
+        previousValue: 10,
+      });
+    });
+
+    it('undoing a first score empties the cell, and says so', async () => {
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Giulia, round 2', '30', {
+        value: 30,
+        previousValue: null,
+      });
+
+      notice.options.action.onClick();
+
+      await waitFor(() =>
+        expect(toastSuccessMock).toHaveBeenCalledWith(
+          'punti di Giulia, round 2: punteggio tolto',
+          expect.anything()
+        )
+      );
+      expect(undoMock).toHaveBeenCalledWith(
+        expect.objectContaining({ playerId: 'giulia', writtenValue: 30, previousValue: null })
+      );
+    });
+
+    it('the answer to an undo never takes the place of a notice: a later write keeps its «Annulla»', async () => {
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+
+      notice.options.action.onClick();
+
+      await waitFor(() => expect(toastSuccessMock).toHaveBeenCalledTimes(2));
+      const answerId = (toastSuccessMock.mock.calls[1]?.[1] as { id: string }).id;
+      expect(answerId).not.toBe(notice.options.id);
+    });
+
+    it('a cell changed meanwhile is not undone, and says so', async () => {
+      undoMock.mockRejectedValueOnce(
+        new ConflictError({ message: 'The score changed', code: 'score_changed' })
+      );
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+
+      notice.options.action.onClick();
+
+      await waitFor(() =>
+        expect(toastErrorMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: non annullato, nel frattempo è cambiato',
+          expect.anything()
+        )
+      );
+      expect(toastSuccessMock).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'a game already over',
+        new ConflictError({ message: 'x', code: 'session_completed' }),
+        'La partita è già conclusa.',
+      ],
+      ['a failed request', new Error('500'), 'punti di Marco, round 2: non annullato, riprova'],
+    ])('%s says why the undo did not happen', async (_case, failure, expected) => {
+      undoMock.mockRejectedValueOnce(failure);
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+
+      notice.options.action.onClick();
+
+      await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith(expected, expect.anything()));
+    });
+
+    it('an undo waits for a write in flight: writes go one at a time', async () => {
+      let answerSecond: (written: unknown) => void = () => undefined;
+      renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+      recordMock.mockImplementationOnce(() => new Promise(resolve => (answerSecond = resolve)));
+      write('punti di Giulia, round 2', '3');
+      await waitFor(() => expect(recordMock).toHaveBeenCalledTimes(2));
+
+      notice.options.action.onClick();
+      await Promise.resolve();
+      expect(undoMock).not.toHaveBeenCalled();
+
+      answerSecond({ value: 3, previousValue: null });
+      await waitFor(() => expect(undoMock).toHaveBeenCalledTimes(1));
+    });
+
+    it('an undo from a notice still open after the tab closed goes, and says how it went', async () => {
+      undoMock.mockRejectedValueOnce(
+        new ConflictError({ message: 'The score changed', code: 'score_changed' })
+      );
+      const { unmount } = renderTab(session());
+      const notice = await noticeAfterWriting('punti di Marco, round 2', '25', {
+        value: 25,
+        previousValue: 10,
+      });
+      unmount();
+
+      notice.options.action.onClick();
+
+      await waitFor(() => expect(undoMock).toHaveBeenCalledTimes(1));
+      // A failure must reach the host even then: otherwise they believe the score was undone.
+      await waitFor(() =>
+        expect(toastErrorMock).toHaveBeenCalledWith(
+          'punti di Marco, round 2: non annullato, nel frattempo è cambiato',
+          expect.anything()
+        )
+      );
+    });
+  });
 });
+
+/** The last notice the tab opened: its text and its options, «Annulla» included. */
+function lastNotice(): {
+  text: string;
+  options: { id: string; action: { label: string; onClick: () => void } };
+} {
+  const call = toastSuccessMock.mock.calls.at(-1);
+  if (!call) throw new Error('no notice was opened');
+  return {
+    text: call[0] as string,
+    options: call[1] as { id: string; action: { label: string; onClick: () => void } },
+  };
+}

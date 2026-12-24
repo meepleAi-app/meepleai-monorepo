@@ -137,6 +137,11 @@ vi.mock('@/hooks/queries/useRecordRoundScore', () => ({
   useRecordRoundScore: () => ({ mutateAsync: recordRoundScoreMock, isPending: false }),
 }));
 
+// #4728: the score sheet undoes a write through its own mutation.
+vi.mock('@/hooks/queries/useUndoRoundScore', () => ({
+  useUndoRoundScore: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 // ─── sonner mock (#2430 Block B+: ScoreTabContent toasts) ─────────────────
 
 vi.mock('sonner', () => ({
@@ -3028,6 +3033,27 @@ describe('SessionLiveView — #4763: the creator controls the live game', () => 
     expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
 
     rerenderWithEvents(rerender, [first, scoreEvent('player-order-1', 4)]);
+    expect(refetchLiveSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  // #4728: an undo that empties a cell sends `session:score-removed`, without a value. The other devices
+  // reread the session as for a score, or they keep showing the cell that is gone.
+  it('a cell emptied by an undo on another device refetches the session', () => {
+    const removed = {
+      type: 'session:score-removed',
+      sessionId: 'session-abc-123',
+      participantId: 'player-order-0',
+      round: 2,
+      dimension: 'punti',
+      timestamp: new Date().toISOString(),
+    };
+    const { rerender } = mountWith(RUNNING_DTO, SEAT_HOST_ID);
+
+    rerenderWithEvents(rerender, [removed]);
+    expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
+
+    // A score after it is a new event: one more read.
+    rerenderWithEvents(rerender, [removed, scoreEvent('player-order-1', 4)]);
     expect(refetchLiveSessionMock).toHaveBeenCalledTimes(2);
   });
 

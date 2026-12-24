@@ -1000,3 +1000,34 @@ describe('parseSseEvent — session:game-state (#3025 L1)', () => {
     }
   });
 });
+
+// ============================================================================
+// session:score-removed (#4728)
+// ============================================================================
+
+// An undo that empties a cell: the backend sends the cell, and no value — there is none left.
+describe('parseSseEvent — session:score-removed (#4728)', () => {
+  it('names the emptied cell', () => {
+    const result = parseSseEvent(
+      'session:score-removed',
+      makeJson({ playerId: 'marco', round: 2, dimension: 'punti' }),
+      SESSION_ID
+    );
+    expect(result).toMatchObject({
+      type: 'session:score-removed',
+      sessionId: SESSION_ID,
+      participantId: 'marco',
+      round: 2,
+      dimension: 'punti',
+    });
+    expect(typeof result?.timestamp).toBe('string');
+  });
+
+  it.each([
+    ['without the player', { round: 2, dimension: 'punti' }],
+    ['without the round', { playerId: 'marco', dimension: 'punti' }],
+    ['without the dimension', { playerId: 'marco', round: 2 }],
+  ])('returns null %s', (_case, payload) => {
+    expect(parseSseEvent('session:score-removed', makeJson(payload), SESSION_ID)).toBeNull();
+  });
+});

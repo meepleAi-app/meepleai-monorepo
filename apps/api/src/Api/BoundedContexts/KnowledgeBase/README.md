@@ -118,8 +118,8 @@ Vedi `Infrastructure/Entities/KnowledgeBase/`:
 ## AI/ML Components
 
 ### Embedding Service
-- **Model**: text-embedding-3-small (OpenAI) o alternativa
-- **Dimensioni**: 1536 dimensions
+- **Model**: `intfloat/multilingual-e5-base` sull'embedding-service della rete del compose (`Embedding:Provider` = `External`), oppure Ollama (`OllamaNomic`, `OllamaMxbai`). Dal #5469 nessun provider esterno
+- **Dimensioni**: `Embedding:Dimensions` (768 per e5-base)
 - **Chunking**: Sentence-based chunking (20% migliore performance)
 
 ### LLM Service

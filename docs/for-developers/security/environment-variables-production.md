@@ -369,43 +369,49 @@ Questa guida fornisce un elenco completo di tutte le variabili d'ambiente da val
 
 ## 6. AI/ML Services
 
-### `EMBEDDING_PROVIDER`
-- **Descrizione**: Provider per generazione embeddings
-- **Dove**: Variabile d'ambiente API
-- **Obbligatorio**: ✅ Sì
-- **Default**: `ollama`
-- **Esempio**: `EMBEDDING_PROVIDER=openrouter` oppure `ollama`
-- **Note**: Valori: `ollama` (locale, free), `openrouter` (cloud, paid via OpenRouter)
+### `Embedding__Provider` ed `Embedding__FallbackProvider`
+- **Descrizione**: Provider per la generazione degli embedding, e quello di ripiego
+- **Dove**: Variabile d'ambiente API (`Embedding:Provider`, `Embedding:FallbackProvider` in `appsettings.json`)
+- **Obbligatorio**: ✅ Sì per `Embedding__Provider`
+- **Default**: `OllamaMxbai` (`appsettings.json`); i file compose impostano `External`
+- **Esempio**: `Embedding__Provider=External`
+- **Note**:
+  - Valori: `External` (il servizio `embedding-service` della rete del compose), `OllamaNomic`, `OllamaMxbai`. Anche come numero: `5`, `2`, `3`.
+  - Dal #5469 gli embedding non escono verso provider esterni: `OpenRouterLarge`, `OpenRouterSmall` e `HuggingFaceBgeM3` non esistono più, e la configurazione si valida all'avvio. Un ambiente che ne nomina uno, anche con il vecchio numero (`0`, `1`, `4`), **non parte**.
+  - `EMBEDDING_PROVIDER` non sceglie il provider: lo leggono solo il log d'avvio e il pannello.
+  - Con `OllamaNomic` o `OllamaMxbai` l'API chiama `Embedding__OllamaUrl` (default `http://localhost:11434`, `appsettings.json`), non `OLLAMA_URL`. Con `External` chiama `Embedding__LocalServiceUrl` (i file compose: `http://embedding-service:8000`).
 
 ### `EMBEDDING_MODEL`
-- **Descrizione**: Nome modello per embeddings
-- **Dove**: Variabile d'ambiente API, `appsettings.json`
-- **Obbligatorio**: ✅ Sì
-- **Default**: `mxbai-embed-large`
-- **Esempio**:
-  - Ollama: `EMBEDDING_MODEL=mxbai-embed-large`
-  - OpenRouter: `EMBEDDING_MODEL=mxbai-embed-large`
+- **Descrizione**: Nome del modello di embedding. Ha due lettori diversi:
+  - nel container `embedding-service` sceglie il modello che il servizio calcola (`infra/docker-compose.yml`);
+  - nel container dell'API lo leggono solo il log d'avvio, il pannello e l'etichetta delle istantanee (`infra/scripts/seed-index-dump.sh`).
+- **Dove**: Variabile d'ambiente di `embedding-service` e dell'API
+- **Obbligatorio**: No
+- **Default**: `intfloat/multilingual-e5-base` per `embedding-service` nel compose; nell'API nessuno, e log e pannello mostrano `nomic-embed-text`
+- **Esempio**: `EMBEDDING_MODEL=intfloat/multilingual-e5-base`
+- **Note**:
+  - Con `External` l'API non manda il modello all'`embedding-service`. `Embedding__Model` ed `Embedding__Dimensions` sono l'etichetta e la dimensione che l'API si aspetta, e vanno tenuti allineati a mano col modello del servizio: i file compose usano `intfloat/multilingual-e5-base` e `768`.
+  - Con `OllamaNomic` o `OllamaMxbai`, `Embedding__Model` è il modello chiesto a Ollama (in `appsettings.json`: `mxbai-embed-large`).
 
 ### `OLLAMA_URL`
-- **Descrizione**: URL server Ollama (per embeddings e LLM locali)
+- **Descrizione**: URL del server Ollama per i modelli LLM locali e per la sua sonda di salute. Gli embedding Ollama non lo leggono: usano `Embedding__OllamaUrl`
 - **Dove**: Variabile d'ambiente API
-- **Obbligatorio**: ⚠️ Sì se `EMBEDDING_PROVIDER=ollama`
-- **Default**: `http://localhost:11434`
+- **Obbligatorio**: ⚠️ Sì se Ollama non risponde su `http://ollama:11434`; senza, la sonda di salute di Ollama non si registra
+- **Default**: `http://ollama:11434` per il client LLM
 - **Esempio**:
   - Docker: `OLLAMA_URL=http://ollama:11434`
   - Remote: `OLLAMA_URL=https://ollama.meepleai.internal`
 
 ### `OPENROUTER_API_KEY`
-- **Descrizione**: API key OpenRouter (per LLM chat completions, embeddings cloud, e modelli AI multi-provider)
+- **Descrizione**: API key OpenRouter (per le chat completions e i modelli AI multi-provider; non per gli embedding, che dal #5469 restano nella rete)
 - **Dove**: Docker Secret `infra/secrets/openrouter-api-key.txt`
-- **Obbligatorio**: ✅ Sì (core feature: RAG chat, cloud embeddings)
+- **Obbligatorio**: ✅ Sì (core feature: RAG chat)
 - **Default**: Nessuno
 - **Esempio**: File contiene: `sk-or-v1-abc123xyz456...`
 - **Note**:
   - Ottenibile da https://openrouter.ai/keys
   - Gestire via Docker Secret: `OPENROUTER_API_KEY_FILE=/run/secrets/openrouter-api-key`
   - Monitorare crediti/quota
-  - Usato per embeddings quando `EMBEDDING_PROVIDER=openrouter`
 
 ### `LOCAL_EMBEDDING_URL`
 - **Descrizione**: URL servizio embedding locale custom (AI-09)
@@ -843,7 +849,7 @@ cd infra
 | Secret File | Descrizione | Obbligatorio | Tool Generazione |
 |-------------|-------------|--------------|------------------|
 | `postgres-password.txt` | Password PostgreSQL | ✅ Sì | `init-secrets.sh` |
-| `openrouter-api-key.txt` | API key OpenRouter (LLM + embeddings cloud) | ✅ Sì | Manuale (da OpenRouter) |
+| `openrouter-api-key.txt` | API key OpenRouter (LLM; gli embedding non la usano dal #5469) | ✅ Sì | Manuale (da OpenRouter) |
 | `initial-admin-password.txt` | Password admin iniziale | ✅ Sì | `init-secrets.sh` |
 | `n8n-encryption-key.txt` | Chiave crittografia n8n | ✅ Sì | `init-secrets.sh` |
 | `n8n-basic-auth-password.txt` | Password n8n UI | ✅ Sì | `init-secrets.sh` |
@@ -1003,9 +1009,11 @@ REDIS_URL=redis.prod.internal:6379
 QDRANT_URL=https://meepleai-prod.cloud.qdrant.io
 
 # AI Services
-EMBEDDING_PROVIDER=ollama
+Embedding__Provider=External
+Embedding__LocalServiceUrl=http://embedding-service:8000
+Embedding__Model=intfloat/multilingual-e5-base
+Embedding__Dimensions=768
 OLLAMA_URL=http://ollama.prod.internal:11434
-EMBEDDING_MODEL=nomic-embed-text
 OPENROUTER_API_KEY_FILE=/run/secrets/openrouter-api-key
 
 # Application

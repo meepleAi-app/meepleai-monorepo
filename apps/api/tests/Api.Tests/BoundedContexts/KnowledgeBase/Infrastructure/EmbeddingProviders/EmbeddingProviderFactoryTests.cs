@@ -119,15 +119,12 @@ public class EmbeddingProviderFactoryTests : IDisposable
         act.Should().Throw<ArgumentNullException>()
             .WithParameterName("config");
     }
-    [Theory]
-    [InlineData(EmbeddingProviderType.OpenRouterLarge)]
-    [InlineData(EmbeddingProviderType.OpenRouterSmall)]
-    public void GetPrimaryProvider_WithOpenRouterConfig_ReturnsOpenRouterProvider(EmbeddingProviderType providerType)
+    [Fact]
+    public void GetPrimaryProvider_WithExternalConfig_ReturnsExternalProvider()
     {
         // Arrange
         var config = CreateDefaultConfiguration();
-        config.Provider = providerType;
-        config.OpenRouterApiKey = "test-api-key";
+        config.Provider = EmbeddingProviderType.External;
 
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
@@ -138,8 +135,9 @@ public class EmbeddingProviderFactoryTests : IDisposable
         var provider = factory.GetPrimaryProvider();
 
         // Assert
-        provider.Should().NotBeNull();
-        provider.ProviderName.Should().Be("OpenRouter");
+        provider.Should().BeOfType<HttpEmbeddingProvider>();
+        provider.ProviderName.Should().Be("External");
+        _httpClientFactoryMock.Verify(x => x.CreateClient("EmbeddingService"), Times.Once);
     }
 
     [Theory]
@@ -165,25 +163,28 @@ public class EmbeddingProviderFactoryTests : IDisposable
         provider.ProviderName.Should().Be("Ollama");
     }
 
-    [Fact]
-    public void GetPrimaryProvider_WithHuggingFaceConfig_ReturnsHuggingFaceProvider()
+    /// <summary>
+    /// #5469: the numbers of the removed providers (0, 1, 4) bind but carry no member. The startup validation stops them
+    /// first; if one got here anyway, the factory refuses it instead of creating a provider.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void CreateProvider_WithTheNumberOfARemovedProvider_Throws(int removed)
     {
         // Arrange
-        var config = CreateDefaultConfiguration();
-        config.Provider = EmbeddingProviderType.HuggingFaceBgeM3;
-        config.HuggingFaceApiKey = "test-api-key";
-
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
             _loggerFactoryMock.Object,
-            Options.Create(config));
+            Options.Create(CreateDefaultConfiguration()));
 
         // Act
-        var provider = factory.GetPrimaryProvider();
+        var act = () => factory.CreateProvider((EmbeddingProviderType)removed);
 
         // Assert
-        provider.Should().NotBeNull();
-        provider.ProviderName.Should().Be("HuggingFace");
+        act.Should().Throw<ArgumentException>().WithParameterName("type");
+        _httpClientFactoryMock.Verify(x => x.CreateClient(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -213,8 +214,7 @@ public class EmbeddingProviderFactoryTests : IDisposable
         // Arrange
         var config = CreateDefaultConfiguration();
         config.Provider = EmbeddingProviderType.OllamaNomic;
-        config.FallbackProvider = EmbeddingProviderType.OpenRouterSmall;
-        config.OpenRouterApiKey = "test-api-key";
+        config.FallbackProvider = EmbeddingProviderType.External;
 
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
@@ -226,7 +226,7 @@ public class EmbeddingProviderFactoryTests : IDisposable
 
         // Assert
         fallbackProvider.Should().NotBeNull();
-        fallbackProvider!.ProviderName.Should().Be("OpenRouter");
+        fallbackProvider!.ProviderName.Should().Be("External");
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public class EmbeddingProviderFactoryTests : IDisposable
         // Arrange
         var config = CreateDefaultConfiguration();
         config.Provider = EmbeddingProviderType.OllamaNomic;
-        config.FallbackProvider = EmbeddingProviderType.OpenRouterSmall;
+        config.FallbackProvider = EmbeddingProviderType.External;
         config.EnableFallback = false;
 
         var factory = new EmbeddingProviderFactory(
@@ -270,11 +270,8 @@ public class EmbeddingProviderFactoryTests : IDisposable
         fallbackProvider.Should().BeNull();
     }
     [Theory]
-    [InlineData(EmbeddingProviderType.OpenRouterLarge, 3072)]
-    [InlineData(EmbeddingProviderType.OpenRouterSmall, 1536)]
     [InlineData(EmbeddingProviderType.OllamaNomic, 768)]
     [InlineData(EmbeddingProviderType.OllamaMxbai, 1024)]
-    [InlineData(EmbeddingProviderType.HuggingFaceBgeM3, 1024)]
     public void GetPrimaryProvider_ReturnsCorrectDimensions(
         EmbeddingProviderType providerType,
         int expectedDimensions)
@@ -282,8 +279,6 @@ public class EmbeddingProviderFactoryTests : IDisposable
         // Arrange
         var config = CreateDefaultConfiguration();
         config.Provider = providerType;
-        config.OpenRouterApiKey = "test-key";
-        config.HuggingFaceApiKey = "test-key";
 
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
@@ -298,11 +293,8 @@ public class EmbeddingProviderFactoryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(EmbeddingProviderType.OpenRouterLarge, "text-embedding-3-large")]
-    [InlineData(EmbeddingProviderType.OpenRouterSmall, "text-embedding-3-small")]
     [InlineData(EmbeddingProviderType.OllamaNomic, "nomic-embed-text")]
     [InlineData(EmbeddingProviderType.OllamaMxbai, "mxbai-embed-large")]
-    [InlineData(EmbeddingProviderType.HuggingFaceBgeM3, "BAAI/bge-m3")]
     public void GetPrimaryProvider_ReturnsCorrectModelName(
         EmbeddingProviderType providerType,
         string expectedModelName)
@@ -310,8 +302,6 @@ public class EmbeddingProviderFactoryTests : IDisposable
         // Arrange
         var config = CreateDefaultConfiguration();
         config.Provider = providerType;
-        config.OpenRouterApiKey = "test-key";
-        config.HuggingFaceApiKey = "test-key";
 
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
@@ -324,14 +314,15 @@ public class EmbeddingProviderFactoryTests : IDisposable
         // Assert
         provider.ModelName.Should().Be(expectedModelName);
     }
-    [Fact]
-    public void GetPrimaryProvider_WithCustomDimensions_UsesConfiguredDimensions()
+    [Theory]
+    [InlineData(EmbeddingProviderType.OllamaNomic)]
+    [InlineData(EmbeddingProviderType.External)]
+    public void GetPrimaryProvider_WithCustomDimensions_UsesConfiguredDimensions(EmbeddingProviderType providerType)
     {
         // Arrange
         var config = CreateDefaultConfiguration();
-        config.Provider = EmbeddingProviderType.OpenRouterLarge;
-        config.OpenRouterApiKey = "test-key";
-        config.Dimensions = 1024; // Override default 3072
+        config.Provider = providerType;
+        config.Dimensions = 512; // Override the provider default
 
         var factory = new EmbeddingProviderFactory(
             _httpClientFactoryMock.Object,
@@ -342,16 +333,17 @@ public class EmbeddingProviderFactoryTests : IDisposable
         var provider = factory.GetPrimaryProvider();
 
         // Assert
-        provider.Dimensions.Should().Be(1024);
+        provider.Dimensions.Should().Be(512);
     }
 
-    [Fact]
-    public void GetPrimaryProvider_WithCustomModel_UsesConfiguredModel()
+    [Theory]
+    [InlineData(EmbeddingProviderType.OllamaMxbai)]
+    [InlineData(EmbeddingProviderType.External)]
+    public void GetPrimaryProvider_WithCustomModel_UsesConfiguredModel(EmbeddingProviderType providerType)
     {
         // Arrange
         var config = CreateDefaultConfiguration();
-        config.Provider = EmbeddingProviderType.OpenRouterLarge;
-        config.OpenRouterApiKey = "test-key";
+        config.Provider = providerType;
         config.Model = "custom-model-name";
 
         var factory = new EmbeddingProviderFactory(

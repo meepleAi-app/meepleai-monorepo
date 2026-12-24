@@ -49,7 +49,7 @@ User Query
     ▼
 ┌─────────────────────────────────────────────────────────┐
 │ EMBEDDING SERVICE (:8000)                               │
-│ text-embedding-3-large → 3072 dimensions                │
+│ multilingual-e5-base → 768 dimensions                   │
 └─────────────────────────────────────────────────────────┘
     │
     ▼
@@ -201,7 +201,7 @@ Response (Streaming)
 | pgvector | PostgreSQL :5432 | extension | Running |
 | Redis | 6379 | Cache | Running |
 | Ollama | 11434 | Local LLM | Running |
-| Embedding | 8000 | text-embedding-3-large | Running |
+| Embedding | 8000 | intfloat/multilingual-e5-base | Running |
 | SmolDocling | 8002 | VLM PDF extraction | Running |
 | Reranker | 8001 | bge-reranker-v2-m3 | Ready |
 | Orchestrator | 8003 | LangGraph | Partial |

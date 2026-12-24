@@ -6,6 +6,17 @@
 **Context**: Issue #1901 - Enhanced RAG Pipeline
 **Related**: ADR-001 (Hybrid RAG), ADR-003b (Unstructured PDF)
 
+> **Amendment 2026-12-24 — embeddings stay inside the network (issue #5469).** The external embedding providers of
+> Phase 2 are removed: `OpenRouterEmbeddingProvider` (`OpenRouterLarge`, `OpenRouterSmall`) sent the PDF chunks and the
+> users' questions to OpenRouter without redacting personal data and without the generation gateway's cost ledger, and
+> `HuggingFaceEmbeddingProvider` (`HuggingFaceBgeM3`) had never worked (it built its request with an empty URL, which
+> `HttpClient` rejected before sending). The providers left
+> are local: `OllamaNomic` (2), `OllamaMxbai` (3) and `External` (5, the `embedding-service` microservice), with their
+> numbers fixed. `Embedding:Provider` and `Embedding:FallbackProvider` are validated at startup (`ValidateOnStart`): an
+> environment that still names a removed provider, by name or by its old number, does not start. A managed provider in
+> the future is a new provider with its own decision, and must go through PII redaction and the cost ledger. The Phase 2
+> text below is kept as history.
+
 ---
 
 ## Context
@@ -177,6 +188,8 @@ Implement **5-Phase Advanced PDF Embedding Pipeline**:
 ---
 
 ### Phase 2: Multi-Provider Embedding
+
+> Superseded in part by the amendment of 2026-12-24 (#5469): the OpenRouter and HuggingFace rows no longer exist.
 
 **Objective**: Flexible embedding with long-context support
 

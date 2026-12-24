@@ -7,7 +7,7 @@ namespace Api.Services;
 
 /// <summary>
 /// Service for generating text embeddings using multi-provider abstraction.
-/// Supports OpenRouter, Ollama, and HuggingFace with fallback chain.
+/// Supports the local providers (the embedding-service and Ollama, #5469) with fallback chain.
 /// Refactored per ADR-016 Phase 2 to use IEmbeddingProvider abstraction.
 /// </summary>
 internal class EmbeddingService : IEmbeddingService
@@ -192,15 +192,6 @@ internal class EmbeddingService : IEmbeddingService
         {
             _logger.LogWarning("Unsupported language code: {Language}, falling back to 'en'", language);
             language = DefaultLanguage;
-        }
-
-        // For multilingual support, prefer HuggingFace BGE-M3 if available
-        if (_config.Provider == EmbeddingProviderType.HuggingFaceBgeM3 ||
-            _config.FallbackProvider == EmbeddingProviderType.HuggingFaceBgeM3)
-        {
-            _logger.LogInformation(
-                "Using multilingual-aware provider for language {Language}",
-                language);
         }
 
         var resolvedLanguage = language;

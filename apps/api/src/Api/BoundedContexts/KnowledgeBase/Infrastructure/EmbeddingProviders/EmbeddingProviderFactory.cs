@@ -7,7 +7,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.EmbeddingProviders;
 
 /// <summary>
 /// Factory for creating embedding providers based on configuration.
-/// Supports primary provider with optional fallback.
+/// Supports primary provider with optional fallback. Every provider is local (#5469): Ollama or the embedding-service.
 /// </summary>
 internal sealed class EmbeddingProviderFactory : IEmbeddingProviderFactory
 {
@@ -53,20 +53,11 @@ internal sealed class EmbeddingProviderFactory : IEmbeddingProviderFactory
     {
         return type switch
         {
-            EmbeddingProviderType.OpenRouterLarge =>
-                CreateOpenRouterProvider(EmbeddingProviderType.OpenRouterLarge),
-
-            EmbeddingProviderType.OpenRouterSmall =>
-                CreateOpenRouterProvider(EmbeddingProviderType.OpenRouterSmall),
-
             EmbeddingProviderType.OllamaNomic =>
                 CreateOllamaProvider(EmbeddingProviderType.OllamaNomic),
 
             EmbeddingProviderType.OllamaMxbai =>
                 CreateOllamaProvider(EmbeddingProviderType.OllamaMxbai),
-
-            EmbeddingProviderType.HuggingFaceBgeM3 =>
-                CreateHuggingFaceProvider(),
 
             EmbeddingProviderType.External =>
                 CreateExternalProvider(),
@@ -82,25 +73,11 @@ internal sealed class EmbeddingProviderFactory : IEmbeddingProviderFactory
         return new HttpEmbeddingProvider(httpClient, logger, _config);
     }
 
-    private OpenRouterEmbeddingProvider CreateOpenRouterProvider(EmbeddingProviderType type)
-    {
-        var httpClient = _httpClientFactory.CreateClient("OpenRouter");
-        var logger = _loggerFactory.CreateLogger<OpenRouterEmbeddingProvider>();
-        return new OpenRouterEmbeddingProvider(httpClient, logger, _config, type);
-    }
-
     private OllamaEmbeddingProvider CreateOllamaProvider(EmbeddingProviderType type)
     {
         var httpClient = _httpClientFactory.CreateClient("Ollama");
         var logger = _loggerFactory.CreateLogger<OllamaEmbeddingProvider>();
         return new OllamaEmbeddingProvider(httpClient, logger, _config, type);
-    }
-
-    private HuggingFaceEmbeddingProvider CreateHuggingFaceProvider()
-    {
-        var httpClient = _httpClientFactory.CreateClient("HuggingFace");
-        var logger = _loggerFactory.CreateLogger<HuggingFaceEmbeddingProvider>();
-        return new HuggingFaceEmbeddingProvider(httpClient, logger, _config);
     }
 }
 

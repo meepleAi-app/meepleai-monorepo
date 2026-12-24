@@ -5,17 +5,17 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.EmbeddingProviders;
 
 /// <summary>
 /// Abstraction for embedding generation providers.
-/// Supports multiple backends: OpenRouter, Ollama, HuggingFace.
+/// Supports local backends only (#5469): Ollama and the embedding-service.
 /// </summary>
 internal interface IEmbeddingProvider
 {
     /// <summary>
-    /// Provider name (e.g., "OpenRouter", "Ollama", "HuggingFace")
+    /// Provider name ("Ollama" or "External")
     /// </summary>
     string ProviderName { get; }
 
     /// <summary>
-    /// Model identifier (e.g., "text-embedding-3-large", "nomic-embed-text")
+    /// Model identifier (e.g., "intfloat/multilingual-e5-base", "nomic-embed-text")
     /// </summary>
     string ModelName { get; }
 
@@ -62,7 +62,7 @@ internal interface IEmbeddingProvider
     /// The default ignores <paramref name="purpose"/>, and that is correct for most providers:
     /// only a model trained with an asymmetric instruction prefix (the <c>multilingual-e5</c>
     /// family, served by <c>HttpEmbeddingProvider</c>) encodes the two sides differently.
-    /// OpenRouter / Ollama / HuggingFace models here take the text as-is, so a provider that
+    /// The Ollama models take the text as-is, so a provider that
     /// does not override this is not silently wrong — it has nothing to distinguish.
     /// </remarks>
     Task<EmbeddingProviderResult> GenerateBatchEmbeddingsAsync(

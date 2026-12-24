@@ -27,8 +27,16 @@ internal static class ApplicationServiceExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // ADR-016 Phase 2: Multi-provider embedding configuration
-        services.Configure<EmbeddingConfiguration>(configuration.GetSection("Embedding"));
+        // ADR-016 Phase 2: Multi-provider embedding configuration.
+        // #5469: validated at startup. A removed provider (OpenRouterLarge, OpenRouterSmall, HuggingFaceBgeM3) does not
+        // bind, and a number that no member carries fails the validation: in both cases the API does not start, instead
+        // of failing at the first embedding.
+        services.AddOptions<EmbeddingConfiguration>()
+            .Bind(configuration.GetSection(EmbeddingConfiguration.SectionName))
+            .Validate(
+                config => config.HasKnownProviders(),
+                "Embedding:Provider and Embedding:FallbackProvider must be External, OllamaNomic or OllamaMxbai (#5469)")
+            .ValidateOnStart();
 
         // ADR-016 Phase 2: Embedding provider factory for multi-provider support
         services.AddScoped<IEmbeddingProviderFactory, EmbeddingProviderFactory>();

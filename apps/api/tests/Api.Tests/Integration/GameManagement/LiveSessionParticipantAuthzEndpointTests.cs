@@ -88,6 +88,22 @@ public sealed class LiveSessionParticipantAuthzEndpointTests : IClassFixture<Liv
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact(DisplayName = "POST /scores/undo returns 403 for an authenticated non-participant (#4728)")]
+    public async Task Write_UndoScore_NonParticipant_Returns403()
+    {
+        var (_, sessionId) = await CreateCreatorSessionAsync();
+        var (clientB, tokenB) = await CreateOtherUserClientAsync();
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/scores/undo", tokenB);
+        request.Content = JsonContent.Create(
+            new { playerId = Guid.NewGuid(), round = 1, dimension = "points", writtenValue = 0, previousValue = (int?)null });
+
+        var response = await clientB.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact(DisplayName = "POST /complete returns 403 for an authenticated non-participant")]
     public async Task Write_Complete_NonParticipant_Returns403()
     {

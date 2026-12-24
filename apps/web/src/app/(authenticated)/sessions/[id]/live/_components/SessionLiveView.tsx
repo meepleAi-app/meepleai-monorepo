@@ -550,6 +550,17 @@ export function SessionLiveView(): ReactElement {
     if (endgameEventCount === 0) return;
     refetchLiveSession();
   }, [endgameEventCount, refetchLiveSession]);
+  // #5592: a `session:score` names one cell, not a total. The totals of the roster and the
+  // cells of the score sheet are the session's, and on a device that did not write nothing
+  // else rereads it before the `staleTime`. The writer's own read comes from its mutation too.
+  const scoreEventCount = useMemo(
+    () => liveStream.events.filter(e => e.type === 'session:score').length,
+    [liveStream.events]
+  );
+  useEffect(() => {
+    if (scoreEventCount === 0) return;
+    refetchLiveSession();
+  }, [scoreEventCount, refetchLiveSession]);
 
   // #3025 L1: mirror the opaque live game-state into the store — hydrate from the DTO,
   // then let the latest `session:game-state` SSE event win. L3 flavors read `s.gameState`.

@@ -87,7 +87,8 @@ public sealed class AccountDeletionMechanicAnalysisActorColumnsTests
         using (var status = await GetJsonAsync(otherToken, $"/api/v1/admin/mechanic-analyses/{analysisId}/status"))
         {
             status.RootElement.GetProperty("createdBy").ValueKind.Should().Be(JsonValueKind.Null);
-            status.RootElement.GetProperty("status").GetInt32().Should().Be((int)MechanicAnalysisStatus.InReview);
+            // L'host serializza gli enum come stringhe (JsonStringEnumConverter in Program.cs).
+            status.RootElement.GetProperty("status").GetString().Should().Be(nameof(MechanicAnalysisStatus.InReview));
         }
 
         using (var metrics = await GetJsonAsync(otherToken, "/api/v1/admin/mechanic-analyses/metrics/summary"))

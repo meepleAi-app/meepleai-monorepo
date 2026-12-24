@@ -29,7 +29,9 @@ public enum EmbeddingProviderType
     /// <summary>
     /// External embedding service (Python microservice)
     /// Offloads embedding generation to avoid OOM in API container
-    /// Model: intfloat/multilingual-e5-large (1024 dimensions)
+    /// Model: the service's own EMBEDDING_MODEL; the compose files run intfloat/multilingual-e5-base (768 dimensions),
+    /// as GetModelName and GetDimensions say. HttpEmbeddingProvider still falls back to e5-large and 1024 when
+    /// Embedding:Model and Embedding:Dimensions are unset (#5597).
     /// </summary>
     External = 5,
 }

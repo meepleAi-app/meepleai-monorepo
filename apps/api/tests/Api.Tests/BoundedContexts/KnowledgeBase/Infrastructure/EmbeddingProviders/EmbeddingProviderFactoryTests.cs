@@ -272,7 +272,6 @@ public class EmbeddingProviderFactoryTests : IDisposable
     [Theory]
     [InlineData(EmbeddingProviderType.OllamaNomic, 768)]
     [InlineData(EmbeddingProviderType.OllamaMxbai, 1024)]
-    [InlineData(EmbeddingProviderType.External, 1024)]
     public void GetPrimaryProvider_ReturnsCorrectDimensions(
         EmbeddingProviderType providerType,
         int expectedDimensions)
@@ -296,7 +295,6 @@ public class EmbeddingProviderFactoryTests : IDisposable
     [Theory]
     [InlineData(EmbeddingProviderType.OllamaNomic, "nomic-embed-text")]
     [InlineData(EmbeddingProviderType.OllamaMxbai, "mxbai-embed-large")]
-    [InlineData(EmbeddingProviderType.External, "intfloat/multilingual-e5-large")]
     public void GetPrimaryProvider_ReturnsCorrectModelName(
         EmbeddingProviderType providerType,
         string expectedModelName)

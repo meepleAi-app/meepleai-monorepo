@@ -379,21 +379,25 @@ Questa guida fornisce un elenco completo di tutte le variabili d'ambiente da val
   - Valori: `External` (il servizio `embedding-service` della rete del compose), `OllamaNomic`, `OllamaMxbai`. Anche come numero: `5`, `2`, `3`.
   - Dal #5469 gli embedding non escono verso provider esterni: `OpenRouterLarge`, `OpenRouterSmall` e `HuggingFaceBgeM3` non esistono più, e la configurazione si valida all'avvio. Un ambiente che ne nomina uno, anche con il vecchio numero (`0`, `1`, `4`), **non parte**.
   - `EMBEDDING_PROVIDER` non sceglie il provider: lo leggono solo il log d'avvio e il pannello.
+  - Con `OllamaNomic` o `OllamaMxbai` l'API chiama `Embedding__OllamaUrl` (default `http://localhost:11434`, `appsettings.json`), non `OLLAMA_URL`. Con `External` chiama `Embedding__LocalServiceUrl` (i file compose: `http://embedding-service:8000`).
 
 ### `EMBEDDING_MODEL`
-- **Descrizione**: Nome modello per embeddings, come lo mostrano il log d'avvio e il pannello
-- **Dove**: Variabile d'ambiente API. Il modello usato davvero è `Embedding__Model` (`Embedding:Model` in `appsettings.json`)
+- **Descrizione**: Nome del modello di embedding. Ha due lettori diversi:
+  - nel container `embedding-service` sceglie il modello che il servizio calcola (`infra/docker-compose.yml`);
+  - nel container dell'API lo leggono solo il log d'avvio, il pannello e l'etichetta delle istantanee (`infra/scripts/seed-index-dump.sh`).
+- **Dove**: Variabile d'ambiente di `embedding-service` e dell'API
 - **Obbligatorio**: No
-- **Default**: `mxbai-embed-large` (`Embedding:Model`)
-- **Esempio**:
-  - embedding-service: `Embedding__Model=intfloat/multilingual-e5-base`
-  - Ollama: `Embedding__Model=mxbai-embed-large`
+- **Default**: `intfloat/multilingual-e5-base` per `embedding-service` nel compose; nell'API nessuno, e log e pannello mostrano `nomic-embed-text`
+- **Esempio**: `EMBEDDING_MODEL=intfloat/multilingual-e5-base`
+- **Note**:
+  - Con `External` l'API non manda il modello all'`embedding-service`. `Embedding__Model` ed `Embedding__Dimensions` sono l'etichetta e la dimensione che l'API si aspetta, e vanno tenuti allineati a mano col modello del servizio: i file compose usano `intfloat/multilingual-e5-base` e `768`.
+  - Con `OllamaNomic` o `OllamaMxbai`, `Embedding__Model` è il modello chiesto a Ollama (in `appsettings.json`: `mxbai-embed-large`).
 
 ### `OLLAMA_URL`
-- **Descrizione**: URL server Ollama (per embeddings e LLM locali)
+- **Descrizione**: URL del server Ollama per i modelli LLM locali e per la sua sonda di salute. Gli embedding Ollama non lo leggono: usano `Embedding__OllamaUrl`
 - **Dove**: Variabile d'ambiente API
-- **Obbligatorio**: ⚠️ Sì se `Embedding__Provider` è `OllamaNomic` o `OllamaMxbai`
-- **Default**: `http://localhost:11434`
+- **Obbligatorio**: ⚠️ Sì se Ollama non risponde su `http://ollama:11434`; senza, la sonda di salute di Ollama non si registra
+- **Default**: `http://ollama:11434` per il client LLM
 - **Esempio**:
   - Docker: `OLLAMA_URL=http://ollama:11434`
   - Remote: `OLLAMA_URL=https://ollama.meepleai.internal`
@@ -845,7 +849,7 @@ cd infra
 | Secret File | Descrizione | Obbligatorio | Tool Generazione |
 |-------------|-------------|--------------|------------------|
 | `postgres-password.txt` | Password PostgreSQL | ✅ Sì | `init-secrets.sh` |
-| `openrouter-api-key.txt` | API key OpenRouter (LLM + embeddings cloud) | ✅ Sì | Manuale (da OpenRouter) |
+| `openrouter-api-key.txt` | API key OpenRouter (LLM; gli embedding non la usano dal #5469) | ✅ Sì | Manuale (da OpenRouter) |
 | `initial-admin-password.txt` | Password admin iniziale | ✅ Sì | `init-secrets.sh` |
 | `n8n-encryption-key.txt` | Chiave crittografia n8n | ✅ Sì | `init-secrets.sh` |
 | `n8n-basic-auth-password.txt` | Password n8n UI | ✅ Sì | `init-secrets.sh` |
@@ -1005,9 +1009,11 @@ REDIS_URL=redis.prod.internal:6379
 QDRANT_URL=https://meepleai-prod.cloud.qdrant.io
 
 # AI Services
-EMBEDDING_PROVIDER=ollama
+Embedding__Provider=External
+Embedding__LocalServiceUrl=http://embedding-service:8000
+Embedding__Model=intfloat/multilingual-e5-base
+Embedding__Dimensions=768
 OLLAMA_URL=http://ollama.prod.internal:11434
-EMBEDDING_MODEL=nomic-embed-text
 OPENROUTER_API_KEY_FILE=/run/secrets/openrouter-api-key
 
 # Application

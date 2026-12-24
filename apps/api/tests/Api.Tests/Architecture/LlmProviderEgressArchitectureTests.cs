@@ -27,9 +27,9 @@ namespace Api.Tests.Architecture;
 /// </para>
 /// <para>
 /// #5469 aggiunge una quarta regola: chi crea il client HTTP nominato di un provider
-/// (<c>CreateClient("OpenRouter")</c>) ha la base URL e la chiave del provider, e può mandargli testo a un endpoint che
-/// le regole sopra non conoscono. Così <c>OpenRouterEmbeddingProvider</c> mandava i chunk dei PDF e le domande degli
-/// utenti a <c>embeddings</c>, senza rimozione dei dati personali, e nessuna regola lo vedeva.
+/// (<c>CreateClient("OpenRouter")</c>) ha la base URL del provider, e la chiave ce la mette lui. Così può mandargli testo
+/// a un endpoint che le regole sopra non conoscono: <c>OpenRouterEmbeddingProvider</c> mandava i chunk dei PDF e le
+/// domande degli utenti a <c>embeddings</c>, senza rimozione dei dati personali, e nessuna regola lo vedeva.
 /// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
@@ -104,10 +104,19 @@ public sealed class LlmProviderEgressArchitectureTests
                 "GET /llm/providers elenca i nomi dei provider, nessuna generazione",
         };
 
-    /// <summary>La creazione dei client HTTP nominati dei provider, registrati in <c>InfrastructureServiceExtensions</c>.</summary>
+    /// <summary>
+    /// La creazione dei client HTTP nominati dei provider. «OpenRouter» è registrato in
+    /// <c>InfrastructureServiceExtensions</c> con la base URL; «DeepSeek» prende le opzioni di default, e la base URL la
+    /// mette <c>DeepSeekLlmClient</c>; «HuggingFace» non è più registrato dal #5469, e resta qui perché un file che lo
+    /// rimettesse lo creerebbe con questo nome.
+    /// </summary>
     /// <remarks>
-    /// Il gate cerca il nome scritto per esteso. Un nome passato con una costante (<c>CreateClient(ClientName)</c>) gli
-    /// sfugge: è un limite dichiarato, come quello delle altre regole sugli host scritti per esteso.
+    /// Il gate cerca il nome scritto per esteso, con il testo esatto. Gli sfuggono, ed è un limite dichiarato come
+    /// quello delle altre regole sugli host scritti per esteso: un nome passato con una costante
+    /// (<c>CreateClient(ClientName)</c>), un argomento con nome (<c>CreateClient(name: "OpenRouter")</c>), e un client
+    /// tipizzato registrato col nome del provider (<c>AddHttpClient&lt;IFoo, Foo&gt;("OpenRouter")</c>), che riceve la base
+    /// URL senza chiamare <c>CreateClient</c>. Quest'ultimo lo obbliga a una decisione solo
+    /// <c>EgressHttpClientPinArchitectureTests</c>, come scelta SSRF.
     /// </remarks>
     private static readonly string[] NamedProviderClients =
     [

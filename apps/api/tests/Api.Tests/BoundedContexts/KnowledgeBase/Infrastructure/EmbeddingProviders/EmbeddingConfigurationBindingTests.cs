@@ -32,9 +32,20 @@ public sealed class EmbeddingConfigurationBindingTests
 
     private static readonly string[] Keys = [ProviderKey, FallbackKey];
 
+    /// <summary>
+    /// Un'assegnazione di <c>Embedding__Provider</c> o <c>Embedding__FallbackProvider</c> in un file compose o env, con un
+    /// valore letterale o con il default di <c>${VAR:-valore}</c>. La chiave si cerca senza distinguere le maiuscole,
+    /// perché .NET la lega così.
+    /// </summary>
     private static readonly Regex ProviderVariable = new(
-        @"Embedding__(?<key>FallbackProvider|Provider)\s*[:=]\s*[""']?(?<value>[A-Za-z0-9]+)",
-        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture,
+        @"Embedding__(?<key>FallbackProvider|Provider)\s*[:=]\s*[""']?(\$\{[A-Za-z0-9_]+:?-)?(?<value>[A-Za-z0-9]+)",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>Ogni menzione delle due chiavi, anche quelle che <see cref="ProviderVariable"/> non sa leggere.</summary>
+    private static readonly Regex ProviderMention = new(
+        @"Embedding__(FallbackProvider|Provider)\b",
+        RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(1));
 
     /// <summary>I provider tolti da #5469, per nome e per il numero che avevano prima.</summary>
@@ -137,8 +148,14 @@ public sealed class EmbeddingConfigurationBindingTests
     /// <summary>
     /// Ogni provider scritto nei file di configurazione del repository fa partire l'host: <c>appsettings*.json</c> sopra
     /// <c>appsettings.json</c>, e le variabili <c>Embedding__Provider</c> ed <c>Embedding__FallbackProvider</c> dei file
-    /// compose e degli env di <c>infra/</c>.
+    /// compose di <c>infra/</c>, sottocartelle comprese, e degli env di <c>infra/env</c>. Ogni menzione delle due chiavi
+    /// deve essere un valore che il test sa provare, un letterale o il default di <c>${VAR:-valore}</c>: una che non sa
+    /// leggere lo fa fallire, invece di essere saltata.
     /// </summary>
+    /// <remarks>
+    /// Legge l'albero di lavoro, quindi anche i file che git ignora, come gli <c>infra/env/*.env</c> locali: su una
+    /// macchina di sviluppo può essere rosso per un file che la CI non ha.
+    /// </remarks>
     [Fact]
     public async Task EveryProviderInTheRepositoryConfiguration_Starts()
     {
@@ -160,11 +177,16 @@ public sealed class EmbeddingConfigurationBindingTests
             settingsFiles++;
         }
 
-        var infraFiles = Directory.EnumerateFiles(Path.Combine(root, "infra"), "compose*.yml")
+        var infraFiles = Directory.EnumerateFiles(Path.Combine(root, "infra"), "*compose*.yml", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(Path.Combine(root, "infra", "env")));
         foreach (var file in infraFiles)
         {
-            foreach (Match match in ProviderVariable.Matches(File.ReadAllText(file)))
+            var text = File.ReadAllText(file);
+            var matches = ProviderVariable.Matches(text);
+            ProviderMention.Count(text).Should().Be(matches.Count,
+                $"{Path.GetFileName(file)}: every Embedding__Provider and Embedding__FallbackProvider must be a value this "
+                + "test can start a host with, a literal or the default of ${VAR:-value}");
+            foreach (Match match in matches)
             {
                 var key = EmbeddingConfiguration.SectionName + ":" + match.Groups["key"].Value;
                 var value = match.Groups["value"].Value;

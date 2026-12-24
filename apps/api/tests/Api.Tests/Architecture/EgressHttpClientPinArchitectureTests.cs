@@ -117,7 +117,10 @@ public sealed class EgressHttpClientPinArchitectureTests
 
     /// <summary>
     /// #5469: keeps both buckets honest. An entry whose registration is gone would classify, unseen, a future client
-    /// that reuses the name: the HuggingFace exemption outlived the provider it was written for.
+    /// that reuses the name; before #5469 nothing checked it. Limit of <c>ScanRegistrations</c>: it reads a literal or a
+    /// <c>Type.Constant</c> name, and files a client registered with a bare constant or <c>nameof</c> under
+    /// <c>(default)</c>, which is Exempt. Such a client escapes <see cref="EveryHttpClientRegistration_IsClassified"/>, and
+    /// this fact would report its own entry as stale.
     /// </summary>
     [Fact]
     public void EveryClassifiedName_IsStillRegistered()
@@ -134,9 +137,10 @@ public sealed class EgressHttpClientPinArchitectureTests
     }
 
     /// <summary>
-    /// #5469: the admin panel lists a circuit for every name <see cref="CircuitBreakerRegistrationService"/> registers,
-    /// and each circuit is the policy of an HTTP client of the same name. A name without a client is a row that never
-    /// moves: the HuggingFace one outlived its client.
+    /// #5469: the admin panel lists a circuit for every name <see cref="CircuitBreakerRegistrationService"/> registers. A
+    /// name with no HTTP client of the same name is a row for a service the API does not call. This fact checks only
+    /// that the client exists, not that it carries a circuit-breaker policy: among these names only OpenRouter and BggApi
+    /// do, and the other rows stay closed whatever happens to their service.
     /// </summary>
     [Fact]
     public async Task EveryCircuitRegisteredAtStartup_IsAnHttpClient()

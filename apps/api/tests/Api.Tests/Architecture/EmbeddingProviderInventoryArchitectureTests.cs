@@ -15,7 +15,8 @@ namespace Api.Tests.Architecture;
 /// </summary>
 /// <remarks>
 /// Prima di #5469 c'erano <c>OpenRouterEmbeddingProvider</c>, che mandava i chunk dei PDF e le domande degli utenti a
-/// OpenRouter senza rimozione dei dati personali, e <c>HuggingFaceEmbeddingProvider</c>, che non era mai stato eseguito.
+/// OpenRouter senza rimozione dei dati personali, e <c>HuggingFaceEmbeddingProvider</c>, che non aveva mai funzionato:
+/// costruiva la richiesta con un URL vuoto, e <c>HttpClient</c> la rifiutava prima di spedirla.
 /// Un provider gestito, in futuro, sarà un provider nuovo, con la sua decisione: va aggiunto qui insieme alla rimozione
 /// dei dati e al registro dei costi, non a loro posto.
 /// </remarks>

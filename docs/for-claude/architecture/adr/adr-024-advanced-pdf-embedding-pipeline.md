@@ -9,7 +9,8 @@
 > **Amendment 2026-12-24 — embeddings stay inside the network (issue #5469).** The external embedding providers of
 > Phase 2 are removed: `OpenRouterEmbeddingProvider` (`OpenRouterLarge`, `OpenRouterSmall`) sent the PDF chunks and the
 > users' questions to OpenRouter without redacting personal data and without the generation gateway's cost ledger, and
-> `HuggingFaceEmbeddingProvider` (`HuggingFaceBgeM3`) had never worked (it posted to an empty URL). The providers left
+> `HuggingFaceEmbeddingProvider` (`HuggingFaceBgeM3`) had never worked (it built its request with an empty URL, which
+> `HttpClient` rejected before sending). The providers left
 > are local: `OllamaNomic` (2), `OllamaMxbai` (3) and `External` (5, the `embedding-service` microservice), with their
 > numbers fixed. `Embedding:Provider` and `Embedding:FallbackProvider` are validated at startup (`ValidateOnStart`): an
 > environment that still names a removed provider, by name or by its old number, does not start. A managed provider in

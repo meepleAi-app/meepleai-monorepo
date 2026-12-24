@@ -4163,7 +4163,9 @@
         },
         "card": {
           "score": "{points} {dimension} to {player}, round {round}",
-          "resulting": "Total after confirming: {value}",
+          "resulting": "After confirming: {value}",
+          "cellAboutTo": "From {before} to {after} on confirming",
+          "cellWritten": "Set to {after}, replacing {before}",
           "advanceTurn": "Pass the turn to the next player",
           "confirm": "Confirm",
           "correct": "Correct",

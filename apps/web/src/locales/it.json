@@ -4240,7 +4240,9 @@
         },
         "card": {
           "score": "{points} {dimension} a {player}, round {round}",
-          "resulting": "Totale dopo la conferma: {value}",
+          "resulting": "Dopo la conferma: {value}",
+          "cellAboutTo": "Da {before} a {after} alla conferma",
+          "cellWritten": "Scritto {after} al posto di {before}",
           "advanceTurn": "Passare il turno al giocatore successivo",
           "confirm": "Conferma",
           "correct": "Correggi",

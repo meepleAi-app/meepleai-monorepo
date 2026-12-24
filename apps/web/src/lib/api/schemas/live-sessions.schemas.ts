@@ -388,6 +388,17 @@ export const RecordScoreRequestSchema = z.object({
 
 export type RecordScoreRequest = z.infer<typeof RecordScoreRequestSchema>;
 
+/**
+ * The answer to a score write (#4728): the value written and the one it replaced, `null` when the
+ * cell was empty. A cell that held 0 answers 0. The backend writes both fields on every answer.
+ */
+export const LiveSessionScoreWriteSchema = z.object({
+  value: z.number().int(),
+  previousValue: z.number().int().nullable(),
+});
+
+export type LiveSessionScoreWrite = z.infer<typeof LiveSessionScoreWriteSchema>;
+
 export const ConfigurePhasesRequestSchema = z.object({
   phaseNames: z.array(z.string()),
 });

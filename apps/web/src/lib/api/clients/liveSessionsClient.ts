@@ -45,6 +45,8 @@ import {
   type UpdateTurnOrderRequest,
   type CreateTeamRequest,
   type RecordScoreRequest,
+  LiveSessionScoreWriteSchema,
+  type LiveSessionScoreWrite,
   type ConfigurePhasesRequest,
   type UpdateNotesRequest,
   LiveSessionDiaryEntryDtoSchema,
@@ -184,11 +186,20 @@ export interface LiveSessionsClient {
 
   // ========== Scoring ==========
 
-  /** Record a new score entry */
-  recordScore(sessionId: string, request: RecordScoreRequest): Promise<void>;
+  /**
+   * Record a new score entry. Answers the value written and the one it replaced (#4728), or `null`
+   * when a backend from before #5590 answers 204.
+   */
+  recordScore(
+    sessionId: string,
+    request: RecordScoreRequest
+  ): Promise<LiveSessionScoreWrite | null>;
 
-  /** Edit an existing score entry */
-  editScore(sessionId: string, request: RecordScoreRequest): Promise<void>;
+  /**
+   * Edit an existing score entry. Answers as {@link recordScore}: the backend replaces the cell
+   * either way.
+   */
+  editScore(sessionId: string, request: RecordScoreRequest): Promise<LiveSessionScoreWrite | null>;
 
   // ========== Turns & Phases ==========
 
@@ -519,11 +530,23 @@ export function createLiveSessionsClient({
     // ========== Scoring ==========
 
     async recordScore(sessionId, request) {
-      await httpClient.post(`${BASE}/${encodeURIComponent(sessionId)}/scores`, request);
+      // On a 204 the HTTP client returns `undefined`: a backend from before #5590 saved the score
+      // and said nothing about what it replaced.
+      const written: LiveSessionScoreWrite | undefined = await httpClient.post(
+        `${BASE}/${encodeURIComponent(sessionId)}/scores`,
+        request,
+        LiveSessionScoreWriteSchema
+      );
+      return written ?? null;
     },
 
     async editScore(sessionId, request) {
-      await httpClient.put(`${BASE}/${encodeURIComponent(sessionId)}/scores`, request);
+      const written: LiveSessionScoreWrite | undefined = await httpClient.put(
+        `${BASE}/${encodeURIComponent(sessionId)}/scores`,
+        request,
+        LiveSessionScoreWriteSchema
+      );
+      return written ?? null;
     },
 
     async updateGameState(sessionId, state) {

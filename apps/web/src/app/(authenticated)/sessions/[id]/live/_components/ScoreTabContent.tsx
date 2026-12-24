@@ -4,7 +4,8 @@
  * An editor player × dimension × round: the players are those who score (active, not spectators),
  * the dimensions are the ones the wizard configured (`ScoringConfig`), and the round is the derived
  * round of the game (D6), which the host can change. The host writes a cell on blur or Enter; the
- * others read. The totals are the backend's (`totalScore`, recalculated on every write).
+ * others read. The totals are the backend's (`totalScore`, recalculated on every write). A write
+ * replaces the cell, and when it replaced a value the host is told which one (#4728).
  *
  * Before #4156 the tab read a polymorphic `scoringType` that nothing ever set — it stayed on
  * "Caricamento punteggi…" — and wrote to `/game-sessions/{id}/scores-polymorphic` with the id of a
@@ -45,6 +46,8 @@ interface Cell {
   readonly dimension: string;
   readonly unit?: string;
   readonly current?: number;
+  /** How the cell is named to the host: «punti di Marco, round 2». */
+  readonly label: string;
 }
 
 function cellKey(playerId: string, round: number, dimension: string): string {
@@ -106,7 +109,7 @@ export function ScoreTabContent({
       }
       queueRef.current = queueRef.current.then(async () => {
         try {
-          await mutateAsync({
+          const written = await mutateAsync({
             request: {
               playerId: cell.playerId,
               round: cell.round,
@@ -116,6 +119,24 @@ export function ScoreTabContent({
             },
             correction: cell.current !== undefined,
           });
+          // #4728: say what the write replaced, with the backend's value: the cell on screen can be
+          // stale, if someone else wrote it meanwhile. Nothing to say for an empty cell, for a value
+          // rewritten as it was, or for a backend from before #5590 (no answer). Not tied to the tab
+          // being mounted, unlike the errors below: what it says stays true either way.
+          if (
+            written !== null &&
+            written.previousValue !== null &&
+            written.previousValue !== written.value
+          ) {
+            toast.success(
+              t('pages.sessionLive.scoring.rounds.replaced', {
+                cell: cell.label,
+                after: written.value,
+                before: written.previousValue,
+              }),
+              { id: `round-score-replaced:${key}` }
+            );
+          }
         } catch (err) {
           if (isMountedRef.current) {
             // #4844: a 409 says why — the game is not started or over (there «riprova» would be a lie:
@@ -256,6 +277,7 @@ export function ScoreTabContent({
                             dimension,
                             unit: units[dimension],
                             current,
+                            label,
                           })
                         }
                         onKeyDown={event => {

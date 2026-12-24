@@ -3852,7 +3852,8 @@
           "noPlayers": "Nessun giocatore segna punti in questa partita.",
           "cellAriaTemplate": "{dimension} di {player}, round {round}",
           "saveError": "Punteggio non salvato: riprova.",
-          "notAnInteger": "Il punteggio deve essere un numero intero."
+          "notAnInteger": "Il punteggio deve essere un numero intero.",
+          "replaced": "{cell}: scritto {after} al posto di {before}"
         }
       },
       "actionLog": {

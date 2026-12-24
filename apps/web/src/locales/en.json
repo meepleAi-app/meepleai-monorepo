@@ -3775,7 +3775,8 @@
           "noPlayers": "No player is scoring in this game.",
           "cellAriaTemplate": "{dimension} for {player}, round {round}",
           "saveError": "Score not saved: try again.",
-          "notAnInteger": "The score must be a whole number."
+          "notAnInteger": "The score must be a whole number.",
+          "replaced": "{cell}: set to {after}, replacing {before}"
         }
       },
       "actionLog": {

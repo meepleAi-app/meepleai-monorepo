@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Entities;
 using MediatR;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.Session;
@@ -23,5 +24,5 @@ public sealed record ConfirmScoreProposalCommand(
     int? ExpectedCurrentValue = null) : IRequest
 {
     /// <summary>Il codice del conflitto quando la cella non ha più il valore atteso.</summary>
-    public const string ScoreChangedCode = "score_changed";
+    public const string ScoreChangedCode = LiveGameSession.ScoreChangedErrorCode;
 }

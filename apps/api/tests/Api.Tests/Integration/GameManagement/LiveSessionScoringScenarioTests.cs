@@ -148,7 +148,69 @@ public sealed class LiveSessionScoringScenarioTests
         (await ReadWriteAsync(third)).Should().Be((15, (int?)12));
     }
 
+    // #4728 fetta 3: «Annulla» rimanda la cella com'era prima della scrittura. Chi annulla dichiara il
+    // valore che ha scritto e quello che ha sostituito, cioè i due numeri della risposta della scrittura.
+    [Fact(DisplayName = "#4728: annullare la prima scrittura di una cella la svuota, anche nel database")]
+    public async Task UndoTheFirstWriteOfACell_EmptiesIt()
+    {
+        var game = await StartWizardGameAsync();
+        (await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 10)).EnsureSuccessStatusCode();
+        (await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 2, value: 4)).EnsureSuccessStatusCode();
+
+        var undo = await UndoAsync(game, game.MarcoId, round: 1, writtenValue: 10, previousValue: null);
+
+        undo.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ReadPlayersAsync(game))["Marco"].Total.Should().Be(4, "only the round-2 cell is left");
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var rounds = await db.LiveRoundScores.AsNoTracking()
+            .Where(s => s.LiveGameSessionId == game.SessionId)
+            .Select(s => s.Round)
+            .ToListAsync(TestCancellationToken);
+        rounds.Should().Equal(2);
+    }
+
+    [Fact(DisplayName = "#4728: annullare una correzione rimette il valore che c'era")]
+    public async Task UndoACorrection_PutsBackTheValueItReplaced()
+    {
+        var game = await StartWizardGameAsync();
+        (await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 10)).EnsureSuccessStatusCode();
+        var correction = await RecordAsync(game, HttpMethod.Put, game.MarcoId, round: 1, value: 12);
+        var (written, previous) = await ReadWriteAsync(correction);
+
+        var undo = await UndoAsync(game, game.MarcoId, round: 1, written, previous);
+
+        undo.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ReadPlayersAsync(game))["Marco"].Total.Should().Be(10);
+    }
+
+    [Fact(DisplayName = "#4728: un annullamento dopo un'altra scrittura della cella è rifiutato, e la cella resta")]
+    public async Task UndoAfterAnotherWriteOfTheCell_IsRefusedWithScoreChanged()
+    {
+        var game = await StartWizardGameAsync();
+        (await RecordAsync(game, HttpMethod.Post, game.MarcoId, round: 1, value: 10)).EnsureSuccessStatusCode();
+        // Un altro dispositivo corregge la cella prima che chi l'ha scritta prema «Annulla».
+        (await RecordAsync(game, HttpMethod.Put, game.MarcoId, round: 1, value: 15)).EnsureSuccessStatusCode();
+
+        var undo = await UndoAsync(game, game.MarcoId, round: 1, writtenValue: 10, previousValue: null);
+
+        undo.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using (var json = JsonDocument.Parse(await undo.Content.ReadAsStringAsync(TestCancellationToken)))
+        {
+            json.RootElement.GetProperty("error").GetString().Should().Be("score_changed");
+        }
+        (await ReadPlayersAsync(game))["Marco"].Total.Should().Be(15, "the later write stays");
+    }
+
     // ─── Aiuti ──────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>«Annulla» di una scrittura: il valore scritto e quello sostituito, come li ha dati la risposta.</summary>
+    private static Task<HttpResponseMessage> UndoAsync(
+        WizardGame game, Guid playerId, int round, int writtenValue, int? previousValue)
+        => game.Client.PostAsync(
+            $"/api/v1/live-sessions/{game.SessionId}/scores/undo",
+            JsonContent.Create(new { playerId, round, dimension = Dimension, writtenValue, previousValue }),
+            TestCancellationToken);
 
     /// <summary>
     /// Il corpo di una scrittura: il valore scritto e quello sostituito. <c>previousValue</c> c'è sempre,

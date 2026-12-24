@@ -10,6 +10,7 @@ namespace Api.BoundedContexts.GameManagement.Application.EventHandlers;
 /// </summary>
 internal sealed class LiveSessionStreamForwarder :
     INotificationHandler<LiveSessionScoreRecordedEvent>,
+    INotificationHandler<LiveSessionScoreRemovedEvent>,
     INotificationHandler<LiveSessionTurnAdvancedEvent>,
     INotificationHandler<LiveSessionPhaseAdvancedEvent>,
     INotificationHandler<LiveSessionPlayerAddedEvent>,
@@ -29,6 +30,22 @@ internal sealed class LiveSessionStreamForwarder :
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    // #4728: an undo that empties a cell has no value to send. Its own type, because `useSessionSync`
+    // discards a `session:score` without a numeric value as malformed.
+    public Task Handle(LiveSessionScoreRemovedEvent notification, CancellationToken cancellationToken)
+    {
+        _logger.LogDebug("Broadcasting session:score-removed for session {SessionId}", notification.SessionId);
+        return _gateway.BroadcastAsync(
+            notification.SessionId,
+            new LiveSessionStreamEvent("session:score-removed", new
+            {
+                notification.PlayerId,
+                notification.Round,
+                notification.Dimension
+            }),
+            cancellationToken);
     }
 
     public Task Handle(LiveSessionScoreRecordedEvent notification, CancellationToken cancellationToken)

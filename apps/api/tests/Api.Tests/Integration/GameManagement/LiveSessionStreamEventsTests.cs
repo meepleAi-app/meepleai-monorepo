@@ -92,6 +92,25 @@ public sealed class LiveSessionStreamEventsTests
         data.GetProperty("value").GetInt32().Should().Be(7);
     }
 
+    [Fact(DisplayName = "#4728: annullare la prima scrittura di una cella arriva come session:score-removed, senza value")]
+    public async Task UndoingTheFirstWriteOfACell_ArrivesAsSessionScoreRemoved()
+    {
+        var game = await StartGameAsync(withGame: false);
+        await using var stream = await OpenStreamAsync(game);
+        await WaitForSubscriberAsync(game.SessionId);
+        await SendAsync(new RecordLiveSessionScoreCommand(game.SessionId, game.MarcoId, 2, "points", 7));
+        (await ReadEventAsync(stream.Reader, "session:score")).GetProperty("value").GetInt32().Should().Be(7);
+
+        await SendAsync(new UndoLiveSessionScoreCommand(
+            game.SessionId, game.MarcoId, Round: 2, Dimension: "points", WrittenValue: 7, PreviousValue: null));
+
+        var data = await ReadEventAsync(stream.Reader, "session:score-removed");
+        data.GetProperty("playerId").GetGuid().Should().Be(game.MarcoId);
+        data.GetProperty("round").GetInt32().Should().Be(2);
+        data.GetProperty("dimension").GetString().Should().Be("points");
+        data.TryGetProperty("value", out _).Should().BeFalse("an emptied cell has no value");
+    }
+
     [Fact(DisplayName = "#4114: senza companion il punteggio della sessione arriva lo stesso")]
     public async Task WithoutACompanion_TheSessionsOwnScore_StillArrives()
     {

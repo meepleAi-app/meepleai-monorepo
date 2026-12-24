@@ -94,6 +94,23 @@ describe('qaStreamKnownErrorMessage (#4332)', () => {
   });
 });
 
+// #5470: l'override d'emergenza force-ollama-only rifiuta le chiamate a un modello esterno con questo codice.
+// Il testo del backend è inglese e nomina il provider: l'utente riceve una frase sua.
+describe('AI_LOCAL_ONLY (#5470)', () => {
+  const sentence =
+    'Il servizio AI funziona in modalità ridotta e non può rispondere a questa richiesta. Riprova più tardi.';
+
+  it('gives an Italian sentence instead of the text of the backend', () => {
+    expect(qaStreamKnownErrorMessage('AI_LOCAL_ONLY')).toBe(sentence);
+    expect(
+      qaStreamErrorMessage(
+        'AI_LOCAL_ONLY',
+        'The emergency override force-ollama-only is active: model deepseek-flash is served by DeepSeek, which is not local.'
+      )
+    ).toBe(sentence);
+  });
+});
+
 describe('CONTINUATION_INVALID (#4389)', () => {
   // Il backend rifiuta così un gettone falso, scaduto, già usato o di un altro utente, senza
   // chiamare il modello: quella risposta non si può più continuare, la si può solo richiedere.

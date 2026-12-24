@@ -19,6 +19,7 @@ using Moq;
 using Xunit;
 using LlmUserContext = Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects.LlmUserContext;
 using RagStrategy = Api.BoundedContexts.KnowledgeBase.Domain.Enums.RagStrategy;
+using static Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.HybridLlmServiceMethodInventory;
 
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
 
@@ -71,12 +72,6 @@ public sealed class HybridLlmServicePiiRedactionTests
     private sealed record ReceivedCall(
         string Provider, string System, string User, bool WithoutReasoning = false);
 
-    /// <summary>Il tipo di <c>GenerateJsonAsync</c>: la risposta dei doppi lo riempie.</summary>
-    private sealed class JsonProbe
-    {
-        public string? Value { get; set; }
-    }
-
     public HybridLlmServicePiiRedactionTests()
     {
         // Come DeepSeekLlmClient: sa chiedere di non ragionare. As<T>() va prima di ogni .Object.
@@ -100,52 +95,9 @@ public sealed class HybridLlmServicePiiRedactionTests
     }
 
     /// <summary>
-    /// Ogni metodo pubblico del gateway, con il modo di chiamarlo: (gateway, modello, sistema, utente).
-    /// Il modello conta per i metodi che lo ricevono; gli altri seguono il selettore.
+    /// L'inventario dei metodi del gateway sta in <see cref="HybridLlmServiceMethodInventory"/>, condiviso con #5470.
     /// <see cref="EveryPublicMethodOfTheGateway_HasARowHere"/> fallisce se un metodo pubblico non ha la sua riga.
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, string, Task>> Paths =
-        new Dictionary<string, Func<HybridLlmService, string, string, string, Task>>(StringComparer.Ordinal)
-        {
-            ["GenerateCompletionAsync(String, String, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => sut.GenerateCompletionAsync(systemText, userText, RequestSource.Manual),
-            ["GenerateCompletionAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => sut.GenerateCompletionAsync(
-                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual),
-            ["GenerateCompletionStreamAsync(String, String, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => Drain(sut.GenerateCompletionStreamAsync(systemText, userText, RequestSource.Manual)),
-            ["GenerateCompletionStreamAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => Drain(sut.GenerateCompletionStreamAsync(
-                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual)),
-            [AnswerPath] =
-                (sut, model, systemText, userText) => sut.GenerateAnswerAsync(Answer(model, systemText, userText)),
-            [AnswerStreamPath] =
-                (sut, model, systemText, userText) => Drain(sut.GenerateAnswerStreamAsync(Answer(model, systemText, userText))),
-            ["ChatAsync(LlmChatRequest, CancellationToken)"] =
-                (sut, model, systemText, userText) => sut.ChatAsync(Chat(model, systemText, userText)),
-            ["GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(systemText, userText, RequestSource.Manual),
-            ["GenerateJsonAsync<T>(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
-                (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(
-                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual),
-            [WithModel] =
-                (sut, model, systemText, userText) => sut.GenerateCompletionWithModelAsync(model, systemText, userText, RequestSource.Manual),
-            [StreamWithModel] =
-                (sut, model, systemText, userText) => Drain(sut.GenerateCompletionStreamWithModelAsync(model, systemText, userText, RequestSource.Manual)),
-            [WithModelFallback] =
-                (sut, model, systemText, userText) => sut.GenerateCompletionWithModelFallbackAsync(model, systemText, userText, RequestSource.Manual),
-        };
-
-    private const string AnswerPath = "GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)";
-    private const string ChatPath = "ChatAsync(LlmChatRequest, CancellationToken)";
-    private const string RoutedPath = "GenerateCompletionAsync(String, String, RequestSource, CancellationToken)";
-    private const string RoutedStreamPath = "GenerateCompletionStreamAsync(String, String, RequestSource, CancellationToken)";
-    private const string RoutedJsonPath = "GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)";
-    private const string AnswerStreamPath = "GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)";
-    private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
-    private const string StreamWithModel = "GenerateCompletionStreamWithModelAsync(String, String, String, RequestSource, Nullable<Double>, Nullable<Int32>, CancellationToken)";
-    private const string WithModelFallback = "GenerateCompletionWithModelFallbackAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
-
     public static TheoryData<string> AllPaths() => new(Paths.Keys.Order(StringComparer.Ordinal));
 
     /// <summary>I metodi che fino a #5462 mandavano il testo così com'era.</summary>
@@ -315,7 +267,7 @@ public sealed class HybridLlmServicePiiRedactionTests
     /// del gateway hanno i loro test: il fallback con modello esplicito (<c>TheFallback_*</c>), il ritorno dalla riserva
     /// del degrado al modello instradato (<see cref="TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls"/>).
     /// La chiamata con la foto che ripiegava sul testo non c'è più da #5467. L'elenco non ha un controllo di
-    /// completezza come <see cref="Paths"/>: un salto nuovo va aggiunto a mano.
+    /// completezza come <see cref="HybridLlmServiceMethodInventory.Paths"/>: un salto nuovo va aggiunto a mano.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, Task>> Hops =
         new Dictionary<string, Func<HybridLlmService, string, string, Task>>(StringComparer.Ordinal)
@@ -493,7 +445,7 @@ public sealed class HybridLlmServicePiiRedactionTests
     }
 
     /// <summary>
-    /// Un metodo pubblico nuovo manda testo a un provider: senza una riga in <see cref="Paths"/> nessuna
+    /// Un metodo pubblico nuovo manda testo a un provider: senza una riga in <see cref="HybridLlmServiceMethodInventory.Paths"/> nessuna
     /// teoria qui sopra lo prova, ed è così che le varianti con modello esplicito erano rimaste scoperte.
     /// </summary>
     [Fact]
@@ -754,13 +706,6 @@ public sealed class HybridLlmServicePiiRedactionTests
     private List<string> TextsReceivedBy(string provider) =>
         _calls.Where(c => c.Provider == provider).SelectMany(c => new[] { c.System, c.User }).ToList();
 
-    private static LlmAnswerRequest Answer(string model, string systemText, string userText) =>
-        new(systemText, userText, model, FallbackModelId: null, Temperature: 0.3, MaxTokens: 500, ProfileVersionId: null, RequestSource.Manual);
-
-    private static LlmChatRequest Chat(string model, string systemText, string userText) =>
-        new([new LlmChatMessage(LlmChatRoles.System, systemText), new LlmChatMessage(LlmChatRoles.User, userText)],
-            Tools: [], model, FallbackModelId: null, Temperature: 0.3, MaxTokens: 500, ProfileVersionId: null, RequestSource.Manual);
-
     private static LlmCompletionResult Success(string provider, string model) =>
         LlmCompletionResult.CreateSuccess(
             """{"value":"ok"}""",
@@ -784,22 +729,4 @@ public sealed class HybridLlmServicePiiRedactionTests
         await Task.Yield();
         yield break;
     }
-
-    private static async Task Drain(IAsyncEnumerable<StreamChunk> stream)
-    {
-        await foreach (var _ in stream)
-        {
-        }
-    }
-
-    /// <summary>Nome, parametri generici e tipi dei parametri: un overload non generico non prende la riga di quello generico.</summary>
-    private static string Signature(MethodInfo method) =>
-        method.Name
-        + (method.IsGenericMethodDefinition ? $"<{string.Join(", ", method.GetGenericArguments().Select(a => a.Name))}>" : "")
-        + $"({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType)))})";
-
-    private static string TypeName(Type type) =>
-        type.IsGenericType
-            ? $"{type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)]}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>"
-            : type.Name;
 }

@@ -15,6 +15,7 @@ import {
   PaginatedQueueSchema,
   QueueStatusSchema,
   ActiveOverrideSchema,
+  EmergencyOverrideResultSchema,
   DatabaseMetricsSchema,
   TableSizeSchema,
   CacheMetricsSchema,
@@ -26,6 +27,7 @@ import {
   type PaginatedQueue,
   type QueueStatus,
   type ActiveOverride,
+  type EmergencyOverrideResult,
   type DatabaseMetrics,
   type TableSize,
   type CacheMetrics,
@@ -76,8 +78,12 @@ export function createAdminSystemClient(http: HttpClient) {
       reason: string;
       durationMinutes?: number;
       targetProvider?: string;
-    }): Promise<void> {
-      await http.post('/api/v1/admin/llm/emergency/activate', params);
+    }): Promise<EmergencyOverrideResult> {
+      return http.post(
+        '/api/v1/admin/llm/emergency/activate',
+        params,
+        EmergencyOverrideResultSchema
+      );
     },
 
     async deactivateEmergencyOverride(action: string): Promise<void> {

@@ -29,7 +29,8 @@ const OVERRIDE_ACTIONS = [
   {
     value: 'force-ollama-only',
     label: 'Force Ollama Only',
-    description: 'Route all LLM requests through local Ollama',
+    description:
+      'Block every cloud provider: only local Ollama answers, and without it AI features stop',
   },
   {
     value: 'reset-circuit-breaker',
@@ -82,13 +83,17 @@ export function EmergencyTab() {
     if (!reason.trim()) return;
     setActivating(true);
     try {
-      await api.admin.activateEmergencyOverride({
+      const result = await api.admin.activateEmergencyOverride({
         action,
         reason: reason.trim(),
         durationMinutes: duration,
         targetProvider: targetProvider.trim() || undefined,
       });
-      toast({ title: `Emergency override activated: ${action}` });
+      // #5470: l'avviso del backend (per esempio Ollama spento con force-ollama-only) va a chi attiva.
+      toast({
+        title: `Emergency override activated: ${action}`,
+        ...(result.warning ? { description: result.warning } : {}),
+      });
       setReason('');
       setTargetProvider('');
       fetchOverrides();

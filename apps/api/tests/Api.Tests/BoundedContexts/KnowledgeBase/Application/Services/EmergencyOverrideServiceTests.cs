@@ -223,6 +223,27 @@ public sealed class EmergencyOverrideServiceTests : IDisposable
         result.Should().BeFalse();
     }
 
+    /// <summary>
+    /// #5470: con Redis giù l'esito «spento» resta in cache come una lettura riuscita. Il selettore e il gateway leggono
+    /// l'override più volte per richiesta: senza cache ogni lettura ritenterebbe Redis, e potrebbe aspettarne il timeout.
+    /// </summary>
+    [Fact]
+    public async Task IsOverrideActiveAsync_RedisThrows_CachesTheInactiveOutcome()
+    {
+        _dbMock
+            .Setup(d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
+            .ThrowsAsync(new RedisException("Connection refused"));
+
+        var first = await _sut.IsOverrideActiveAsync("force-ollama-only");
+        var second = await _sut.IsOverrideActiveAsync("force-ollama-only");
+
+        first.Should().BeFalse();
+        second.Should().BeFalse();
+        _dbMock.Verify(
+            d => d.KeyExistsAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()),
+            Times.Once);
+    }
+
     // ─── IsForceOllamaOnlyAsync ─────────────────────────────────────────────
 
     [Fact]

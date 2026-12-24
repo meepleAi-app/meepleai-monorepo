@@ -137,6 +137,17 @@ export const ActiveOverrideSchema = z.object({
 });
 export type ActiveOverride = z.infer<typeof ActiveOverrideSchema>;
 
+/**
+ * #5470: la risposta dell'attivazione. `warning` c'è quando l'override, con la configurazione del
+ * server, ferma ogni chiamata AI (Ollama spento con `force-ollama-only`).
+ */
+export const EmergencyOverrideResultSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  warning: z.string().nullish(),
+});
+export type EmergencyOverrideResult = z.infer<typeof EmergencyOverrideResultSchema>;
+
 // ========== Audit Log (Issue #3691) ==========
 
 export const AuditLogEntrySchema = z.object({

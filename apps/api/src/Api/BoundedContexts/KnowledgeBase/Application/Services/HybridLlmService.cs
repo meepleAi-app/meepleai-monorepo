@@ -144,6 +144,19 @@ internal class HybridLlmService : ILlmService
 
         while (client != null && attemptedProviders.Add(client.ProviderName))
         {
+            // #5470: il selettore non offre client esterni con l'override attivo, ma legge l'override in un altro
+            // momento (cache di 5 secondi): il gateway lo rilegge prima di ogni tentativo. Saltare non è un guasto.
+            if (await BlockedByOverrideAsync(client, cancellationToken).ConfigureAwait(false))
+            {
+                _logger.LogWarning(
+                    "Emergency override force-ollama-only active: skipping {Provider} ({Model})",
+                    client.ProviderName, decision.ModelId);
+                var afterSkip = await NextRoutedAttemptAsync(
+                    client, decision, routed, onReserve, attemptedProviders, cancellationToken).ConfigureAwait(false);
+                (client, decision, onReserve) = afterSkip;
+                continue;
+            }
+
             _logger.LogInformation(
                 "Generating completion via {Provider} ({Model}) - Reason: {Reason}",
                 client.ProviderName, decision.ModelId, decision.Reason);
@@ -222,38 +235,47 @@ internal class HybridLlmService : ILlmService
                 CompleteAdmission(admission, actualCost);
             }
 
-            // #4166: la riserva del degrado ha fallito. Si torna alla scelta dell'instradamento prima
-            // della catena di fallback: il degrado non deve rendere una risposta meno disponibile.
-            if (onReserve && !attemptedProviders.Contains(routed.Client.ProviderName))
-            {
-                _logger.LogWarning(
-                    "Budget degrade: the reserve model {Reserve} failed, falling back to {Model}",
-                    decision.ModelId, routed.Decision.ModelId);
-                onReserve = false;
-                (client, decision) = routed;
-                continue;
-            }
-
-            onReserve = false;
-
-            // Get next fallback
-            var nextSelection = await _providerSelector.GetNextFallbackAsync(client.ProviderName, attemptedProviders, cancellationToken)
-                .ConfigureAwait(false);
-            client = nextSelection.Client;
-            if (client != null)
-            {
-                decision = nextSelection.Decision;
-            }
-
-            if (client == null)
-            {
-                _logger.LogWarning(
-                    "No additional fallback providers available after failures: {Providers}",
-                    string.Join(", ", attemptedProviders));
-            }
+            var afterFailure = await NextRoutedAttemptAsync(
+                client, decision, routed, onReserve, attemptedProviders, cancellationToken).ConfigureAwait(false);
+            (client, decision, onReserve) = afterFailure;
         }
 
         return lastFailure ?? LlmCompletionResult.CreateFailure("Provider error: No providers available");
+    }
+
+    /// <summary>
+    /// Il tentativo dopo uno fallito, o saltato per l'override (#5470), del percorso instradato.
+    /// </summary>
+    private async Task<(ILlmClient? Client, LlmRoutingDecision Decision, bool OnReserve)> NextRoutedAttemptAsync(
+        ILlmClient client,
+        LlmRoutingDecision decision,
+        (ILlmClient Client, LlmRoutingDecision Decision) routed,
+        bool onReserve,
+        HashSet<string> attemptedProviders,
+        CancellationToken cancellationToken)
+    {
+        // #4166: la riserva del degrado ha fallito, o è stata saltata per l'override (#5470). Si torna alla scelta
+        // dell'instradamento prima della catena di fallback: il degrado non deve rendere una risposta meno disponibile.
+        if (onReserve && !attemptedProviders.Contains(routed.Client.ProviderName))
+        {
+            _logger.LogWarning(
+                "Budget degrade: the reserve model {Reserve} did not answer, falling back to {Model}",
+                decision.ModelId, routed.Decision.ModelId);
+            return (routed.Client, routed.Decision, false);
+        }
+
+        // Get next fallback
+        var nextSelection = await _providerSelector.GetNextFallbackAsync(client.ProviderName, attemptedProviders, cancellationToken)
+            .ConfigureAwait(false);
+        if (nextSelection.Client == null)
+        {
+            _logger.LogWarning(
+                "No additional fallback providers available after failures: {Providers}",
+                string.Join(", ", attemptedProviders));
+            return (null, decision, false);
+        }
+
+        return (nextSelection.Client, nextSelection.Decision, false);
     }
 
     /// <inheritdoc/>
@@ -303,10 +325,21 @@ internal class HybridLlmService : ILlmService
             .ConfigureAwait(false);
 
         var client = selection.Client;
-        if (client == null)
+        if (client == null && !await _providerSelector.IsLocalOnlyAsync(cancellationToken).ConfigureAwait(false))
         {
             _logger.LogError("No client found for streaming, falling back to first available");
             client = _clients[0];
+        }
+
+        // #5470: con l'override attivo il primo client non è una via d'uscita. Un client esterno lo ferma
+        // StreamRoutedAsync, a ogni tentativo.
+        if (client == null)
+        {
+            _logger.LogError(
+                "Streaming: emergency override force-ollama-only active and no local provider available");
+            yield return new StreamChunk(null, IsFinal: true,
+                ErrorCode: LlmAnswerErrorCodes.ProviderUnavailable, ErrorMessage: NoModelAnsweredMessage);
+            yield break;
         }
 
         var (degradedClient, degradedDecision) = await ApplyBudgetDegradeAsync(client, selection.Decision, source, cancellationToken)
@@ -350,6 +383,19 @@ internal class HybridLlmService : ILlmService
         RequestSource source,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // #5470: ogni tentativo in streaming instradato passa di qui (il primo, la riserva del degrado, la ripartenza
+        // sul modello instradato dopo una riserva senza risposta), quindi l'override si rilegge qui, prima di ammissione
+        // e chiamata. Lo streaming non ha un fallback suo: un client esterno chiude la risposta.
+        if (await BlockedByOverrideAsync(client, cancellationToken).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Streaming: emergency override force-ollama-only active, not calling {Provider} ({Model}), which is not local",
+                client.ProviderName, decision.ModelId);
+            yield return new StreamChunk(null, IsFinal: true,
+                ErrorCode: LlmAnswerErrorCodes.ProviderUnavailable, ErrorMessage: NoModelAnsweredMessage);
+            yield break;
+        }
+
         _logger.LogInformation(
             "Starting streaming completion via {Provider} ({Model}) - Reason: {Reason}",
             client.ProviderName, decision.ModelId, decision.Reason);
@@ -474,6 +520,14 @@ internal class HybridLlmService : ILlmService
             if (client is null)
             {
                 _logger.LogWarning("{Operation}: no provider supports model {Model}, trying the next model", operation, model);
+                continue;
+            }
+
+            if (await BlockedByOverrideAsync(client, ct).ConfigureAwait(false))
+            {
+                _logger.LogWarning(
+                    "{Operation}: emergency override force-ollama-only active, skipping model {Model} of {Provider}",
+                    operation, model, client.ProviderName);
                 continue;
             }
 
@@ -615,6 +669,14 @@ internal class HybridLlmService : ILlmService
             if (client is null)
             {
                 _logger.LogWarning("Answer stream: no provider supports model {Model}, trying the next model", model);
+                continue;
+            }
+
+            if (await BlockedByOverrideAsync(client, ct).ConfigureAwait(false))
+            {
+                _logger.LogWarning(
+                    "Answer stream: emergency override force-ollama-only active, skipping model {Model} of {Provider}",
+                    model, client.ProviderName);
                 continue;
             }
 
@@ -1025,6 +1087,33 @@ internal class HybridLlmService : ILlmService
     /// </summary>
     private bool RedactsFor(ILlmClient client) => _piiDetector != null && !client.IsLocal;
 
+    /// <summary>
+    /// #5470: se <paramref name="client"/> va tenuto lontano perché l'override d'emergenza <c>force-ollama-only</c>
+    /// è attivo. Il criterio è quello di <see cref="RedactsFor"/>: la proprietà del client, non un nome di provider.
+    /// L'override si legge solo per un client che non è locale.
+    /// </summary>
+    private async Task<bool> BlockedByOverrideAsync(ILlmClient client, CancellationToken ct) =>
+        !client.IsLocal && await _providerSelector.IsLocalOnlyAsync(ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// #5470: il rifiuto di una chiamata a modello esplicito verso un client che non è locale, con l'override
+    /// attivo. Non è un guasto del provider: niente ammissione al tetto, niente circuit breaker, niente registro.
+    /// </summary>
+    private static LlmCompletionResult LocalOnlyRefused(ILlmClient client, string model)
+    {
+        var failure = LlmCompletionResult.CreateFailure(LocalOnlyMessage(client, model));
+        return failure with
+        {
+            Metadata = new Dictionary<string, string>(failure.Metadata, StringComparer.Ordinal)
+            {
+                ["error_code"] = LlmAnswerErrorCodes.LocalOnly,
+            },
+        };
+    }
+
+    private static string LocalOnlyMessage(ILlmClient client, string model) =>
+        $"The emergency override force-ollama-only is active: model {model} is served by {client.ProviderName}, which is not local.";
+
     /// <summary>#5462: i prompt come partono verso <paramref name="client"/> (<see cref="RedactsFor"/>).</summary>
     private (string SystemPrompt, string UserPrompt) RedactFor(ILlmClient client, string systemPrompt, string userPrompt) =>
         RedactsFor(client)
@@ -1137,6 +1226,14 @@ internal class HybridLlmService : ILlmService
 
         var providerName = client.ProviderName;
 
+        if (await BlockedByOverrideAsync(client, ct).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Emergency override force-ollama-only active: refusing explicit model {Model} of {Provider}",
+                explicitModel, providerName);
+            return LocalOnlyRefused(client, explicitModel);
+        }
+
         // Check circuit breaker before attempting
         if (_circuitBreakerRegistry.GetState(providerName) == CircuitState.Open)
         {
@@ -1233,6 +1330,16 @@ internal class HybridLlmService : ILlmService
             yield break;
         }
 
+        if (await BlockedByOverrideAsync(client, ct).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Emergency override force-ollama-only active: refusing explicit model stream {Model} of {Provider}",
+                explicitModel, client.ProviderName);
+            yield return new StreamChunk(null, IsFinal: true,
+                ErrorCode: LlmAnswerErrorCodes.LocalOnly, ErrorMessage: LocalOnlyMessage(client, explicitModel));
+            yield break;
+        }
+
         if (_circuitBreakerRegistry.GetState(client.ProviderName) == CircuitState.Open)
         {
             _logger.LogWarning("Circuit breaker OPEN for {Provider}, skipping explicit model stream", client.ProviderName);
@@ -1303,7 +1410,16 @@ internal class HybridLlmService : ILlmService
             // known-broken provider (e.g. DeepSeek tripped by sustained 402s) would incur a wasted
             // live call on every section before falling back. Subsequent fallback hops are already
             // circuit-gated by GetNextFallbackAsync, so this is a harmless recheck for them.
-            if (_circuitBreakerRegistry.GetState(client.ProviderName) == CircuitState.Open)
+            // #5470: a client that is not local, with the override active, is skipped the same way, without a failure:
+            // the chain goes on to the local client.
+            if (await BlockedByOverrideAsync(client, ct).ConfigureAwait(false))
+            {
+                _logger.LogWarning(
+                    "Emergency override force-ollama-only active: skipping model {Model} of {Provider} and trying fallback",
+                    currentModel, client.ProviderName);
+                lastFailure ??= LocalOnlyRefused(client, currentModel);
+            }
+            else if (_circuitBreakerRegistry.GetState(client.ProviderName) == CircuitState.Open)
             {
                 _logger.LogWarning(
                     "Circuit breaker OPEN for {Provider}, skipping call and trying fallback", client.ProviderName);
@@ -1448,6 +1564,14 @@ internal class HybridLlmService : ILlmService
             _logger.LogWarning(
                 "Budget degrade: the reserve model {Reserve} has no available provider, keeping {Model}",
                 reserve, decision.ModelId);
+            return (client, decision);
+        }
+
+        if (await BlockedByOverrideAsync(reserveClient, cancellationToken).ConfigureAwait(false))
+        {
+            _logger.LogWarning(
+                "Budget degrade: the reserve model {Reserve} is served by {Provider}, which is not local, while the emergency override force-ollama-only is active: keeping {Model}",
+                reserve, reserveClient.ProviderName, decision.ModelId);
             return (client, decision);
         }
 

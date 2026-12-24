@@ -79,30 +79,29 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
         LlmRoutingDecision decision;
         ILlmClient? client;
 
+        // #5470: l'override vale per ogni decisione e per ogni ripiego, quindi si legge una volta, prima di tutto.
+        var localOnly = await IsLocalOnlyAsync(ct).ConfigureAwait(false);
+
         // Issue #5089: AutomatedTest requests must never consume free OpenRouter quota
         if (source == RequestSource.AutomatedTest)
         {
             var ollamaModelId = await GetDefaultModelForProviderAsync("Ollama", ct).ConfigureAwait(false);
             decision = LlmRoutingDecision.Ollama(ollamaModelId, "AutomatedTest source: always routed to Ollama (free quota bypass)");
-            client = GetClientWithCircuitBreaker("Ollama");
+            client = GetClientWithCircuitBreaker("Ollama", localOnly);
         }
         else
         {
             // Issue #3435: Strategy-based routing
             decision = _routingStrategy.SelectProvider(userContext, strategy);
 
-            // Issue #5476: Emergency override — force all traffic to Ollama
-            if (_emergencyOverrideService != null
-                && string.Equals(decision.ProviderName, "OpenRouter", StringComparison.Ordinal))
+            // Issue #5476, #5470: emergency override. Every decision for a client that is not local goes to Ollama:
+            // the criterion is the client's property, not a provider name, so DeepSeek is diverted too.
+            if (localOnly && GetClient(decision.ProviderName) is not { IsLocal: true })
             {
-                var forceOllama = await _emergencyOverrideService
-                    .IsForceOllamaOnlyAsync(ct).ConfigureAwait(false);
-                if (forceOllama)
-                {
-                    _logger.LogWarning("Emergency override active: force-ollama-only — rerouting from OpenRouter");
-                    var ollamaModelId = await GetDefaultModelForProviderAsync("Ollama", ct).ConfigureAwait(false);
-                    decision = LlmRoutingDecision.Ollama(ollamaModelId, "Emergency override: force-ollama-only active");
-                }
+                _logger.LogWarning(
+                    "Emergency override active: force-ollama-only — rerouting from {Provider}", decision.ProviderName);
+                var ollamaModelId = await GetDefaultModelForProviderAsync("Ollama", ct).ConfigureAwait(false);
+                decision = LlmRoutingDecision.Ollama(ollamaModelId, "Emergency override: force-ollama-only active");
             }
 
             // Issue #5089: Proactively skip OpenRouter when RPD quota is known-exhausted
@@ -121,7 +120,17 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
                 }
             }
 
-            client = GetClientWithCircuitBreaker(decision.ProviderName);
+            client = GetClientWithCircuitBreaker(decision.ProviderName, localOnly);
+        }
+
+        if (client == null && localOnly)
+        {
+            // #5470: il primo client non è una via d'uscita dall'override. Senza un client locale disponibile,
+            // la chiamata non parte.
+            _logger.LogError(
+                "Emergency override force-ollama-only active and no local provider is available: no provider selected");
+            return ProviderSelectionResult.NoProvider(
+                "Emergency override force-ollama-only active and no local provider available");
         }
 
         if (client == null)
@@ -171,13 +180,14 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
         CancellationToken ct = default)
     {
         var fallbackOrder = await BuildFallbackOrderAsync(ct).ConfigureAwait(false);
+        var localOnly = await IsLocalOnlyAsync(ct).ConfigureAwait(false); // #5470
 
         foreach (var providerName in fallbackOrder)
         {
             if (attemptedProviders.Contains(providerName))
                 continue;
 
-            var fallbackClient = GetClientWithCircuitBreaker(providerName);
+            var fallbackClient = GetClientWithCircuitBreaker(providerName, localOnly);
             if (fallbackClient != null)
             {
                 var modelId = await GetDefaultModelForProviderAsync(fallbackClient.ProviderName, ct)
@@ -245,13 +255,25 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
         }
     }
 
+    /// <inheritdoc/>
+    public async Task<bool> IsLocalOnlyAsync(CancellationToken ct = default) =>
+        _emergencyOverrideService != null
+        && await _emergencyOverrideService.IsForceOllamaOnlyAsync(ct).ConfigureAwait(false);
+
     /// <summary>
     /// Get LLM client with circuit breaker, health check, and enabled flag awareness.
+    /// #5470: with <paramref name="localOnly"/> (the emergency override force-ollama-only), neither the provider
+    /// asked for nor its replacement can be a client that is not local (<see cref="ILlmClient.IsLocal"/>).
     /// </summary>
-    private ILlmClient? GetClientWithCircuitBreaker(string providerName)
+    private ILlmClient? GetClientWithCircuitBreaker(string providerName, bool localOnly)
     {
         var client = GetClient(providerName);
         if (client == null) return null;
+
+        if (localOnly && !client.IsLocal)
+        {
+            return null;
+        }
 
         if (!IsProviderAvailable(client.ProviderName))
         {
@@ -269,7 +291,8 @@ internal sealed class LlmProviderSelector : ILlmProviderSelector
             foreach (var fallbackProviderName in fallbackOrder)
             {
                 var fallbackClient = GetClient(fallbackProviderName);
-                if (fallbackClient != null && IsProviderAvailable(fallbackClient.ProviderName))
+                if (fallbackClient != null && (!localOnly || fallbackClient.IsLocal)
+                    && IsProviderAvailable(fallbackClient.ProviderName))
                 {
                     _logger.LogInformation(
                         "Using fallback provider {Fallback} ({Order}) - primary {Primary} unavailable",

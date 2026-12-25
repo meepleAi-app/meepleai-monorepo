@@ -17,9 +17,12 @@
 
 import { Suspense } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { PlayersLibraryView } from './_components/PlayersLibraryView';
 
 export default function PlayersPage() {
+  useDocumentTitle('I tuoi compagni di gioco · MeepleAI');
   return (
     <Suspense>
       <PlayersLibraryView />

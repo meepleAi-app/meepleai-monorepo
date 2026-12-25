@@ -1,6 +1,7 @@
 'use client';
 
 import { HubLayout } from '@/components/layout/HubLayout';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 /**
  * #2158 (visual-smoke follow-up): the original MiniNavSlot config registered a
@@ -11,6 +12,7 @@ import { HubLayout } from '@/components/layout/HubLayout';
  * `/library`, `/library/[gameId]`, and `/discover`.
  */
 export default function ToolkitHubPage() {
+  useDocumentTitle('Toolkit · MeepleAI');
   return (
     <HubLayout searchPlaceholder="Cerca tool..." showViewToggle>
       <div className="flex flex-col items-center gap-3 py-16 px-4 text-center text-[var(--text-muted,#94a3b8)]">

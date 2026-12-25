@@ -12,6 +12,12 @@ import { Suspense, type ReactElement } from 'react';
 
 import { NewGameNightContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Nuova serata · MeepleAI',
+};
+
 export default function NewGameNightPage(): ReactElement {
   // The wizard reads `?step=` via useSearchParams; Next.js requires the
   // calling client tree to be wrapped in Suspense for the static prerender

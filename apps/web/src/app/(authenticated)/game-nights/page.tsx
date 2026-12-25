@@ -11,6 +11,12 @@ import { RequireRole } from '@/components/auth/RequireRole';
 
 import { GameNightsContent, GameNightsLoadingSkeleton } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Serate · MeepleAI',
+};
+
 export default function GameNightsPage() {
   return (
     <RequireRole allowedRoles={['User', 'Editor', 'Admin']}>

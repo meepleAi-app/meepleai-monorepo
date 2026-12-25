@@ -33,9 +33,12 @@
 
 import { Suspense } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { SessionLiveView } from './_components/SessionLiveView';
 
 export default function SessionLivePage() {
+  useDocumentTitle('Partita in corso · MeepleAI');
   return (
     <Suspense>
       <SessionLiveView />

@@ -1,6 +1,7 @@
 'use client';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/navigation/tabs';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 import { DataComparisonTab } from './components/DataComparisonTab';
 import { HistoryTab } from './components/HistoryTab';
@@ -8,6 +9,7 @@ import { SchemaComparisonTab } from './components/SchemaComparisonTab';
 import { TunnelStatusBanner } from './components/TunnelStatusBanner';
 
 export default function DatabaseSyncPage() {
+  useDocumentTitle('Sincronizzazione del database · MeepleAI');
   return (
     <div className="space-y-6">
       <div>

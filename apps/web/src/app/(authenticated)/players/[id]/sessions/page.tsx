@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/data-display/card';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api, type GameSessionDto } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -66,6 +67,7 @@ function LiveSessionLink({
 }
 
 export default function PlayerSessionsPage() {
+  useDocumentTitle('Partite del giocatore · MeepleAI');
   const params = useParams();
   const playerId = params?.id as string;
   const playerName = decodeURIComponent(playerId).replace(/-/g, ' ');

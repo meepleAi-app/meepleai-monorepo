@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/drawer';
 import type { EntityType } from '@/components/ui/entity-tokens';
 import { NotificationCard } from '@/components/ui/notification-card';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { NotificationDto, NotificationType } from '@/lib/api';
 import { logger } from '@/lib/logger';
 import { isSafeRelativeLink } from '@/lib/url-safety';
@@ -153,6 +154,7 @@ function formatRelative(iso: string): string {
 }
 
 export default function NotificationsPage() {
+  useDocumentTitle('Notifiche · MeepleAI');
   const notifications = useNotificationStore(selectNotifications);
   const isFetching = useNotificationStore(state => state.isFetching);
   const error = useNotificationStore(state => state.error);

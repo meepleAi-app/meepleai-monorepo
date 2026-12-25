@@ -22,6 +22,7 @@ const PlayHistory = dynamic(
 );
 import { GradientButton } from '@/components/ui/buttons/GradientButton';
 import { MobileHeader } from '@/components/ui/navigation/MobileHeader';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 
 /**
@@ -95,6 +96,7 @@ function PlayRecordsContent() {
 }
 
 export default function PlayRecordsPage() {
+  useDocumentTitle('Partite giocate · MeepleAI');
   return (
     <Suspense fallback={<div className="min-h-full bg-[var(--bg)]" />}>
       <PlayRecordsContent />

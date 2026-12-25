@@ -22,8 +22,10 @@ import { useRouter } from 'next/navigation';
 
 import { VerificationSuccess } from '@/components/auth/VerificationSuccess';
 import { AuthLayout } from '@/components/layouts';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function VerificationSuccessPage() {
+  useDocumentTitle('Email verificata · MeepleAI');
   return (
     <Suspense
       fallback={

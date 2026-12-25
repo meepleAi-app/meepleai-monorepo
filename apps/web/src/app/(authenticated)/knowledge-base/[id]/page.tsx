@@ -22,9 +22,11 @@ import {
   useKbDocument,
   useSearchKbChunks,
 } from '@/hooks/queries/use-kb-detail';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useRecentsStore } from '@/stores/use-recents';
 
 export default function KnowledgeBaseDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  useDocumentTitle('Documento della knowledge base · MeepleAI');
   const { id: documentId } = use(params);
 
   const documentQuery = useKbDocument(documentId);

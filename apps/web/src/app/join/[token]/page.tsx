@@ -24,6 +24,12 @@ import { use, Suspense } from 'react';
 
 import { GuestJoinView } from './GuestJoinView';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Unisciti alla partita · MeepleAI',
+};
+
 interface GuestJoinPageProps {
   params: Promise<{ token: string }>;
 }

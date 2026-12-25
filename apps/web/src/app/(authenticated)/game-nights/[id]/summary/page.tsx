@@ -13,9 +13,12 @@
 
 import { use } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { NightSummaryClientView } from './_components/NightSummaryClientView';
 
 export default function GameNightSummaryPage({ params }: { params: Promise<{ id: string }> }) {
+  useDocumentTitle('Riepilogo della serata · MeepleAI');
   const { id } = use(params);
   return <NightSummaryClientView nightId={id} />;
 }

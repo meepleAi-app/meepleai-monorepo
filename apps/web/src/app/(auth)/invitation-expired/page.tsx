@@ -20,8 +20,10 @@ import Link from 'next/link';
 
 import { AuthLayout } from '@/components/layouts';
 import { Btn } from '@/components/ui/btn';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function InvitationExpiredPage() {
+  useDocumentTitle('Invito scaduto · MeepleAI');
   return (
     <AuthLayout title="Invitation Expired" data-testid="invitation-expired-page">
       <div className="flex flex-col items-center text-center space-y-4">

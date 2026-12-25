@@ -15,6 +15,12 @@ import { RequireRole } from '@/components/auth/RequireRole';
 
 import PrivateGamesClient from './PrivateGamesClient';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'I tuoi giochi privati · MeepleAI',
+};
+
 export default function PrivateGamesPage() {
   return (
     <RequireRole allowedRoles={['User', 'Editor', 'Admin']}>

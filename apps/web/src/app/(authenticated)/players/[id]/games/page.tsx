@@ -19,8 +19,10 @@ import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
 import { usePlayerStatistics } from '@/hooks/queries/usePlayersFromRecords';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function PlayerGamesPage() {
+  useDocumentTitle('Giochi del giocatore · MeepleAI');
   const params = useParams();
   const playerId = params?.id as string;
   const { data: stats, isLoading, error } = usePlayerStatistics();

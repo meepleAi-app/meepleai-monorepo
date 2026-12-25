@@ -14,8 +14,10 @@
 import { useParams } from 'next/navigation';
 
 import { PlayRecordPublicView } from '@/components/play-records/PlayRecordPublicView';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function SharedPlayRecordPage() {
+  useDocumentTitle('Partita condivisa · MeepleAI');
   const params = useParams();
   const token = typeof params?.token === 'string' ? params.token : '';
 

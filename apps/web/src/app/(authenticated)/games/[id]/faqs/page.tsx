@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-d
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { GameFAQ } from '@/lib/api/schemas/games.schemas';
 
@@ -57,6 +58,7 @@ function FAQItem({ faq }: { faq: GameFAQ }) {
 }
 
 export default function GameFaqsPage() {
+  useDocumentTitle('FAQ del gioco · MeepleAI');
   const params = useParams();
   const gameId = params?.id as string;
 

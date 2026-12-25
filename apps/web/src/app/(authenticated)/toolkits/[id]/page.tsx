@@ -12,6 +12,12 @@ import { Suspense } from 'react';
 
 import { ToolkitDetailView } from './_components/ToolkitDetailView';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Toolkit · MeepleAI',
+};
+
 interface PageProps {
   readonly params: Promise<{ id: string }>;
 }

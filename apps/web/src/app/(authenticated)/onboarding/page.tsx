@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/components/auth/AuthProvider';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 import { OnboardingGenericWizard } from './OnboardingGenericWizard';
 
@@ -22,6 +23,7 @@ import { OnboardingGenericWizard } from './OnboardingGenericWizard';
  * route; Issue #4138 deleted it.)
  */
 export default function OnboardingPage(): JSX.Element | null {
+  useDocumentTitle('Benvenuto · MeepleAI');
   const router = useRouter();
   const { user, loading, refreshUser } = useAuth();
 

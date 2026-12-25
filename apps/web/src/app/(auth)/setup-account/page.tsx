@@ -13,6 +13,12 @@
 
 import { SetupAccountContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: "Configura l'account · MeepleAI",
+};
+
 /**
  * #2773: async Server Component reads searchParams (async in Next 16) and passes
  * `token` down as a prop, so the client content renders WITHOUT `useSearchParams`

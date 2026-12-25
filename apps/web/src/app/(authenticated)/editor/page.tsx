@@ -30,6 +30,7 @@ import { Suspense } from 'react';
 import dynamic from 'next/dynamic';
 
 import { RequireRole } from '@/components/auth/RequireRole';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 // Code splitting: lazy load EditorClient (Issue #2245)
 const EditorClient = dynamic(
@@ -42,6 +43,7 @@ const EditorClient = dynamic(
 );
 
 export default function EditorPage() {
+  useDocumentTitle('Editor delle regole · MeepleAI');
   return (
     <RequireRole allowedRoles={['Admin', 'Editor']}>
       <Suspense

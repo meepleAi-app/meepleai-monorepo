@@ -29,6 +29,7 @@ import {
   buildToolkitConnections,
 } from '@/components/ui/data-display/meeple-card/nav-items';
 import type { ConnectionChipProps } from '@/components/ui/data-display/meeple-card/types';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 import { STEP_2_AUDIT_ROWS } from './step-2-audit-fixtures';
 
@@ -67,6 +68,7 @@ function CardRow({ children }: { children: React.ReactNode }) {
 }
 
 export default function MeepleCardDevPage() {
+  useDocumentTitle('MeepleCard Showcase · MeepleAI');
   return (
     <div className="min-h-screen bg-background">
       <div className="border-b bg-card px-6 py-8">

@@ -11,6 +11,12 @@ import { use } from 'react';
 
 import { ScoreboardPage } from '@/components/session/ScoreboardPage';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Classifica della partita · MeepleAI',
+};
+
 interface ScoreboardRouteProps {
   params: Promise<{ id: string }>;
 }

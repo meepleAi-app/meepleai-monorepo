@@ -13,9 +13,12 @@
 
 import { use } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { NightLiveClientView } from './_components/NightLiveClientView';
 
 export default function GameNightLivePage({ params }: { params: Promise<{ id: string }> }) {
+  useDocumentTitle('Serata in corso · MeepleAI');
   const { id } = use(params);
   return <NightLiveClientView nightId={id} />;
 }

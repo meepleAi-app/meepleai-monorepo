@@ -31,6 +31,7 @@ import {
 } from '@/components/play-records/SessionCreateForm';
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { UpdatePlayRecordError, playRecordsApi } from '@/lib/api/play-records.api';
 import {
@@ -44,6 +45,7 @@ import { sendIfChanged } from '@/lib/play-records/sendIfChanged';
 import { usePlayRecordsStore } from '@/lib/stores/play-records-store';
 
 export default function EditPlayRecordPage() {
+  useDocumentTitle('Modifica la partita registrata · MeepleAI');
   const params = useParams();
   const router = useRouter();
   const queryClient = useQueryClient();

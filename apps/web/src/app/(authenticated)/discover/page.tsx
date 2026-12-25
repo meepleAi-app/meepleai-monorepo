@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 
 import { DiscoverHub } from '@/components/features/discover/DiscoverHub';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 /**
  * `/discover` — standalone Discover route. Preserved for backward compat
@@ -22,6 +23,7 @@ import { DiscoverHub } from '@/components/features/discover/DiscoverHub';
  * where the MiniNavSlot strip belongs.
  */
 export default function DiscoverPage() {
+  useDocumentTitle('Scopri la community · MeepleAI');
   return (
     <Suspense fallback={null}>
       <DiscoverHub />

@@ -7,11 +7,13 @@ import { CounterTool } from '@/components/toolkit/CounterTool';
 import { DiceRoller } from '@/components/toolkit/DiceRoller';
 import { Randomizer } from '@/components/toolkit/Randomizer';
 import { Timer } from '@/components/toolkit/Timer';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { DEFAULT_TOOLKIT } from '@/lib/config/default-toolkit';
 import type { ToolLogEntry } from '@/lib/types/standalone-toolkit';
 import { appendToolLog, generateLogId, clearOldEntries } from '@/lib/utils/toolkit-log';
 
 export default function ToolkitPlayPage() {
+  useDocumentTitle('Toolkit · MeepleAI');
   const [log, setLog] = useState<ToolLogEntry[]>([]);
   const [actorLabel, setActorLabel] = useState('');
 

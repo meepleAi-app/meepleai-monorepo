@@ -9,6 +9,12 @@ import { Suspense } from 'react';
 
 import { ActiveSessionPageContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Toolkit della partita · MeepleAI',
+};
+
 export default function ActiveSessionPage() {
   return (
     <Suspense>

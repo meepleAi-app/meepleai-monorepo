@@ -25,6 +25,7 @@ import {
   type ErrorStateLabels,
 } from '@/components/features/toolkits-index';
 import { useDiscoverRecommendedToolkits } from '@/hooks/queries/useDiscoverRecommendedToolkits';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { trackEvent } from '@/lib/analytics/track-event';
 import type { RecommendedToolkit } from '@/lib/api/schemas/discover-cross-cutting.schemas';
@@ -209,6 +210,7 @@ function HubToolkitsContent(): ReactElement {
 }
 
 export default function ToolkitsHubPage(): ReactElement {
+  useDocumentTitle('I tuoi toolkit · MeepleAI');
   return (
     <Suspense fallback={null}>
       <HubToolkitsContent />

@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { AddToWishlistDialog } from '@/components/wishlist/AddToWishlistDialog';
 import { MeepleWishlistCard } from '@/components/wishlist/MeepleWishlistCard';
 import { useRemoveFromWishlist, useWishlist } from '@/hooks/queries/useWishlist';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { WishlistItemDto } from '@/lib/api/schemas/wishlist.schemas';
 import { cn } from '@/lib/utils';
@@ -74,6 +75,7 @@ const LIBRARY_TABS: LibraryTab[] = [
 // ============================================================================
 
 export default function WishlistPage(): JSX.Element {
+  useDocumentTitle('Giochi desiderati · MeepleAI');
   const { t } = useTranslation();
   const router = useRouter();
 

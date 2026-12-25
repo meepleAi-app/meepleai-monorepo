@@ -11,8 +11,10 @@
 import { useParams } from 'next/navigation';
 
 import { SharedGameNightSummaryView } from '@/components/features/game-nights/summary/SharedGameNightSummaryView';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function SharedGameNightSummaryPage() {
+  useDocumentTitle('Serata condivisa · MeepleAI');
   const params = useParams();
   const token = typeof params?.token === 'string' ? params.token : '';
 

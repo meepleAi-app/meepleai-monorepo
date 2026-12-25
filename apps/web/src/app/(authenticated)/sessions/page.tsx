@@ -18,9 +18,12 @@
 
 import { Suspense } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { SessionsLibraryView } from './_components/SessionsLibraryView';
 
 export default function SessionsPage() {
+  useDocumentTitle('Le tue partite · MeepleAI');
   return (
     <Suspense>
       <SessionsLibraryView />

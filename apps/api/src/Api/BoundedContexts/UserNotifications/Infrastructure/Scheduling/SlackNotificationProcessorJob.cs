@@ -9,6 +9,7 @@ using Api.BoundedContexts.UserNotifications.Domain.ValueObjects;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Slack;
 using Api.Infrastructure;
 using Api.Observability;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Quartz;
 
@@ -59,6 +60,7 @@ internal sealed class SlackNotificationProcessorJob : IJob
         var sentCount = 0;
         var failedCount = 0;
         var rateLimitedCount = 0;
+        var goneCount = 0;
 
         try
         {
@@ -120,13 +122,13 @@ internal sealed class SlackNotificationProcessorJob : IJob
                     {
                         item.MarkAsProcessing();
                         await _queueRepository.UpdateAsync(item, context.CancellationToken).ConfigureAwait(false);
-                        await _dbContext.SaveChangesAsync(context.CancellationToken).ConfigureAwait(false);
+                        await _dbContext.SaveOrForgetAsync(context.CancellationToken).ConfigureAwait(false);
 
                         await SendSlackMessageAsync(item, connectionsByUserId, context.CancellationToken).ConfigureAwait(false);
 
                         item.MarkAsSent(DateTime.UtcNow);
                         await _queueRepository.UpdateAsync(item, context.CancellationToken).ConfigureAwait(false);
-                        await _dbContext.SaveChangesAsync(context.CancellationToken).ConfigureAwait(false);
+                        await _dbContext.SaveOrForgetAsync(context.CancellationToken).ConfigureAwait(false);
 
                         MeepleAiMetrics.RecordSlackMessageSent(item.ChannelType.Value, item.NotificationType.Value);
                         sentCount++;
@@ -162,6 +164,17 @@ internal sealed class SlackNotificationProcessorJob : IJob
                         MeepleAiMetrics.RecordSlackTokenRevocation();
                         await HandleTokenRevocationAsync(item, context.CancellationToken).ConfigureAwait(false);
                     }
+                    catch (DbUpdateConcurrencyException ex)
+                    {
+                        // #5515: la riga non c'è più, quindi l'aggiornamento ha toccato zero righe: l'ha tolta la cascata di
+                        // un account cancellato a metà giro (la pulizia della coda non tocca le consegne in attesa). Non c'è
+                        // niente da ritentare né da segnare fallito, e il giro va avanti: il salvataggio ha già svuotato il
+                        // tracker.
+                        goneCount++;
+                        _logger.LogInformation(
+                            ex, "Slack notification {ItemId} for user {UserId} left the queue during the run: skipped",
+                            item.Id, item.RecipientUserId);
+                    }
 #pragma warning disable CA1031
                     catch (Exception ex)
                     {
@@ -183,10 +196,13 @@ internal sealed class SlackNotificationProcessorJob : IJob
             }
 
             _logger.LogInformation(
-                "Slack processor completed: Sent={Sent}, Failed={Failed}, RateLimited={RateLimited}",
-                sentCount, failedCount, rateLimitedCount);
+                "Slack processor completed: Sent={Sent}, Failed={Failed}, RateLimited={RateLimited}, Gone={Gone}",
+                sentCount, failedCount, rateLimitedCount, goneCount);
 
-            context.Result = new { Success = true, Sent = sentCount, Failed = failedCount, RateLimited = rateLimitedCount };
+            context.Result = new
+            {
+                Success = true, Sent = sentCount, Failed = failedCount, RateLimited = rateLimitedCount, Gone = goneCount,
+            };
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -322,7 +338,7 @@ internal sealed class SlackNotificationProcessorJob : IJob
         {
             currentItem.MarkAsRateLimited(retryAt);   // FIX: era MarkAsFailed
             await _queueRepository.UpdateAsync(currentItem, ct).ConfigureAwait(false);
-            await _dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            await _dbContext.SaveOrForgetAsync(ct).ConfigureAwait(false);
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -378,7 +394,9 @@ internal sealed class SlackNotificationProcessorJob : IJob
                 await _notificationRepository.AddAsync(notification, ct).ConfigureAwait(false);
             }
 
-            await _dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            // #5515: se questo salvataggio fallisce, la notifica in attesa e la disattivazione escono dal tracker. Prima ci
+            // restavano, e il salvataggio della consegna seguente le riscriveva (o falliva di nuovo per loro).
+            await _dbContext.SaveOrForgetAsync(ct).ConfigureAwait(false);
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -394,7 +412,7 @@ internal sealed class SlackNotificationProcessorJob : IJob
         {
             item.MarkAsFailed(errorMessage);
             await _queueRepository.UpdateAsync(item, ct).ConfigureAwait(false);
-            await _dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            await _dbContext.SaveOrForgetAsync(ct).ConfigureAwait(false);
 
             if (item.Status.IsDeadLetter)
             {

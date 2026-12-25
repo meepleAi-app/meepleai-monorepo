@@ -3,16 +3,21 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
+using Api.BoundedContexts.SharedGameCatalog.Application.Jobs;
+using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Xunit;
 using FluentAssertions;
 
@@ -233,8 +238,60 @@ public sealed class ReviewLockEndpointsIntegrationTests : IAsyncLifetime
             .FirstOrDefaultAsync(sr => sr.Id == shareRequestId);
 
         entity.Should().NotBeNull();
-        entity.Status.Should().NotBe((int)ShareRequestStatus.InReview);
+        entity.Status.Should().Be((int)ShareRequestStatus.Pending, "it goes back to the status before the review");
         entity.ReviewingAdminId.Should().BeNull();
+        entity.ModifiedBy.Should().Be(TestAdminId, "the trail names the admin who released it (#5562)");
+    }
+
+    [Fact]
+    [Trait("Issue", "5562")]
+    public async Task ReleaseReview_ByAnotherAdmin_ReturnsForbidden_AndTheRequestStaysInReview()
+    {
+        // Arrange: TestAdminId holds the lock; another admin asks to release it.
+        var shareRequestId = await CreateShareRequestAsync(ShareRequestStatus.InReview);
+        string otherAdminToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (_, otherAdminToken) = await TestSessionHelper.CreateAdminSessionAsync(db);
+        }
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post,
+            $"/api/v1/admin/share-requests/{shareRequestId}/release",
+            otherAdminToken);
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var entity = await ReadShareRequestAsync(shareRequestId);
+        entity.Status.Should().Be((int)ShareRequestStatus.InReview);
+        entity.ReviewingAdminId.Should().Be(TestAdminId, "the lock stays with its reviewer");
+        entity.ReviewLockExpiresAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Approve_OfAReviewWithoutReviewer_IsRefused_AndTheRequestStaysInReview()
+    {
+        // Arrange: in review, and the reviewer's account is gone (the key set reviewing_admin_id to NULL).
+        var shareRequestId = await CreateInReviewAsync(reviewer: null, lockExpiresAt: DateTime.UtcNow.AddMinutes(20));
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post,
+            $"/api/v1/admin/share-requests/{shareRequestId}/approve",
+            _adminSessionToken);
+        request.Content = JsonContent.Create(new { });
+
+        // Act
+        var response = await _client.SendAsync(request);
+
+        // Assert: refused as a review the admin does not hold, like any admin who is not the reviewer — the validator
+        // answers first (422), and the domain would refuse with the reviewer mismatch — not a 500.
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync());
+        (await ReadShareRequestAsync(shareRequestId)).Status.Should().Be((int)ShareRequestStatus.InReview);
     }
 
     [Fact]
@@ -269,6 +326,51 @@ public sealed class ReviewLockEndpointsIntegrationTests : IAsyncLifetime
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    #endregion
+
+    #region Expired locks
+
+    public enum LockHolder
+    {
+        TheReviewer,
+        NobodyBecauseTheReviewerIsGone,
+    }
+
+    [Theory]
+    [Trait("Issue", "5562")]
+    [InlineData(LockHolder.TheReviewer, ShareRequestStatus.Pending)]
+    [InlineData(LockHolder.NobodyBecauseTheReviewerIsGone, ShareRequestStatus.Pending)]
+    [InlineData(LockHolder.NobodyBecauseTheReviewerIsGone, ShareRequestStatus.ChangesRequested)]
+    public async Task AutoReleaseExpiredReviewsJob_ReleasesAnExpiredLock_WithoutAskingWhoHoldsIt(
+        LockHolder holder, ShareRequestStatus statusBefore)
+    {
+        // Arrange
+        var reviewer = holder == LockHolder.TheReviewer ? TestAdminId : (Guid?)null;
+        var expired = await CreateInReviewAsync(reviewer, DateTime.UtcNow.AddMinutes(-5), statusBefore);
+        var stillHeld = await CreateInReviewAsync(TestAdminId, DateTime.UtcNow.AddMinutes(20));
+
+        // Act
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var job = new AutoReleaseExpiredReviewsJob(
+                scope.ServiceProvider.GetRequiredService<IShareRequestRepository>(),
+                scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
+                NullLogger<AutoReleaseExpiredReviewsJob>.Instance);
+            var context = new Mock<Quartz.IJobExecutionContext>();
+            context.SetupGet(c => c.CancellationToken).Returns(TestContext.Current.CancellationToken);
+            context.SetupGet(c => c.FireTimeUtc).Returns(DateTimeOffset.UtcNow);
+            await job.Execute(context.Object);
+        }
+
+        // Assert
+        var released = await ReadShareRequestAsync(expired);
+        released.Status.Should().Be((int)statusBefore, "the expiry returns it to the status before the review");
+        released.ReviewingAdminId.Should().BeNull();
+        released.ReviewLockExpiresAt.Should().BeNull();
+        (await ReadShareRequestAsync(stillHeld)).Status.Should().Be((int)ShareRequestStatus.InReview,
+            "a lock that has not expired stays");
     }
 
     #endregion
@@ -477,6 +579,38 @@ public sealed class ReviewLockEndpointsIntegrationTests : IAsyncLifetime
         await dbContext.SaveChangesAsync();
 
         return shareRequestId;
+    }
+
+    /// <summary>
+    /// #5515: a request in review held by <paramref name="reviewer"/>, or by nobody — the state the key on
+    /// reviewing_admin_id leaves when the reviewer's account goes — with the lock ending at <paramref name="lockExpiresAt"/>.
+    /// </summary>
+    private async Task<Guid> CreateInReviewAsync(
+        Guid? reviewer,
+        DateTime lockExpiresAt,
+        ShareRequestStatus statusBefore = ShareRequestStatus.Pending)
+    {
+        var id = await CreateShareRequestAsync(ShareRequestStatus.InReview);
+
+        // ExecuteUpdate: the context reads without tracking, so a loaded entity would not be saved.
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var updated = await dbContext.Set<ShareRequestEntity>()
+            .Where(sr => sr.Id == id)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(sr => sr.ReviewingAdminId, reviewer)
+                .SetProperty(sr => sr.StatusBeforeReview, (int?)(int)statusBefore)
+                .SetProperty(sr => sr.ReviewStartedAt, (DateTime?)lockExpiresAt.AddMinutes(-30))
+                .SetProperty(sr => sr.ReviewLockExpiresAt, (DateTime?)lockExpiresAt));
+        updated.Should().Be(1);
+        return id;
+    }
+
+    private async Task<ShareRequestEntity> ReadShareRequestAsync(Guid id)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        return await dbContext.Set<ShareRequestEntity>().AsNoTracking().SingleAsync(sr => sr.Id == id);
     }
 
     #endregion

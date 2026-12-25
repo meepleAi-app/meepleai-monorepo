@@ -297,6 +297,10 @@ public sealed class User : AggregateRoot<Guid>
     /// was provisioned with.
     /// </param>
     /// <exception cref="InvalidOperationException">Thrown when user is not in Pending status.</exception>
+    /// <remarks>
+    /// #5515: <see cref="InvitedByUserId"/> is null when the admin who invited them has deleted the account since. The
+    /// invitation stays theirs to accept, and the event says so with a null inviter.
+    /// </remarks>
     public void ActivateFromInvitation(
         PasswordHash passwordHash, TimeProvider timeProvider, string? language = null)
     {
@@ -321,7 +325,7 @@ public sealed class User : AggregateRoot<Guid>
             Email.Value,
             Role.Value,
             Tier.Value,
-            InvitedByUserId!.Value));
+            InvitedByUserId));
     }
 
     /// <summary>

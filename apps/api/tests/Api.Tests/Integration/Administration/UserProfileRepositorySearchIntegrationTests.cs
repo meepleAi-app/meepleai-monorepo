@@ -198,9 +198,18 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
         await SeedAsync(("attiva@example.com", "Carla Attiva"));
         await SeedUserAsync("sospesa@example.com", "Carla Sospesa", u => u.Suspend("test"));
         await SeedUserAsync("bandita@example.com", "Carla Bandita", u => u.Ban("test"));
+        // #5515: the inviter is a user, because users.InvitedByUserId has a key to users.
+        var inviter = new User(
+            id: Guid.NewGuid(),
+            email: new Email("invitante@example.com"),
+            displayName: "Invitante",
+            passwordHash: PasswordHash.Create("UniqueT3stPwd!"),
+            role: Role.Admin,
+            tier: UserTier.Free);
+        await _users!.AddAsync(inviter, Ct);
         var pending = User.CreatePending(
             new Email("attesa@example.com"), "Carla In Attesa", Role.User, UserTier.Free,
-            invitedByUserId: Guid.NewGuid(), expiresAt: DateTime.UtcNow.AddDays(7), TimeProvider.System);
+            invitedByUserId: inviter.Id, expiresAt: DateTime.UtcNow.AddDays(7), TimeProvider.System);
         pending.SetFindableByName(true); // #5447: left out for its status, not for the reach
         await _users!.AddAsync(pending, Ct);
         await _unitOfWork!.SaveChangesAsync(Ct);

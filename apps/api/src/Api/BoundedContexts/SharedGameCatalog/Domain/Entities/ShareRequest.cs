@@ -498,7 +498,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
                 ShareRequestStatus.InReview);
 
         if (_reviewingAdminId != adminId)
-            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId!.Value, adminId);
+            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId, adminId);
 
         _reviewLockExpiresAt = _reviewLockExpiresAt!.Value.AddMinutes(additionalMinutes);
         _modifiedAt = DateTime.UtcNow;
@@ -511,11 +511,23 @@ public sealed class ShareRequest : AggregateRoot<Guid>
     /// Releases the review lock without making a decision.
     /// Returns to the previous state (Pending or ChangesRequested).
     /// </summary>
+    /// <param name="adminId">
+    /// The admin releasing the lock: only the reviewing admin may (#5562). The trail (<see cref="ModifiedBy"/> and
+    /// <see cref="ShareRequestReviewReleasedEvent"/>) names them.
+    /// </param>
+    /// <exception cref="ArgumentException">Thrown when adminId is empty.</exception>
     /// <exception cref="InvalidShareRequestStateException">
     /// Thrown when the request is not currently in review.
     /// </exception>
-    public void ReleaseReview()
+    /// <exception cref="ShareRequestReviewerMismatchException">
+    /// Thrown when the admin is not the current reviewer, and when the request has no reviewer any more (#5515): the
+    /// expiry of the lock (<see cref="ExpireLock"/>) releases that one.
+    /// </exception>
+    public void ReleaseReview(Guid adminId)
     {
+        if (adminId == Guid.Empty)
+            throw new ArgumentException("AdminId cannot be empty", nameof(adminId));
+
         if (_status != ShareRequestStatus.InReview)
             throw new InvalidShareRequestStateException(
                 _id,
@@ -523,7 +535,9 @@ public sealed class ShareRequest : AggregateRoot<Guid>
                 "release review",
                 ShareRequestStatus.InReview);
 
-        var adminId = _reviewingAdminId!.Value;
+        if (_reviewingAdminId != adminId)
+            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId, adminId);
+
         _status = _statusBeforeReview ?? ShareRequestStatus.Pending;
         _statusBeforeReview = null;
         _reviewingAdminId = null;
@@ -540,6 +554,10 @@ public sealed class ShareRequest : AggregateRoot<Guid>
     /// Called by a background process when the lock has expired.
     /// Returns to the previous state (Pending or ChangesRequested).
     /// </summary>
+    /// <remarks>
+    /// It is the system's, so it does not ask who the reviewer is (#5562), and a request in review without a reviewer —
+    /// whose admin deleted the account (#5515) — expires like any other: that is how it is released.
+    /// </remarks>
     /// <exception cref="InvalidShareRequestStateException">
     /// Thrown when the request is not currently in review.
     /// </exception>
@@ -559,7 +577,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
             throw new InvalidOperationException(
                 "Cannot expire lock that has not yet reached its expiration time.");
 
-        var adminId = _reviewingAdminId!.Value;
+        var previousReviewerId = _reviewingAdminId;
         var expiredAt = _reviewLockExpiresAt.Value;
         var returnToStatus = _statusBeforeReview ?? ShareRequestStatus.Pending;
 
@@ -570,7 +588,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
         _reviewLockExpiresAt = null;
         _modifiedAt = DateTime.UtcNow;
 
-        AddDomainEvent(new ShareRequestLockExpiredEvent(_id, adminId, expiredAt, returnToStatus));
+        AddDomainEvent(new ShareRequestLockExpiredEvent(_id, previousReviewerId, expiredAt, returnToStatus));
     }
 
     /// <summary>
@@ -599,7 +617,9 @@ public sealed class ShareRequest : AggregateRoot<Guid>
     /// Thrown when the request is not in review.
     /// </exception>
     /// <exception cref="ShareRequestReviewerMismatchException">
-    /// Thrown when the admin is not the current reviewer.
+    /// Thrown when the admin is not the current reviewer. #5515: also when the request is in review without a reviewer,
+    /// because the reviewer deleted the account: nobody approves a review that nobody holds, the expiry of the lock
+    /// releases it, and then any admin can start a new one.
     /// </exception>
     /// <exception cref="ShareRequestLockExpiredException">
     /// Thrown when the review lock has expired.
@@ -617,7 +637,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
                 ShareRequestStatus.InReview);
 
         if (_reviewingAdminId != adminId)
-            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId!.Value, adminId);
+            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId, adminId);
 
         if (IsLockExpired())
             throw new ShareRequestLockExpiredException(_id, adminId, _reviewLockExpiresAt!.Value);
@@ -673,7 +693,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
                 ShareRequestStatus.InReview);
 
         if (_reviewingAdminId != adminId)
-            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId!.Value, adminId);
+            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId, adminId);
 
         if (IsLockExpired())
             throw new ShareRequestLockExpiredException(_id, adminId, _reviewLockExpiresAt!.Value);
@@ -725,7 +745,7 @@ public sealed class ShareRequest : AggregateRoot<Guid>
                 ShareRequestStatus.InReview);
 
         if (_reviewingAdminId != adminId)
-            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId!.Value, adminId);
+            throw new ShareRequestReviewerMismatchException(_id, _reviewingAdminId, adminId);
 
         if (IsLockExpired())
             throw new ShareRequestLockExpiredException(_id, adminId, _reviewLockExpiresAt!.Value);

@@ -258,12 +258,21 @@ public sealed class LoginAccountStatusEndpointTests : IAsyncLifetime
         var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
         var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // #5515: the inviter is a user, because users.InvitedByUserId has a key to users.
+        var inviter = new User(
+            id: Guid.NewGuid(),
+            email: new Email($"inviter-{Guid.NewGuid():N}@example.com"),
+            displayName: "Inviter",
+            passwordHash: PasswordHash.Create(FreshValue()),
+            role: Role.Admin);
+        await users.AddAsync(inviter, CancellationToken.None);
+
         var user = User.CreatePending(
             email: new Email(email),
             displayName: email.Split('@')[0],
             role: Role.User,
             tier: UserTier.Free,
-            invitedByUserId: Guid.NewGuid(),
+            invitedByUserId: inviter.Id,
             expiresAt: DateTime.UtcNow.AddDays(7),
             timeProvider: TimeProvider.System);
 

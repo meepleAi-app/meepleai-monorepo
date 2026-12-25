@@ -79,6 +79,13 @@ internal class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
             .HasForeignKey(bc => bc.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // #5515, gruppo E: SET NULL — l'admin che ha invitato. Se cancella l'account, l'invitato resta, e un invito ancora
+        // in attesa si attiva lo stesso (User.ActivateFromInvitation accetta un invitante NULL).
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.InvitedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         // Indexes
         builder.HasIndex(e => e.Email).IsUnique();
     }

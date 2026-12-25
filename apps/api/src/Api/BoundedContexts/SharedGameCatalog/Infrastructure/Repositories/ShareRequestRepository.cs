@@ -176,6 +176,23 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
         return entities.Select(MapToDomain).ToList().AsReadOnly();
     }
 
+    public async Task<IReadOnlyCollection<ShareRequest>> GetInReviewByReviewingAdminForUpdateAsync(
+        Guid adminId,
+        CancellationToken cancellationToken = default)
+    {
+        // AsTracking: the context's default is NoTracking. Tracked, the rows keep the reviewer read from the database as
+        // their original value, so EF writes their UPDATE before the DELETE of that user in the same SaveChanges, and
+        // Update writes through the tracked entity and its xmin.
+        var entities = await DbContext.Set<ShareRequestEntity>()
+            .AsTracking()
+            .Include(e => e.AttachedDocuments)
+            .Where(e => e.ReviewingAdminId == adminId && e.Status == (int)ShareRequestStatus.InReview)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return entities.Select(MapToDomain).ToList().AsReadOnly();
+    }
+
     public async Task<IReadOnlyCollection<ShareRequest>> GetStaleReviewsAsync(
         TimeSpan duration,
         CancellationToken cancellationToken = default)

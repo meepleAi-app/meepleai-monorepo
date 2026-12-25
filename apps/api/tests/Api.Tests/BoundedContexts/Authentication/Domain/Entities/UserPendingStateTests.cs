@@ -191,5 +191,28 @@ public sealed class UserPendingStateTests
         domainEvent.InvitedByUserId.Should().Be(TestAdminId);
     }
 
+    [Fact]
+    [Trait("Issue", "5515")]
+    public void ActivateFromInvitation_WhenTheInviterDeletedTheAccount_ActivatesWithANullInviterInTheEvent()
+    {
+        // Arrange: the key on users.InvitedByUserId set it to NULL; the repository rebuilds the user so.
+        var timeProvider = new FakeTimeProvider();
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var user = User.CreatePending(
+            TestEmail, TestDisplayName, TestRole, TestTier, TestAdminId, now.AddDays(7), timeProvider);
+        user.RestoreInvitationState(invitedByUserId: null, invitationExpiresAt: now.AddDays(7));
+        user.ClearDomainEvents();
+
+        // Act
+        user.ActivateFromInvitation(PasswordHash.Create("SecureUnusualPwd123!"), timeProvider);
+
+        // Assert
+        user.Status.Should().Be(UserAccountStatus.Active);
+        user.InvitedByUserId.Should().BeNull();
+        var domainEvent = user.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<UserActivatedFromInvitationEvent>().Subject;
+        domainEvent.InvitedByUserId.Should().BeNull();
+    }
+
     #endregion
 }

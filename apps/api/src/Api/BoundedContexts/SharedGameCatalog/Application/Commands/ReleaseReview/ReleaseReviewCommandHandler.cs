@@ -39,8 +39,9 @@ internal sealed class ReleaseReviewCommandHandler : ICommandHandler<ReleaseRevie
             command.ShareRequestId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("ShareRequest", command.ShareRequestId.ToString());
 
-        // Release review (domain validates admin ownership)
-        shareRequest.ReleaseReview();
+        // #5562: the domain refuses an admin who is not the reviewer (ShareRequestReviewerMismatchException, 403 from the
+        // endpoint), and names the one who released it in modified_by and in the event.
+        shareRequest.ReleaseReview(command.ReviewingAdminId);
 
         _repository.Update(shareRequest);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

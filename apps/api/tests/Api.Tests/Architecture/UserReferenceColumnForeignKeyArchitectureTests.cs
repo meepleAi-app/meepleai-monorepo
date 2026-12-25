@@ -114,17 +114,11 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["game_state_templates.created_by"] = "SET NULL, diventa nullable: admin o editor; il template resta",
             ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
             ["rulebook_analyses.created_by"] = "SET NULL, diventa nullable: admin o editor; l'analisi resta al catalogo",
-            ["share_requests.reviewing_admin_id"] =
-                "SET NULL: ExpireLock, ReleaseReview e Approve leggono _reviewingAdminId!.Value, e con NULL una " +
-                "richiesta in revisione resterebbe bloccata; vanno rivisti prima",
             ["shared_game_delete_requests.requested_by"] = "SET NULL, diventa nullable: l'editor che ha chiesto",
             ["shared_game_documents.created_by"] = "SET NULL, diventa nullable: admin o editor; l'associazione resta",
             ["shared_games.created_by"] =
                 "SET NULL, diventa nullable: admin, editor o l'utente che ha proposto il gioco; il seeder può " +
                 "scrivere Guid.Empty",
-            ["users.InvitedByUserId"] =
-                "SET NULL: ActivateFromInvitation legge InvitedByUserId!.Value, e con NULL un invitato ancora in " +
-                "attesa non potrebbe attivare l'account; va rivisto prima",
 
             // ---- Riga per riga: ciò che è dell'utente si toglie nel comando, il resto passa a SET NULL ----
             ["entity_links.owner_user_id"] =

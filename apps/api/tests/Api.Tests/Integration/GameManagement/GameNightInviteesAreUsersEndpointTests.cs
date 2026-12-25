@@ -225,8 +225,9 @@ public sealed class GameNightInviteesAreUsersEndpointTests
             .Select(r => r.UserId)
             .ToListAsync(Ct));
 
+    // A field the 422 does not name has no messages: the assertion that expects some then says so, with the body.
     private static List<string> ErrorsOf(string body, string field) =>
-        JsonNode.Parse(body)!["errors"]![field]!.AsArray().Select(m => (string)m!).ToList();
+        JsonNode.Parse(body)?["errors"]?[field]?.AsArray().Select(m => (string)m!).ToList() ?? [];
 
     // ---- la cancellazione ----
 

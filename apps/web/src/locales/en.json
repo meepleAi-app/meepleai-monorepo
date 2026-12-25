@@ -2806,6 +2806,28 @@
         "shareAction": "Share"
       }
     },
+    "toolkitSession": {
+      "loading": "Opening the game…",
+      "participants": "Players",
+      "scoringRules": "Scoring rules",
+      "syncUnavailable": "Live sync is unavailable. The game still works: reload the page to see the other players' changes.",
+      "loadError": {
+        "title": "Can't open the game",
+        "notFound": "This game no longer exists.",
+        "forbidden": "You're not part of this game.",
+        "other": "Check your connection and try again.",
+        "retry": "Try again",
+        "back": "Back to the game"
+      },
+      "toast": {
+        "paused": "Game paused",
+        "resumed": "Game resumed",
+        "finalized": "Game finished",
+        "scoreFailed": "Score not saved, try again",
+        "pauseFailed": "Couldn't pause, try again",
+        "finalizeFailed": "Couldn't end the game, try again"
+      }
+    },
     "toolkitHistory": {
       "hero": {
         "breadcrumbToolkit": "Toolkit",

@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/overlays/select';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { GameToolkitTemplateDto } from '@/lib/api/schemas/toolkit.schemas';
 
@@ -92,6 +93,7 @@ function TemplateCard({
 }
 
 export default function ToolkitTemplatesPage() {
+  useDocumentTitle('Modelli di toolkit · MeepleAI');
   const [category, setCategory] = useState('All');
 
   const { data: templates, isLoading } = useQuery({

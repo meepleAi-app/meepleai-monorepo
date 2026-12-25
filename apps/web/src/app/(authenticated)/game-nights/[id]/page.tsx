@@ -14,9 +14,12 @@
 
 import { use } from 'react';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { GameNightDetailView } from './_components/GameNightDetailView';
 
 export default function GameNightDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  useDocumentTitle('Serata · MeepleAI');
   const { id } = use(params);
   return <GameNightDetailView id={id} />;
 }

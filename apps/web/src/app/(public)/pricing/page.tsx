@@ -18,6 +18,12 @@ import type { JSX } from 'react';
 import { loadInitialTiers } from './load-initial-tiers';
 import { PricingPageClient } from './page-client';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Prezzi · MeepleAI',
+};
+
 export const revalidate = 60;
 
 export default async function PricingPage(): Promise<JSX.Element> {

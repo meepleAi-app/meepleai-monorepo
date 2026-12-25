@@ -26,8 +26,10 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/feedback/al
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
 import { useSharedLibrary } from '@/hooks/queries';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function SharedLibraryPage() {
+  useDocumentTitle('Libreria condivisa · MeepleAI');
   const params = useParams();
   const shareToken = params?.token as string;
 

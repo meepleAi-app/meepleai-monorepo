@@ -14,8 +14,10 @@
 import { useParams } from 'next/navigation';
 
 import { PlayRecordDetailView } from '@/components/play-records/PlayRecordDetailView';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function PlayRecordDetailsPage() {
+  useDocumentTitle('Partita registrata · MeepleAI');
   const params = useParams();
   const recordId = typeof params?.id === 'string' ? params.id : '';
 

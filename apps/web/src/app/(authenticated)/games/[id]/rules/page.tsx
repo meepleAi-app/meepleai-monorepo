@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/data-display/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { RuleSpec } from '@/lib/api/schemas/games.schemas';
 
@@ -72,6 +73,7 @@ function RuleVersionCard({ spec }: { spec: RuleSpec }) {
 }
 
 export default function GameRulesPage() {
+  useDocumentTitle('Regolamento del gioco · MeepleAI');
   const params = useParams();
   const gameId = params?.id as string;
 

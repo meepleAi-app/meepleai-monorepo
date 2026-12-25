@@ -14,6 +14,12 @@ import { type JSX, Suspense } from 'react';
 
 import { KbGlobaleView } from './_components/KbGlobaleView';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Knowledge base globale · MeepleAI',
+};
+
 export default function KnowledgeBaseGlobalPage(): JSX.Element {
   return (
     <Suspense fallback={null}>

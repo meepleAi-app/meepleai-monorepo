@@ -27,12 +27,14 @@ import {
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/primitives/textarea';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 
 const STORAGE_KEY_PREFIX = 'meepleai_session_notes_';
 
 export default function SessionNotesPage() {
+  useDocumentTitle('Note della partita · MeepleAI');
   const params = useParams();
   const id = params?.id as string;
   const [session, setSession] = useState<LiveSessionDto | null>(null);

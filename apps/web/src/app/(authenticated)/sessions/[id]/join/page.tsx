@@ -17,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-d
 import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import { encrypt } from '@/lib/api/core/secureStorage';
 
@@ -33,6 +34,7 @@ interface JoinPageProps {
 // ============================================================================
 
 export default function JoinSessionPage({ params }: JoinPageProps) {
+  useDocumentTitle('Unisciti alla partita · MeepleAI');
   const { id: sessionId } = use(params);
   const searchParams = useSearchParams();
   const router = useRouter();

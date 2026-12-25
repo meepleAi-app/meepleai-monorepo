@@ -14,7 +14,7 @@ export default async function KbShorthandRedirectPage({
   params,
 }: {
   params: Promise<{ id: string }>;
-}) {
+}): Promise<never> {
   const { id } = await params;
   redirect(`/knowledge-base/${encodeURIComponent(id)}`);
 }

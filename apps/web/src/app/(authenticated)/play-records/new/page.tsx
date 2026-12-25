@@ -25,6 +25,7 @@ import {
   type SessionCreateFormProps,
 } from '@/components/play-records/SessionCreateForm';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { playRecordsApi } from '@/lib/api/play-records.api';
 import type {
@@ -279,6 +280,7 @@ function NewPlayRecordContent() {
 }
 
 export default function NewPlayRecordPage() {
+  useDocumentTitle('Registra una partita · MeepleAI');
   return (
     <Suspense
       fallback={

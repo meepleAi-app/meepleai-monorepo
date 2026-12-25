@@ -20,8 +20,10 @@
 import { useParams } from 'next/navigation';
 
 import { MechanicCardView } from '@/components/features/mechanic-card';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 export default function MechanicCardPage() {
+  useDocumentTitle('Scheda delle meccaniche · MeepleAI');
   const params = useParams<{ id: string }>();
   const rawId = params?.id;
   const gameId = typeof rawId === 'string' && rawId.length > 0 ? rawId : null;

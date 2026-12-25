@@ -25,6 +25,12 @@ import { Suspense } from 'react';
 
 import { SessionSummaryView } from './_components/SessionSummaryView';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Partita · MeepleAI',
+};
+
 interface SessionPageProps {
   params: Promise<{ id: string }>;
 }

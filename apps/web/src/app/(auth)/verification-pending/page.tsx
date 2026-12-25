@@ -9,6 +9,12 @@
 
 import { VerificationPendingContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Controlla la tua email · MeepleAI',
+};
+
 /**
  * #2773: async Server Component reads searchParams (async in Next 16) and passes
  * `email` down as a prop, so the client content renders WITHOUT `useSearchParams`

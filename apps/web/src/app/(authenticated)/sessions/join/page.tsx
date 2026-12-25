@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import { RateLimitError } from '@/lib/api/core/errors';
 
@@ -36,6 +37,7 @@ function rateLimitedMessage(error: RateLimitError): string {
 }
 
 export default function JoinSessionPage() {
+  useDocumentTitle('Unisciti a una partita · MeepleAI');
   const router = useRouter();
   const [code, setCode] = useState('');
   const [isJoining, setIsJoining] = useState(false);

@@ -34,6 +34,7 @@ import {
   readChatThread,
   retryChatThreadRead,
 } from '@/hooks/queries/useGameChatThread';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { threadChatHref } from '@/lib/chat/game-chat-href';
 
 const CONVERSATIONS_HREF = '/chat';
@@ -84,6 +85,7 @@ function ConversationOpenError({ onRetry }: { readonly onRetry: () => void }): J
 export default function ChatThreadRedirectPage({
   params,
 }: ChatThreadRedirectPageProps): JSX.Element {
+  useDocumentTitle('Conversazione · MeepleAI');
   const { threadId } = use(params);
   const router = useRouter();
   const thread = useQuery({

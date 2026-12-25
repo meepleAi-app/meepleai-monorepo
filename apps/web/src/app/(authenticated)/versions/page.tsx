@@ -10,6 +10,7 @@ import { CommentThread } from '@/components/comments';
 import { DiffViewerEnhanced } from '@/components/diff';
 import { HubPageContainer } from '@/components/layout/PageContainer';
 import { VersionTimeline, VersionTimelineFilters } from '@/components/versioning';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { RuleSpecHistory, RuleSpecDiff } from '@/lib/api/schemas';
 import { createErrorContext } from '@/lib/errors';
@@ -432,6 +433,7 @@ function VersionHistoryContent() {
 }
 
 export default function VersionHistory() {
+  useDocumentTitle('Storico delle versioni RuleSpec · MeepleAI');
   return (
     <Suspense
       fallback={

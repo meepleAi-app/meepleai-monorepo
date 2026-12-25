@@ -12,6 +12,12 @@ import { use, Suspense } from 'react';
 
 import { GuestSessionView } from './guest-session-view';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Unisciti alla partita · MeepleAI',
+};
+
 interface GuestSessionPageProps {
   params: Promise<{ code: string }>;
 }

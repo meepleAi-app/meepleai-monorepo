@@ -13,6 +13,12 @@
 
 import { LoginPageContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Accedi · MeepleAI',
+};
+
 export default async function LoginPage({
   searchParams,
 }: {

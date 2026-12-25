@@ -20,9 +20,12 @@ import { Suspense } from 'react';
 
 import { useParams } from 'next/navigation';
 
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+
 import { PlayerDetailView } from './_components/PlayerDetailView';
 
 export default function PlayerDetailPage() {
+  useDocumentTitle('Giocatore · MeepleAI');
   const params = useParams<{ id: string }>();
   const rawId = params?.id;
   const playerId = typeof rawId === 'string' && rawId.length > 0 ? rawId : null;

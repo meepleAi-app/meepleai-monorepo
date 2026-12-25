@@ -21,6 +21,7 @@ import { useRouter } from 'next/navigation';
 import { Btn } from '@/components/ui/btn';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
 import { CONTACT_SUBJECT_KEYS } from '@/lib/api/clients/contactClient';
@@ -45,6 +46,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function ContactPage() {
+  useDocumentTitle('Contattaci · MeepleAI');
   const router = useRouter();
   const { t } = useTranslation();
 

@@ -6,7 +6,7 @@ export default async function OAuthCallbackPage({
   searchParams,
 }: {
   searchParams?: Promise<Record<string, SearchParamValue>>;
-}) {
+}): Promise<never> {
   const qs = new URLSearchParams();
 
   // Next.js 16: searchParams is now async

@@ -36,6 +36,7 @@ import { useSearchParams } from 'next/navigation';
 import { DiscoverHub } from '@/components/features/discover/DiscoverHub';
 import { CatalogTabContent } from '@/components/features/games/CatalogTabContent';
 import { TrendingTabContent } from '@/components/features/games/TrendingTabContent';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useMiniNavConfig } from '@/hooks/useMiniNavConfig';
 
 type GamesTab = 'discover' | 'catalogo' | 'trending' | 'community';
@@ -129,6 +130,7 @@ function GamesHubContent() {
  * static prerendering.
  */
 export default function GamesHubPage() {
+  useDocumentTitle('Catalogo dei giochi · MeepleAI');
   return (
     <Suspense fallback={null}>
       <GamesHubContent />

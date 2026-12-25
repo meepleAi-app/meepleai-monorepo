@@ -22,6 +22,7 @@ import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { UserBadgeDto } from '@/lib/api/schemas/badges.schemas';
 import { cn } from '@/lib/utils';
@@ -35,6 +36,7 @@ const TIER_COLORS: Record<string, string> = {
 };
 
 export default function PlayerAchievementsPage() {
+  useDocumentTitle('Traguardi del giocatore · MeepleAI');
   const params = useParams();
   const playerId = params?.id as string;
   const playerName = decodeURIComponent(playerId).replace(/-/g, ' ');

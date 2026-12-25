@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-d
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { api } from '@/lib/api';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 
@@ -74,6 +75,7 @@ function SessionRow({ session }: { session: GameSessionDto }) {
 }
 
 export default function GameSessionsPage() {
+  useDocumentTitle('Partite del gioco · MeepleAI');
   const params = useParams();
   const gameId = params?.id as string;
 

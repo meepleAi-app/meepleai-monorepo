@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-d
 import { HeroGradient } from '@/components/ui/hero-gradient';
 import { Separator } from '@/components/ui/navigation/separator';
 import { Button } from '@/components/ui/primitives/button';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 
 // Value keys for the values section (must match i18n keys in pages.about.values.*)
@@ -33,6 +34,7 @@ const VALUE_ICONS: Record<(typeof VALUE_KEYS)[number], string> = {
 };
 
 export default function AboutPage() {
+  useDocumentTitle('Chi siamo · MeepleAI');
   const router = useRouter();
   const { t, locale } = useTranslation();
 
@@ -111,9 +113,7 @@ export default function AboutPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground leading-relaxed">
-              {t('pages.about.team.content')}
-            </p>
+            <p className="text-muted-foreground leading-relaxed">{t('pages.about.team.content')}</p>
           </CardContent>
         </Card>
 

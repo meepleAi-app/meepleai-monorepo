@@ -11,6 +11,12 @@
 
 import { WelcomeContent } from './_content';
 
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Benvenuto · MeepleAI',
+};
+
 export default async function WelcomePage({
   searchParams,
 }: {

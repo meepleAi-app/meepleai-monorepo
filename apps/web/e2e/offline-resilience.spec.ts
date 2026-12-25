@@ -87,13 +87,15 @@ async function bornIn(page: Page, theme: Theme): Promise<void> {
 
 /**
  * WCAG contrast of the text of `element` against what is painted behind it. The browser converts the colours (a
- * canvas pixel: computed colours can be `lab()` or `oklch()`), and the translucent fills are composited up the
- * ancestors to the first opaque one, or to white.
+ * canvas pixel: computed colours can be `lab()` or `oklch()`). The pixel is composed as the browser paints it, from
+ * the root down: each ancestor's fill, and each ancestor's `opacity` applied to its whole group, so a translucent fill
+ * or a faded line (`opacity-90`, a fade still running) counts. Measured twice, with the text and without.
  */
 function contrastInPage(element: Element): number {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('no 2d canvas');
-  const rgba = (css: string): [number, number, number, number] => {
+  type Rgba = [number, number, number, number];
+  const rgba = (css: string): Rgba => {
     ctx.clearRect(0, 0, 1, 1);
     ctx.fillStyle = '#000';
     ctx.fillStyle = css;
@@ -101,27 +103,34 @@ function contrastInPage(element: Element): number {
     const d = ctx.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2], d[3] / 255];
   };
-  const over = (top: number[], bottom: number[]) =>
-    [0, 1, 2].map(i => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+  const over = (top: Rgba, bottom: Rgba): Rgba => {
+    const a = top[3] + bottom[3] * (1 - top[3]);
+    if (a === 0) return [0, 0, 0, 0];
+    const c = [0, 1, 2].map(i => (top[i] * top[3] + bottom[i] * bottom[3] * (1 - top[3])) / a);
+    return [c[0], c[1], c[2], a];
+  };
 
-  const layers: number[][] = [];
-  for (let e: Element | null = element; e; e = e.parentElement) {
-    const fill = rgba(getComputedStyle(e).backgroundColor);
-    if (fill[3] > 0) layers.push(fill);
-    if (fill[3] >= 1) break;
-  }
-  let background = [255, 255, 255, 1];
-  for (const layer of layers.reverse()) background = over(layer, background);
-  const text = over(rgba(getComputedStyle(element).color), background);
+  const chain: Element[] = [];
+  for (let e: Element | null = element; e; e = e.parentElement) chain.push(e);
+  // The group of each node, from the text up: its fill under what it contains, faded by its own opacity.
+  const paint = (withText: boolean): Rgba => {
+    let group: Rgba = withText ? rgba(getComputedStyle(element).color) : [0, 0, 0, 0];
+    for (const node of chain) {
+      const style = getComputedStyle(node);
+      group = over(group, rgba(style.backgroundColor));
+      group = [group[0], group[1], group[2], group[3] * Number(style.opacity)];
+    }
+    return over(group, [255, 255, 255, 1]);
+  };
 
-  const luminance = (c: number[]) => {
+  const luminance = (c: Rgba) => {
     const [r, g, b] = c.slice(0, 3).map(v => {
       const s = v / 255;
       return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  const [hi, lo] = [luminance(text), luminance(background)].sort((a, b) => b - a);
+  const [hi, lo] = [luminance(paint(true)), luminance(paint(false))].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
 

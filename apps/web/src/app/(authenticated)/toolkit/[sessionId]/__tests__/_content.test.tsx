@@ -6,6 +6,8 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
+
 import { ActiveSessionPageContent } from '../_content';
 
 const useSessionSyncMock = vi.hoisted(() => vi.fn());
@@ -124,19 +126,22 @@ describe('Toolkit session page — #4114', () => {
       scores: [],
     });
 
-    render(<ActiveSessionPageContent />);
+    render(<ActiveSessionPageContent />, { wrapper: ItalianIntl });
 
     expect(screen.getByTestId('session-header')).toHaveTextContent(
       'XYZ789 2026-10-14T10:00:00.000Z'
     );
-    expect(screen.getByTestId('sync-unavailable-banner')).toBeInTheDocument();
+    // #5351: the banner speaks Italian.
+    expect(screen.getByTestId('sync-unavailable-banner')).toHaveTextContent(
+      'Aggiornamento in tempo reale non disponibile'
+    );
     expect(screen.queryByText('SSE connection failed')).toBeNull();
   });
 
   it('shows no banner while the stream is fine', () => {
     useSessionSyncMock.mockReturnValue({ isConnected: true, error: null, scores: [] });
 
-    render(<ActiveSessionPageContent />);
+    render(<ActiveSessionPageContent />, { wrapper: ItalianIntl });
 
     expect(screen.getByTestId('session-header')).toBeInTheDocument();
     expect(screen.queryByTestId('sync-unavailable-banner')).toBeNull();
@@ -146,7 +151,7 @@ describe('Toolkit session page — #4114', () => {
     useSessionSyncMock.mockReturnValue({ isConnected: false, error: null, scores: [] });
     storeState.current = store({ error: 'Session not found' });
 
-    render(<ActiveSessionPageContent />);
+    render(<ActiveSessionPageContent />, { wrapper: ItalianIntl });
 
     expect(screen.getByText('Session not found')).toBeInTheDocument();
     expect(screen.queryByTestId('session-header')).toBeNull();
@@ -158,7 +163,7 @@ describe('Toolkit session page — #4114', () => {
     useSessionSyncMock.mockReturnValue({ isConnected: true, error: null, scores: [] });
     currentUser.current = { id: 'user-creator' };
 
-    render(<ActiveSessionPageContent />);
+    render(<ActiveSessionPageContent />, { wrapper: ItalianIntl });
 
     expect(screen.getByTestId('header-pause')).toBeInTheDocument();
     expect(screen.getByTestId('header-finalize')).toBeInTheDocument();
@@ -168,7 +173,7 @@ describe('Toolkit session page — #4114', () => {
     useSessionSyncMock.mockReturnValue({ isConnected: true, error: null, scores: [] });
     currentUser.current = { id: 'user-other-player' };
 
-    render(<ActiveSessionPageContent />);
+    render(<ActiveSessionPageContent />, { wrapper: ItalianIntl });
 
     expect(screen.getByTestId('session-header')).toBeInTheDocument();
     expect(screen.queryByTestId('header-pause')).toBeNull();

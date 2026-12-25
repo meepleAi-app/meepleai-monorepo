@@ -2826,6 +2826,28 @@
         "shareAction": "Condividi"
       }
     },
+    "toolkitSession": {
+      "loading": "Apro la partita…",
+      "participants": "Giocatori",
+      "scoringRules": "Regole di punteggio",
+      "syncUnavailable": "Aggiornamento in tempo reale non disponibile. La partita funziona: ricarica la pagina per vedere le modifiche degli altri giocatori.",
+      "loadError": {
+        "title": "Non riesco ad aprire la partita",
+        "notFound": "Questa partita non esiste più.",
+        "forbidden": "Non fai parte di questa partita.",
+        "other": "Controlla la connessione e riprova.",
+        "retry": "Riprova",
+        "back": "Torna al gioco"
+      },
+      "toast": {
+        "paused": "Partita in pausa",
+        "resumed": "Partita ripresa",
+        "finalized": "Partita conclusa",
+        "scoreFailed": "Punteggio non salvato, riprova",
+        "pauseFailed": "Pausa non riuscita, riprova",
+        "finalizeFailed": "Non riesco a chiudere la partita, riprova"
+      }
+    },
     "toolkitHistory": {
       "hero": {
         "breadcrumbToolkit": "Toolkit",

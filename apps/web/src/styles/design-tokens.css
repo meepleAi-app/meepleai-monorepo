@@ -92,7 +92,8 @@
     /* Cookie consent banner clearance (#4060).
      * Overwritten at run-time by `CookieConsentBanner`, which measures itself
      * with a ResizeObserver and writes the result as an inline custom property
-     * on <html>. Consumers: `body { padding-bottom }` (globals.css) and the
+     * on <html>. Consumers: the room rule `html[data-cookie-banner] body`
+     * (globals.css), where the page ends where the banner begins, and the
      * bottom-fixed chrome that has to stack above the banner instead of under
      * it (`MobileBottomBar`).
      * Why measured and not a constant: the same banner is 169px tall at 1366px

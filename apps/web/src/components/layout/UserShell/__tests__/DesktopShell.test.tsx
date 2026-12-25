@@ -158,6 +158,12 @@ describe('DesktopShell', () => {
     expect(screen.getByTestId('email-verification-banner-stub')).toBeInTheDocument();
   });
 
+  // #4060: while the cookie banner is on screen the page scrolls in an area that ends where the banner begins
+  // (globals.css), as tall as the window minus `--cookie-banner-height`. The shell measures itself on that area,
+  // not on the window: the var is 0px without the banner, so the height is the window's.
+  const ROOM_HEIGHT = 'h-[calc(100dvh-var(--cookie-banner-height,0px))]';
+  const ROOM_MIN_HEIGHT = 'min-h-[calc(100dvh-var(--cookie-banner-height,0px))]';
+
   // #5406: the chat of the game fills the window under the bars and the banners. The root is as tall as the window,
   // `main` is a flex column that does not grow past it, and the chat takes what is left (`flex-1`).
   describe('on the chat of a game (fillsViewport, #5406)', () => {
@@ -169,8 +175,8 @@ describe('DesktopShell', () => {
         </DesktopShell>
       );
       const root = container.firstElementChild as HTMLElement;
-      expect(root.className.split(/\s+/)).toContain('h-dvh');
-      expect(root.className.split(/\s+/)).not.toContain('min-h-dvh');
+      expect(root.className.split(/\s+/)).toContain(ROOM_HEIGHT);
+      expect(root.className.split(/\s+/)).not.toContain(ROOM_MIN_HEIGHT);
 
       const main = screen.getByRole('main').className.split(/\s+/);
       expect(main).toEqual(
@@ -186,8 +192,8 @@ describe('DesktopShell', () => {
         </DesktopShell>
       );
       const root = (container.firstElementChild as HTMLElement).className.split(/\s+/);
-      expect(root).toContain('min-h-dvh');
-      expect(root).not.toContain('h-dvh');
+      expect(root).toContain(ROOM_MIN_HEIGHT);
+      expect(root).not.toContain(ROOM_HEIGHT);
 
       const main = screen.getByRole('main').className.split(/\s+/);
       expect(main).not.toContain('flex-col');

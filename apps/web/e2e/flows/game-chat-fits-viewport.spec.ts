@@ -52,7 +52,10 @@ async function openChatFromTheGamePage(page: Page): Promise<void> {
   await expect(questionField(page)).toBeVisible();
 }
 
-/** Il documento non scorre: la pagina è alta quanto la finestra, ed è in cima. */
+/**
+ * Il documento non scorre: la pagina è alta quanto la finestra, ed è in cima. Con il banner dei cookie aperto (#4060)
+ * scorre `body`, in un'area alta quanto la finestra meno il banner: neanche quella deve scorrere.
+ */
 async function expectDocumentFits(page: Page, where: string): Promise<void> {
   // Il layout si assesta dopo l'idratazione e i banner: si aspetta la condizione, non un tempo.
   await expect
@@ -61,11 +64,16 @@ async function expectDocumentFits(page: Page, where: string): Promise<void> {
     })
     .toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => window.scrollY), `${where}: scrollY`).toBe(0);
+  expect(
+    await page.evaluate(() => document.body.scrollHeight - document.body.clientHeight),
+    `${where}: body scrollHeight - clientHeight`
+  ).toBeLessThanOrEqual(0);
 }
 
 /** #5464: la barra della partita in corso, sotto le barre in alto: sulla pagina del gioco non c'è, sulla chat sì. */
 const liveBar = (page: Page) => page.getByRole('complementary', { name: 'Partita in corso' });
 const emailBanner = (page: Page) => page.getByTestId('email-verification-banner');
+const cookieBanner = (page: Page) => page.getByTestId('cookie-consent-banner');
 
 const PHONE_CASES: ReadonlyArray<{
   readonly name: string;
@@ -87,6 +95,7 @@ const PHONE_CASES: ReadonlyArray<{
     expectCase: async page => {
       await expect(liveBar(page)).toHaveCount(0);
       await expect(emailBanner(page)).toHaveCount(0);
+      await expect(cookieBanner(page)).toHaveCount(0);
     },
   },
   {
@@ -94,6 +103,15 @@ const PHONE_CASES: ReadonlyArray<{
     options: { emailVerified: false },
     expectCase: async page => {
       await expect(emailBanner(page)).toBeVisible();
+    },
+  },
+  {
+    // #4060: chi arriva alla serata con un telefono nuovo apre la chat con il banner dei cookie ancora aperto in fondo.
+    // La pagina finisce dove il banner comincia, e la barra in basso gli sta sopra: il campo e «Invia» restano liberi.
+    name: 'the cookie banner of a first visit',
+    options: { cookieConsent: false },
+    expectCase: async page => {
+      await expect(cookieBanner(page)).toBeVisible();
     },
   },
 ];

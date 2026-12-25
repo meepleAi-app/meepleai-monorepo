@@ -12,9 +12,10 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 import { Button } from '@/components/ui/primitives/button';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -62,15 +63,49 @@ export function useCookieConsent() {
 
 /**
  * CSS custom property through which the banner tells the rest of the layout how
- * much vertical space it is occupying. Read by `body { padding-bottom }`
- * (globals.css) and by the bottom-fixed chrome (`MobileBottomBar`); its 0px
- * default lives in design-tokens.css.
+ * much vertical space it is occupying. Read by the room rule in globals.css and
+ * by the bottom-fixed chrome (`MobileBottomBar`); its 0px default lives in
+ * design-tokens.css.
  */
 const BANNER_HEIGHT_VAR = '--cookie-banner-height';
 
 /**
- * Publishes the banner's own height to {@link BANNER_HEIGHT_VAR} for as long as
- * it is on screen, so the layout can reserve space instead of being overlapped.
+ * #4060: set on the document root while the banner is on screen. globals.css
+ * then stops the root from scrolling and makes `body` the scroll area, as tall
+ * as the window minus {@link BANNER_HEIGHT_VAR}: the page ends where the banner
+ * begins, so nothing in it sits under the banner, without scrolling. A
+ * `padding-bottom` was not room: it lengthened the document and moved nothing,
+ * so at scroll 0 the banner still took the clicks meant for what was in its band.
+ */
+const ROOM_ATTRIBUTE = 'data-cookie-banner';
+
+/**
+ * Marks the root. The reading position moves with the scroll area: when the root
+ * stops scrolling, the document shrinks to the window and its scroll drops to 0,
+ * so without the move the page would jump to its top — opening the preferences
+ * from the footer, at the bottom of a long page, among others.
+ */
+function makeRoom() {
+  const root = document.documentElement;
+  if (root.hasAttribute(ROOM_ATTRIBUTE)) return;
+  const y = window.scrollY;
+  root.setAttribute(ROOM_ATTRIBUTE, '');
+  if (y > 0) document.body.scrollTop = y;
+}
+
+/** Unmarks the root and hands the reading position back to the window. */
+function giveRoomBack() {
+  const root = document.documentElement;
+  root.style.removeProperty(BANNER_HEIGHT_VAR);
+  if (!root.hasAttribute(ROOM_ATTRIBUTE)) return;
+  const y = document.body.scrollTop;
+  root.removeAttribute(ROOM_ATTRIBUTE);
+  if (y > 0) window.scrollTo({ top: y, behavior: 'instant' });
+}
+
+/**
+ * Makes room for the banner for as long as it is on screen: publishes its height
+ * to {@link BANNER_HEIGHT_VAR} and marks the root with {@link ROOM_ATTRIBUTE}.
  *
  * The height has to be measured rather than hardcoded: the same banner is 169px
  * tall at 1366px of viewport width and 281px at 390px (the action row wraps),
@@ -78,17 +113,16 @@ const BANNER_HEIGHT_VAR = '--cookie-banner-height';
  * would be wrong in at least two of those three states. The ResizeObserver
  * covers all of them with one mechanism (resize, wrap, expand).
  */
-function usePublishedBannerHeight(isVisible: boolean) {
+function useRoomForBanner(isVisible: boolean) {
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const el = bannerRef.current;
     // `isVisible` is in the dep array precisely so this cleanup runs the moment
-    // the banner stops rendering (consent given): otherwise the reserved space
-    // would outlive the banner as a permanent dead strip at the page bottom.
-    const release = () => document.documentElement.style.removeProperty(BANNER_HEIGHT_VAR);
+    // the banner stops rendering (consent given): otherwise the room would
+    // outlive the banner as a permanent dead strip at the page bottom.
     if (!isVisible || !el) {
-      release();
+      giveRoomBack();
       return;
     }
 
@@ -103,31 +137,91 @@ function usePublishedBannerHeight(isVisible: boolean) {
       document.documentElement.style.setProperty(BANNER_HEIGHT_VAR, `${el.offsetHeight}px`);
     };
 
+    // The height first, so the room rule never applies with the 0px default.
     publish();
+    makeRoom();
 
-    if (typeof ResizeObserver === 'undefined') return release;
+    if (typeof ResizeObserver === 'undefined') return giveRoomBack;
     const observer = new ResizeObserver(publish);
     observer.observe(el);
     return () => {
       observer.disconnect();
-      release();
+      giveRoomBack();
     };
   }, [isVisible]);
+
+  useTopOfNewPage(isVisible);
 
   return bannerRef;
 }
 
-interface CookieConsentBannerProps {
-  className?: string;
-  /** Force show even if user already consented (for "Manage Cookies" flow) */
-  forceShow?: boolean;
-  /** Called when banner is dismissed after forceShow */
-  onDismiss?: () => void;
+/**
+ * On a new page, the scroll area goes back to its top. Next brings a new page to
+ * the top by scrolling `<html>`, which does not scroll while the room is made, and
+ * then falls back to `scrollIntoView()` on the page's first element: the page
+ * would open with its top under the sticky top bar (#5315). A link to an anchor
+ * keeps the scroll Next gave it.
+ */
+function useTopOfNewPage(isVisible: boolean) {
+  const pathname = usePathname();
+  const previous = useRef(pathname);
+
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    if (!isVisible || window.location.hash) return;
+    document.body.scrollTop = 0;
+  }, [pathname, isVisible]);
 }
 
-export function CookieConsentBanner({ className, forceShow, onDismiss }: CookieConsentBannerProps) {
+/**
+ * #4060: the app mounts ONE banner, in providers.tsx. «Gestisci Cookie» used to
+ * mount a second one with `forceShow`: the two kept separate consent state, and
+ * accepting on one could leave the other on screen with no room made for it. A
+ * request to open the preferences now goes to the one banner, and a choice made
+ * on it spends the request.
+ */
+let preferencesRequested = false;
+const requestListeners = new Set<() => void>();
+
+function setPreferencesRequested(value: boolean) {
+  if (preferencesRequested === value) return;
+  preferencesRequested = value;
+  requestListeners.forEach(listener => listener());
+}
+
+function subscribeToRequests(listener: () => void) {
+  requestListeners.add(listener);
+  return () => {
+    requestListeners.delete(listener);
+  };
+}
+
+/** Opens the app's cookie banner, consent given or not, until a choice is made on it. */
+export function openCookiePreferences(): void {
+  setPreferencesRequested(true);
+}
+
+function usePreferencesRequested(): boolean {
+  return useSyncExternalStore(
+    subscribeToRequests,
+    () => preferencesRequested,
+    () => false
+  );
+}
+
+interface CookieConsentBannerProps {
+  className?: string;
+}
+
+/**
+ * Mount it once, in providers.tsx. To show it again after consent was given, call
+ * {@link openCookiePreferences}.
+ */
+export function CookieConsentBanner({ className }: CookieConsentBannerProps) {
   const { t } = useTranslation();
   const { consent, updateConsent, hasConsented } = useCookieConsent();
+  const requested = usePreferencesRequested();
   const [showDetails, setShowDetails] = useState(false);
   const [mounted, setMounted] = useState(false);
 
@@ -140,7 +234,7 @@ export function CookieConsentBanner({ className, forceShow, onDismiss }: CookieC
     setMounted(true);
   }, []);
 
-  // Sync local state when consent changes (e.g. forceShow with existing consent)
+  // Sync local state when consent changes (e.g. preferences reopened with existing consent)
   useEffect(() => {
     if (consent) {
       setLocalAnalytics(consent.analytics);
@@ -149,26 +243,25 @@ export function CookieConsentBanner({ className, forceShow, onDismiss }: CookieC
   }, [consent]);
 
   // Don't render anything until mounted (avoid hydration mismatch)
-  // Don't render if user already consented (unless forceShow)
-  const isVisible = mounted && (!hasConsented || Boolean(forceShow));
-  const bannerRef = usePublishedBannerHeight(isVisible);
+  // Don't render if user already consented (unless the preferences were requested)
+  const isVisible = mounted && (!hasConsented || requested);
+  const bannerRef = useRoomForBanner(isVisible);
 
   if (!isVisible) return null;
 
-  const handleAcceptAll = () => {
-    updateConsent({ analytics: true, functional: true });
-    onDismiss?.();
+  // The one banner stays mounted: a choice also folds the details back, for the next opening.
+  const choose = (choice: { analytics: boolean; functional: boolean }) => {
+    updateConsent(choice);
+    setShowDetails(false);
+    setPreferencesRequested(false);
   };
 
-  const handleAcceptEssentialOnly = () => {
-    updateConsent({ analytics: false, functional: false });
-    onDismiss?.();
-  };
+  const handleAcceptAll = () => choose({ analytics: true, functional: true });
 
-  const handleSavePreferences = () => {
-    updateConsent({ analytics: localAnalytics, functional: localFunctional });
-    onDismiss?.();
-  };
+  const handleAcceptEssentialOnly = () => choose({ analytics: false, functional: false });
+
+  const handleSavePreferences = () =>
+    choose({ analytics: localAnalytics, functional: localFunctional });
 
   return (
     <div

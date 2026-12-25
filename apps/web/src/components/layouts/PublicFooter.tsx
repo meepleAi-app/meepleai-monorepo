@@ -12,12 +12,10 @@
 
 'use client';
 
-import { useState } from 'react';
-
 import { ExternalLinkIcon } from 'lucide-react';
 import Link from 'next/link';
 
-import { CookieConsentBanner } from '@/components/legal/CookieConsentBanner';
+import { openCookiePreferences } from '@/components/legal/CookieConsentBanner';
 import { BrandMark } from '@/components/ui/brand';
 import { cn } from '@/lib/utils';
 
@@ -64,7 +62,6 @@ export function PublicFooter({
   className,
 }: PublicFooterProps) {
   const currentYear = new Date().getFullYear();
-  const [showCookieManager, setShowCookieManager] = useState(false);
 
   return (
     <>
@@ -162,7 +159,8 @@ export function PublicFooter({
                   ))}
                   <li>
                     <button
-                      onClick={() => setShowCookieManager(true)}
+                      // #4060: opens the app's one banner; the footer mounts none of its own.
+                      onClick={openCookiePreferences}
                       className={cn(
                         'text-sm text-muted-foreground hover:text-foreground transition-colors',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm'
@@ -190,9 +188,6 @@ export function PublicFooter({
           </div>
         </div>
       </footer>
-      {showCookieManager && (
-        <CookieConsentBanner forceShow onDismiss={() => setShowCookieManager(false)} />
-      )}
     </>
   );
 }

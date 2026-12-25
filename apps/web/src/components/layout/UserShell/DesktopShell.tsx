@@ -47,6 +47,12 @@ interface DesktopShellProps {
  * The bottom padding is the height of `MobileBottomBar`, the same token
  * (`--size-mobile-nav-height`, #5406): with `pb-16` it was 64 px against a bar of
  * 68, and the last 4 px of every page ended under the bar.
+ *
+ * #4060: "the window" is the window minus the cookie banner. While the banner is
+ * on screen the page scrolls in an area that ends where the banner begins
+ * (globals.css), as tall as `100dvh - --cookie-banner-height`, and the root
+ * measures itself on that area: at `h-dvh` the chat would be taller than it, and
+ * its field would end out of view. The var is 0px without the banner.
  */
 export function DesktopShell({ children }: DesktopShellProps) {
   const pathname = usePathname();
@@ -54,7 +60,14 @@ export function DesktopShell({ children }: DesktopShellProps) {
   const fills = fillsViewport(pathname);
 
   return (
-    <div className={cn('flex flex-col bg-[var(--bg)]', fills ? 'h-dvh' : 'min-h-dvh')}>
+    <div
+      className={cn(
+        'flex flex-col bg-[var(--bg)]',
+        fills
+          ? 'h-[calc(100dvh-var(--cookie-banner-height,0px))]'
+          : 'min-h-[calc(100dvh-var(--cookie-banner-height,0px))]'
+      )}
+    >
       <AppTopBar />
       <MobileTopBar />
 

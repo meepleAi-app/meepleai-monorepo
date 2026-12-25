@@ -232,18 +232,28 @@ describe('CookieConsentBanner — the page makes room for it (#4060)', () => {
     // vitest.setup.tsx stubs ResizeObserver as a no-op, so without this one a test only ever sees
     // the first measurement — never the resize, the wrapped button row or the expanded checkboxes
     // that are the reason the height is measured at run time.
+    // Like the real one, it reports only on what it observes.
+    let watched: Element | null = null;
     let observed: (() => void) | null = null;
     const original = globalThis.ResizeObserver;
 
     beforeEach(() => {
+      watched = null;
       observed = null;
       globalThis.ResizeObserver = class {
         constructor(callback: ResizeObserverCallback) {
-          observed = () => callback([], this as unknown as ResizeObserver);
+          observed = () => {
+            if (watched) callback([], this as unknown as ResizeObserver);
+          };
         }
-        observe() {}
-        unobserve() {}
+        observe(target: Element) {
+          watched = target;
+        }
+        unobserve() {
+          watched = null;
+        }
         disconnect() {
+          watched = null;
           observed = null;
         }
       } as unknown as typeof ResizeObserver;
@@ -256,6 +266,7 @@ describe('CookieConsentBanner — the page makes room for it (#4060)', () => {
     it('publishes the new height', () => {
       render(<CookieConsentBanner />);
       const banner = screen.getByTestId('cookie-consent-banner');
+      expect(watched).toBe(banner);
       let height = 169;
       Object.defineProperty(banner, 'offsetHeight', { configurable: true, get: () => height });
 

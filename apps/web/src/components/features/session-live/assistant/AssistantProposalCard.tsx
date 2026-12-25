@@ -14,11 +14,15 @@
  * says what the cell is and what it becomes, then what was written in place of what (#4728). The
  * value is the cell's, not the player's total. A card that wrote nothing shows no value, and so does
  * one being applied from another device: its points may be a correction this card does not know.
+ *
+ * The last score card written offers «Annulla» (#4728, fetta 3c-2), as the score sheet does for its last write:
+ * which card that is, and what the undo answered, come from the panel.
  */
 
 import { useId, useState, type FormEvent, type JSX } from 'react';
 
 import { Button } from '@/components/ui/primitives/button';
+import type { AssistantUndoOutcome } from '@/hooks/queries/useSessionAssistant';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   ASSISTANT_PROPOSAL_KIND,
@@ -52,6 +56,12 @@ export interface AssistantProposalCardProps {
   readonly errorCode: string | null;
   readonly onConfirm: (points?: number) => void;
   readonly onReject: () => void;
+  /** #4728: this is the last score card written, and it can still be undone. */
+  readonly canUndo: boolean;
+  readonly undoing: boolean;
+  /** #4728: what the undo of this card answered, if it was asked. */
+  readonly undoOutcome: AssistantUndoOutcome['kind'] | null;
+  readonly onUndo: () => void;
 }
 
 function signed(points: number): string {
@@ -95,6 +105,10 @@ export function AssistantProposalCard({
   errorCode,
   onConfirm,
   onReject,
+  canUndo,
+  undoing,
+  undoOutcome,
+  onUndo,
 }: AssistantProposalCardProps): JSX.Element {
   const { t } = useTranslation();
   const inputId = useId();
@@ -105,6 +119,7 @@ export function AssistantProposalCard({
 
   const isScore = proposal.kind === ASSISTANT_PROPOSAL_KIND.score;
   const isPending = proposal.status === ASSISTANT_PROPOSAL_STATUS.pending;
+  const wroteCell = isScore && WRITTEN.has(proposal.status);
   const busy = confirming || rejecting;
   const canConfirm = isPending && !busy && !confirmBlocked;
 
@@ -176,6 +191,30 @@ export function AssistantProposalCard({
       {cellText !== null ? (
         <p data-slot="assistant-proposal-cell" className="mt-1 text-xs text-muted-foreground">
           {cellText}
+        </p>
+      ) : null}
+
+      {wroteCell && (undoOutcome === 'restored' || undoOutcome === 'cleared') ? (
+        <p data-slot="assistant-proposal-undone" className="mt-1 text-xs text-muted-foreground">
+          {undoOutcome === 'restored'
+            ? t('pages.sessionLive.assistant.card.undoneRestored', {
+                before: proposal.cellValueBefore ?? 0,
+              })
+            : t('pages.sessionLive.assistant.card.undoneCleared')}
+        </p>
+      ) : null}
+
+      {wroteCell && (undoOutcome === 'changed' || undoOutcome === 'failed') ? (
+        <p
+          role="alert"
+          data-slot="assistant-proposal-undo-error"
+          className="mt-1 text-xs text-destructive-text"
+        >
+          {t(
+            undoOutcome === 'changed'
+              ? 'pages.sessionLive.assistant.card.undoChanged'
+              : 'pages.sessionLive.assistant.card.undoFailed'
+          )}
         </p>
       ) : null}
 
@@ -264,6 +303,22 @@ export function AssistantProposalCard({
               {t('pages.sessionLive.assistant.card.busy')}
             </span>
           ) : null}
+        </div>
+      ) : null}
+
+      {wroteCell && canUndo ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            data-slot="assistant-proposal-undo"
+            disabled={undoing}
+            aria-busy={undoing}
+            onClick={onUndo}
+          >
+            {t('pages.sessionLive.assistant.card.undo')}
+          </Button>
         </div>
       ) : null}
     </article>

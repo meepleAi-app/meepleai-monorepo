@@ -55,6 +55,22 @@ describe('AssistantProposalDtoSchema (#4373)', () => {
     expect(AssistantProposalDtoSchema.parse(turn).expectedTurnIndex).toBe(4);
   });
 
+  it('keeps whether the cell was empty: undoing the confirmation removes it, it does not write 0 (#4728)', () => {
+    expect(AssistantProposalDtoSchema.parse({ ...proposal, cellWasEmpty: true }).cellWasEmpty).toBe(
+      true
+    );
+    expect(
+      AssistantProposalDtoSchema.parse({ ...proposal, cellWasEmpty: false }).cellWasEmpty
+    ).toBe(false);
+  });
+
+  it('accepts a proposal saved before cellWasEmpty existed, or a turn proposal (#4728)', () => {
+    expect(AssistantProposalDtoSchema.parse(proposal).cellWasEmpty).toBeUndefined();
+    expect(
+      AssistantProposalDtoSchema.parse({ ...proposal, cellWasEmpty: null }).cellWasEmpty
+    ).toBeNull();
+  });
+
   it('does not break on a field or a status the server adds later', () => {
     const later = { ...proposal, status: 'Superseded', confidence: 0.9 };
     const parsed = AssistantProposalDtoSchema.parse(later);

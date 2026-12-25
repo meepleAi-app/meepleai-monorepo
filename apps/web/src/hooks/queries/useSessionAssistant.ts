@@ -11,6 +11,11 @@
  *   - proposals are confirmed one at a time. A score card and a turn card confirmed in the same
  *     instant collide on the concurrency of the session and one becomes `Failed`, so while a
  *     confirmation is in flight no other one starts.
+ *
+ * #4728: the last score card this host wrote can be undone, as the last write of the score sheet (decision of
+ * 2026-12-24: only the last one). The hook remembers it from its own confirmations, not from the order of the
+ * list, because the host can confirm an older card after a newer one. The undo is built from what the card
+ * wrote: the value written, and the value before, or none if the cell was empty (#5605).
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,17 +23,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import { ApiError } from '@/lib/api/core/errors';
+import { ApiError, ConflictError } from '@/lib/api/core/errors';
 import {
+  ASSISTANT_PROPOSAL_KIND,
   ASSISTANT_PROPOSAL_STATUS,
   type AssistantProposalDto,
   type AssistantTurnEvent,
   type SessionAssistantPanelDto,
+  type UndoScoreRequest,
 } from '@/lib/api/schemas/live-sessions.schemas';
 import type { Citation } from '@/lib/api/schemas/streaming.schemas';
 import { askSessionAssistant } from '@/lib/session-live/assistant-stream';
 
 import { liveSessionKeys } from './useLiveSession';
+import { useUndoRoundScore } from './useUndoRoundScore';
 
 export const sessionAssistantKeys = {
   panel: (sessionId: string, language: string) =>
@@ -86,12 +94,56 @@ export interface UseSessionAssistantResult {
   readonly confirmingId: string | null;
   readonly rejectingId: string | null;
   readonly actionError: AssistantActionError | null;
+  /** #4728: the last score card this host wrote, while it can still be undone. */
+  readonly undoableId: string | null;
+  readonly undoingId: string | null;
+  /** #4728: what the last undo answered, for the card it was asked from. */
+  readonly undoOutcome: AssistantUndoOutcome | null;
   ask(question: string): Promise<void>;
   confirm(proposalId: string, points?: number): Promise<void>;
   reject(proposalId: string): Promise<void>;
+  /** #4728: undoes what the card wrote: the value before comes back, or the cell is removed if it was empty. */
+  undo(proposalId: string): Promise<void>;
+}
+
+/**
+ * #4728: `restored` and `cleared` are undone; `changed` is a 409 `score_changed` (the cell no longer holds what
+ * the card wrote, so it cannot be undone any more); `failed` is any other refusal, and the card offers it again.
+ */
+export interface AssistantUndoOutcome {
+  readonly proposalId: string;
+  readonly kind: 'restored' | 'cleared' | 'changed' | 'failed';
 }
 
 const IDLE_TURN: AssistantTurnState = { running: false, tool: null, errorCode: null };
+
+/** The 409 of an undo whose cell no longer holds the value written (`LiveGameSession.ScoreChangedErrorCode`). */
+const SCORE_CHANGED_CODE = 'score_changed';
+
+/** The states in which a card wrote its cell. */
+const WRITTEN_STATUSES = new Set<string>([
+  ASSISTANT_PROPOSAL_STATUS.accepted,
+  ASSISTANT_PROPOSAL_STATUS.edited,
+]);
+
+/**
+ * #4728: the undo of what a score card wrote, or null when the card does not say enough to build it. A card saved
+ * before #5605 has no `cellWasEmpty`: its `cellValueBefore` of 0 may be an empty cell or a 0, and undoing it would
+ * guess.
+ */
+export function undoRequestOf(proposal: AssistantProposalDto): UndoScoreRequest | null {
+  if (proposal.kind !== ASSISTANT_PROPOSAL_KIND.score || !WRITTEN_STATUSES.has(proposal.status)) {
+    return null;
+  }
+  const { playerId, round, dimension, resultingValue, cellValueBefore, cellWasEmpty } = proposal;
+  if (!playerId || round == null || !dimension || resultingValue == null || cellWasEmpty == null) {
+    return null;
+  }
+  const cell = { playerId, round, dimension, writtenValue: resultingValue };
+  if (cellWasEmpty) return { ...cell, previousValue: null };
+  if (cellValueBefore == null) return null;
+  return { ...cell, previousValue: cellValueBefore };
+}
 
 /** The fallback when a turn fails without a code (a network error, a broken stream). */
 export const ASSISTANT_UNAVAILABLE_CODE = 'assistant_unavailable';
@@ -161,10 +213,15 @@ export function useSessionAssistant(
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<AssistantActionError | null>(null);
+  const [lastWrittenId, setLastWrittenId] = useState<string | null>(null);
+  const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [undoOutcome, setUndoOutcome] = useState<AssistantUndoOutcome | null>(null);
+  const { mutateAsync: undoScore } = useUndoRoundScore(sessionId);
 
   // Refs, not state: a second tap in the same tick must see the first one.
   const turnRunning = useRef(false);
   const confirming = useRef<string | null>(null);
+  const undoing = useRef(false);
 
   // The read is the truth: when it arrives, it replaces what a turn added on top.
   useEffect(() => {
@@ -301,6 +358,10 @@ export function useSessionAssistant(
           points
         );
         setProposals(previous => upsert(previous, result));
+        // #4728: a score card written takes the place of the last one; passing the turn writes no cell.
+        if (result.kind === ASSISTANT_PROPOSAL_KIND.score && WRITTEN_STATUSES.has(result.status)) {
+          setLastWrittenId(result.id);
+        }
         // The confirmation wrote the game: the scores and the turn on screen are stale.
         await queryClient.invalidateQueries({ queryKey: liveSessionKeys.detail(sessionId) });
       } catch (error) {
@@ -333,6 +394,45 @@ export function useSessionAssistant(
     [sessionId, resync]
   );
 
+  const undo = useCallback(
+    async (proposalId: string) => {
+      if (undoing.current || proposalId !== lastWrittenId) return;
+      const card = proposals.find(p => p.id === proposalId);
+      const request = card ? undoRequestOf(card) : null;
+      if (request === null) return;
+      undoing.current = true;
+      setUndoingId(proposalId);
+      setUndoOutcome(null);
+      // Another card written meanwhile is the last one now: it keeps its «Annulla».
+      const notLastAnyMore = (current: string | null) => (current === proposalId ? null : current);
+      try {
+        // `useUndoRoundScore` reads the live session again, whatever the answer.
+        await undoScore(request);
+        setUndoOutcome({
+          proposalId,
+          kind: request.previousValue === null ? 'cleared' : 'restored',
+        });
+        setLastWrittenId(notLastAnyMore);
+      } catch (error) {
+        if (error instanceof ConflictError && error.code === SCORE_CHANGED_CODE) {
+          // The cell no longer holds what the card wrote: an undo now would undo someone else's write.
+          setUndoOutcome({ proposalId, kind: 'changed' });
+          setLastWrittenId(notLastAnyMore);
+        } else {
+          setUndoOutcome({ proposalId, kind: 'failed' });
+        }
+      } finally {
+        undoing.current = false;
+        setUndoingId(null);
+      }
+    },
+    [lastWrittenId, proposals, undoScore]
+  );
+
+  const lastWritten =
+    lastWrittenId === null ? undefined : proposals.find(p => p.id === lastWrittenId);
+  const undoableId = lastWritten && undoRequestOf(lastWritten) ? lastWritten.id : null;
+
   return {
     availability: panel.data
       ? {
@@ -350,8 +450,12 @@ export function useSessionAssistant(
     confirmingId,
     rejectingId,
     actionError,
+    undoableId,
+    undoingId,
+    undoOutcome,
     ask,
     confirm,
     reject,
+    undo,
   };
 }

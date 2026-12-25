@@ -4258,6 +4258,11 @@
           "cancel": "Annulla",
           "reject": "Rifiuta",
           "busy": "Un'altra conferma è in corso.",
+          "undo": "Annulla",
+          "undoneRestored": "Annullato: tornato a {before}",
+          "undoneCleared": "Annullato: punteggio tolto",
+          "undoChanged": "Non annullato: nel frattempo il punteggio è cambiato",
+          "undoFailed": "Non annullato, riprova",
           "status": {
             "Pending": "Da confermare",
             "Applying": "In applicazione",

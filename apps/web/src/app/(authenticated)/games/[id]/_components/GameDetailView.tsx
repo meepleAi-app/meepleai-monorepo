@@ -538,11 +538,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
   // #5315: the catalog page does not show while the page reads the game again or leaves; nor when the library could
   // not be read (`route.kind === 'error'`), where it would offer «Aggiungi alla libreria» to a user who may have the game.
   const shell =
-    effectiveKind === 'loading' || verify || redirectHref
-      ? 'loading'
-      : effectiveKind === 'error' || route?.kind === 'error'
-        ? 'error'
-        : effectiveKind;
+    verify || redirectHref ? 'loading' : route?.kind === 'error' ? 'error' : effectiveKind;
 
   // #5357: the tab says what the page shows (WCAG 2.4.2), from the same state. The catalog page names the catalog: the
   // game page of the same game says only the game's name. While the page reads the game again or leaves for the game

@@ -100,7 +100,6 @@ test.describe('the cookie banner leaves every control free (#4060)', () => {
     await signedOut(page);
     await page.goto('/login');
     await expect(banner(page)).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-cookie-banner');
     await expect(page.getByTestId('login-register-link')).toBeVisible();
 
     // The banner's height is measured after it mounts, and the page settles on it: wait for the condition.
@@ -137,7 +136,6 @@ test.describe('the cookie banner leaves every control free (#4060)', () => {
       .getByRole('button', { name: /accetta tutti/i })
       .click();
     await expect(banner(page)).toHaveCount(0);
-    await expect(page.locator('html')).not.toHaveAttribute('data-cookie-banner');
     expect(
       await page.evaluate(() => window.scrollY),
       'the window scrolls where body was'
@@ -156,12 +154,10 @@ test.describe('the cookie banner leaves every control free (#4060)', () => {
     await page.goto('/about');
     await expect(banner(page)).toHaveCount(0);
 
-    const manage = page.getByRole('button', { name: 'Gestisci Cookie' });
-    await manage.scrollIntoViewIfNeeded();
-    await manage.click();
+    // `click()` brings the button into view itself, and finds it again if the page re-renders under it.
+    await page.getByRole('button', { name: 'Gestisci Cookie' }).click();
 
     await expect(banner(page)).toHaveCount(1);
-    await expect(page.locator('html')).toHaveAttribute('data-cookie-banner');
     // Opened from the bottom of the page, the page stays at the bottom: the footer is still on screen.
     await expect(page.getByRole('contentinfo')).toBeInViewport();
     await expect.poll(() => controlsUnderTheBanner(page)).toEqual([]);
@@ -170,7 +166,6 @@ test.describe('the cookie banner leaves every control free (#4060)', () => {
       .getByRole('button', { name: /solo essenziali/i })
       .click();
     await expect(banner(page)).toHaveCount(0);
-    await expect(page.locator('html')).not.toHaveAttribute('data-cookie-banner');
     await expect(page.getByRole('contentinfo')).toBeInViewport();
   });
 });

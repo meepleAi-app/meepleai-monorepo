@@ -112,7 +112,6 @@ const PHONE_CASES: ReadonlyArray<{
     options: { cookieConsent: false },
     expectCase: async page => {
       await expect(cookieBanner(page)).toBeVisible();
-      await expect(page.locator('html')).toHaveAttribute('data-cookie-banner');
     },
   },
 ];

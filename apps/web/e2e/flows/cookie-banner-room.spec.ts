@@ -168,4 +168,23 @@ test.describe('the cookie banner leaves every control free (#4060)', () => {
     await expect(banner(page)).toHaveCount(0);
     await expect(page.getByRole('contentinfo')).toBeInViewport();
   });
+
+  test('on a first visit, «Gestisci Cookie» does not open a second banner', async ({
+    page,
+    isMobile,
+  }) => {
+    await laptopUnlessPhone(page, isMobile);
+    await signedOut(page);
+    await page.goto('/about');
+    await expect(banner(page)).toHaveCount(1);
+
+    // Before #4060 the footer mounted a banner of its own: two on screen, each blind to the other's consent.
+    await page.getByRole('button', { name: 'Gestisci Cookie' }).click();
+    await expect(banner(page)).toHaveCount(1);
+
+    await banner(page)
+      .getByRole('button', { name: /accetta tutti/i })
+      .click();
+    await expect(banner(page)).toHaveCount(0);
+  });
 });

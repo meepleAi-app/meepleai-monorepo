@@ -137,12 +137,19 @@ export function OfflineIndicator({
   return (
     // The live region stays on the page, empty while there is nothing to say: a region that appears together with
     // its message is often not announced. It lets the clicks through; only the notice takes them.
+    //
+    // At the bottom it stands above the fixed chrome, as the `play-records` CTA does: with `bottom-0` the notice (z-50)
+    // covered every tab of MobileBottomBar (z-40) at 390 × 844, so offline no section could be opened (#5443). The bar
+    // is `md:hidden`; the cookie banner is at the bottom at every width, and both consume `--cookie-banner-height`.
+    // Where the bar is not mounted (immersive routes) the notice is 72 px higher than it needs to be, over the page.
     <div
       role="status"
       data-slot="offline-indicator"
       className={cn(
         'pointer-events-none fixed left-0 right-0 z-50 px-4',
-        position === 'top' ? 'top-0' : 'bottom-0',
+        position === 'top'
+          ? 'top-0'
+          : 'bottom-[calc(var(--size-mobile-nav-height,4.5rem)+var(--cookie-banner-height,0px))] md:bottom-[var(--cookie-banner-height,0px)]',
         className
       )}
     >

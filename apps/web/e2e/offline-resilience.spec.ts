@@ -180,6 +180,31 @@ test.describe('Offline resilience (#2054, #5403)', () => {
     await expect(region).toContainText('Changes will sync when connected');
   });
 
+  test('on the phone the notice leaves the bottom navigation free', async ({
+    page,
+    context,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile-chrome', 'MobileBottomBar is md:hidden');
+    await openLibrary(page);
+    await context.setOffline(true);
+    await expect(page.getByText('You are offline', { exact: true })).toBeVisible();
+    await page.waitForTimeout(1_000);
+
+    // Each tab gets its own tap: what is painted on the centre of the tab is the tab, not the notice over it.
+    const tabs = page.locator('[data-testid^="bottom-tab-"]');
+    await expect(tabs).toHaveCount(3);
+    const covered = await tabs.evaluateAll(all =>
+      all
+        .filter(tab => {
+          const r = tab.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !hit || !tab.contains(hit);
+        })
+        .map(tab => tab.getAttribute('data-testid'))
+    );
+    expect(covered).toEqual([]);
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`the notice reads at AA, ${theme}`, async ({ page, context }) => {
       await bornIn(page, theme);

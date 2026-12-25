@@ -200,3 +200,29 @@ describe('OfflineIndicator — reads at AA, and its button is a 44 px target (#5
     expect(button).not.toHaveClass('h-8');
   });
 });
+
+describe('OfflineIndicator — does not cover the bottom navigation (#5443)', () => {
+  // Measured at 390 × 844 with `elementFromPoint` on the centre of each tab: with `bottom-0` the notice (z-50) sat over
+  // the whole MobileBottomBar (z-40), so offline, which is when the notice shows, no section could be opened. The
+  // browser measures it (e2e/offline-resilience.spec.ts, mobile); jsdom can hold the anchor.
+  it('on the phone it stands above the bar and the cookie banner, from md down to them', () => {
+    network(false);
+    inItalian();
+    const region = screen.getByRole('status');
+
+    expect(region.className).toContain(
+      'bottom-[calc(var(--size-mobile-nav-height,4.5rem)+var(--cookie-banner-height,0px))]'
+    );
+    expect(region.className).toContain('md:bottom-[var(--cookie-banner-height,0px)]');
+    // `bottom-0` beside them would win or lose on the order of the stylesheet: it must not come back.
+    expect(region.className).not.toMatch(/(^|\s)bottom-0(\s|$)/);
+  });
+
+  it('at the top it stays at the top', () => {
+    network(false);
+    render(<OfflineIndicator position="top" />, { wrapper: ItalianIntl });
+
+    expect(screen.getByRole('status')).toHaveClass('top-0');
+    expect(screen.getByRole('status').className).not.toMatch(/bottom-/);
+  });
+});

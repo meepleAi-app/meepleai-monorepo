@@ -18,7 +18,7 @@
 
 import { useEffect, type JSX } from 'react';
 
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 
 import { gamePageModelFromLibrary } from '@/components/features/game-page/game-page-model';
 import { GamePage } from '@/components/features/game-page/GamePage';
@@ -36,7 +36,6 @@ import { useLibraryGameRoute } from './_lib/use-library-game-route';
 export default function LibraryGameDetailPage(): JSX.Element {
   const params = useParams<{ gameId: string }>();
   const gameId = params?.gameId ?? '';
-  const router = useRouter();
   const searchParams = useSearchParams();
   const play = searchParams?.get('play') === '1';
 
@@ -49,7 +48,9 @@ export default function LibraryGameDetailPage(): JSX.Element {
   );
 
   // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now. The libro-game view has
-  // no sheet (its games start from the campaign), so there `play` only leaves.
+  // no sheet (its games start from the campaign), so there `play` only leaves. Only the address: the page is already
+  // on screen, and `router.replace` would change it only once the server had sent the page again, seconds under load
+  // (#5573). Next carries `history.replaceState` into `useSearchParams`.
   const shown = route.kind === 'owned' || route.kind === 'libro';
   const query = searchParams?.toString() ?? '';
   useEffect(() => {
@@ -57,8 +58,8 @@ export default function LibraryGameDetailPage(): JSX.Element {
     const next = new URLSearchParams(query);
     next.delete('play');
     const rest = next.toString();
-    router.replace(`/library/${gameId}${rest ? `?${rest}` : ''}`, { scroll: false });
-  }, [shown, play, query, gameId, router]);
+    window.history.replaceState(null, '', `/library/${gameId}${rest ? `?${rest}` : ''}`);
+  }, [shown, play, query, gameId]);
 
   switch (route.kind) {
     case 'loading':

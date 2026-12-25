@@ -79,7 +79,9 @@ export default function PrivateGamePage(): JSX.Element {
     if (libro) router.replace(`/library/${id}`);
   }, [libro, id, router]);
 
-  // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now.
+  // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now. Only the address: the
+  // page is already on screen, and `router.replace` would change it only once the server had sent the page again,
+  // seconds under load (#5573). Next carries `history.replaceState` into `useSearchParams`.
   const shown = Boolean(game) && !libro;
   const query = searchParams?.toString() ?? '';
   useEffect(() => {
@@ -87,8 +89,8 @@ export default function PrivateGamePage(): JSX.Element {
     const next = new URLSearchParams(query);
     next.delete('play');
     const rest = next.toString();
-    router.replace(`/library/private/${id}${rest ? `?${rest}` : ''}`, { scroll: false });
-  }, [shown, play, query, id, router]);
+    window.history.replaceState(null, '', `/library/private/${id}${rest ? `?${rest}` : ''}`);
+  }, [shown, play, query, id]);
 
   const state = game ? null : noGame({ game, isError, isFetchedAfterMount });
 

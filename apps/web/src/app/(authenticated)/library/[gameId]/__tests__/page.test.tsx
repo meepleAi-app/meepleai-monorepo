@@ -16,7 +16,16 @@
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+  type Mock,
+  type MockInstance,
+} from 'vitest';
 
 import { libraryKeys, type LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { NetworkError, NotFoundError, ServerError } from '@/lib/api/core/errors';
@@ -260,8 +269,26 @@ function renderPage(queryClient: QueryClient = newQueryClient()) {
     </QueryClientProvider>
   );
   const { rerender } = render(page());
-  // A new address (`useSearchParams` reads `search.params`) without a new page: what `router.replace` does in Next.
+  // A new address (`useSearchParams` reads `search.params`) without a new page: what `history.replaceState` does in
+  // Next.
   return { queryClient, rerenderAt: () => rerender(page()) };
+}
+
+/**
+ * The page is opened at `/library/[gameId]?<query>`: the address bar, and `useSearchParams`, which these tests serve
+ * from `search.params`. Returns every change of the address the page makes from then on.
+ */
+function arriveAt(query: string): MockInstance<History['replaceState']> {
+  search.params = new URLSearchParams(query);
+  window.history.replaceState(null, '', `/library/${ID}${query ? `?${query}` : ''}`);
+  const replaceState = vi.spyOn(window.history, 'replaceState');
+  onTestFinished(() => replaceState.mockRestore());
+  return replaceState;
+}
+
+/** The address as the page has left it. */
+function address(): string {
+  return `${window.location.pathname}${window.location.search}`;
 }
 
 function fault(endpoint: string): ServerError {
@@ -360,7 +387,7 @@ describe('/library/[gameId] — un gioco del catalogo nella libreria', () => {
 
 describe('/library/[gameId] — ?play=1', () => {
   it('opens the sheet «Chi gioca?» on arrival', async () => {
-    search.params = new URLSearchParams('play=1');
+    arriveAt('play=1');
     await serveOwned();
     renderPage();
 
@@ -370,45 +397,60 @@ describe('/library/[gameId] — ?play=1', () => {
   });
 
   it('then takes play out of the address, so that a reload or the back button does not open it again', async () => {
-    search.params = new URLSearchParams('play=1');
+    arriveAt('play=1');
     await serveOwned();
     renderPage();
 
     await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
-    expect(router.replace).toHaveBeenCalledTimes(1);
-    expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false });
+    expect(address()).toBe(`/library/${ID}`);
+  });
+
+  // #5573: `router.replace` changes the address only once the server has sent the page again, and under load that
+  // took seconds, in which a reload opened the sheet again. The page is already on screen: only the address changes.
+  it('takes play out without asking the server for the page again', async () => {
+    const replaceState = arriveAt('play=1');
+    await serveOwned();
+    renderPage();
+
+    await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('the sheet stays open once play has left the address', async () => {
-    search.params = new URLSearchParams('play=1');
+    const replaceState = arriveAt('play=1');
     await serveOwned();
     const { rerenderAt } = renderPage();
 
     await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
-    expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false });
+    expect(address()).toBe(`/library/${ID}`);
 
+    // What Next does after `history.replaceState`: `useSearchParams` reads the new address, and the page stays.
     search.params = new URLSearchParams();
     rerenderAt();
 
     expect(screen.getByRole('dialog', { name: 'Chi gioca a Wingspan?' })).toBeInTheDocument();
-    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(replaceState).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the other parameters of the address', async () => {
-    search.params = new URLSearchParams('play=1&from=home');
+    arriveAt('play=1&from=home');
     await serveOwned();
     renderPage();
 
     await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
-    expect(router.replace).toHaveBeenCalledWith(`/library/${ID}?from=home`, { scroll: false });
+    expect(address()).toBe(`/library/${ID}?from=home`);
   });
 
   it('without play the sheet stays closed and the address stays as it is', async () => {
+    const replaceState = arriveAt('');
     await serveOwned();
     renderPage();
 
     await screen.findByRole('heading', { level: 1, name: 'Wingspan' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(replaceState).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
   });
 });
@@ -623,16 +665,15 @@ describe('/library/[gameId] — il librogame', () => {
   });
 
   it('?play=1 (an old «nuova partita» link) opens no sheet there, and leaves the address', async () => {
-    search.params = new URLSearchParams('play=1');
+    const replaceState = arriveAt('play=1');
     const m = await serveOwned();
     m.getGameDetail.mockResolvedValue({ ...LIBRARY_ENTRY, gameTitle: 'Nanolith' });
     renderPage();
 
     expect(await screen.findByTestId('libro-view')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false })
-    );
-    expect(router.replace).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(address()).toBe(`/library/${ID}`));
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

@@ -58,6 +58,7 @@ import {
   useLibraryGameDetail,
   type LibraryGameDetail,
 } from '@/hooks/queries/useLibrary';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useSharedGameDetail } from '@/hooks/useSharedGameDetail';
 import { useTranslation } from '@/hooks/useTranslation';
 import { trackEvent } from '@/lib/analytics/track-event';
@@ -536,11 +537,25 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
   // ── Shell renders (FSM cells 1, 2, 3, 4) ─────────────────────────────────
   // #5315: the catalog page does not show while the page reads the game again or leaves; nor when the library could
   // not be read (`route.kind === 'error'`), where it would offer «Aggiungi alla libreria» to a user who may have the game.
-  if (effectiveKind === 'loading' || verify || redirectHref) {
+  const shell =
+    verify || redirectHref ? 'loading' : route?.kind === 'error' ? 'error' : effectiveKind;
+
+  // #5357: the tab says what the page shows (WCAG 2.4.2), from the same state. The catalog page names the catalog: the
+  // game page of the same game says only the game's name. While the page reads the game again or leaves for the game
+  // page, it is loading: that page names the game.
+  let documentTitle = t('pages.gameDetail.documentTitle.notFound');
+  if (shell === 'loading') documentTitle = t('pages.gameDetail.documentTitle.loading');
+  else if (shell === 'error') documentTitle = t('pages.gameDetail.documentTitle.error');
+  else if (shell === 'default' && detail) {
+    documentTitle = t('pages.gameDetail.documentTitle.format', { gameName: detail.gameTitle });
+  }
+  useDocumentTitle(documentTitle);
+
+  if (shell === 'loading') {
     return <LoadingShell label={t('pages.gameDetail.states.loading.ariaLabel')} />;
   }
 
-  if (effectiveKind === 'error' || route?.kind === 'error') {
+  if (shell === 'error') {
     return (
       <ErrorShell
         title={t('pages.gameDetail.states.error.title')}
@@ -551,7 +566,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     );
   }
 
-  if (effectiveKind === 'not-found') {
+  if (shell === 'not-found') {
     return (
       <NotFoundShell
         title={t('pages.gameDetail.states.notFound.title')}

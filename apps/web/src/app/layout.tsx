@@ -10,6 +10,8 @@
 
 import { preload } from 'react-dom';
 
+import { RouteTitleAnnouncer } from '@/components/accessible/RouteTitleAnnouncer';
+
 import { AppProviders } from './providers';
 
 import type { Metadata, Viewport } from 'next';
@@ -81,10 +83,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // the scroll to the top of a new page only when <html> says so. Without it that scroll is animated, Next finds the
   // page still down and falls back to `scrollIntoView()` on its first element, the one under the sticky top bar: a
   // page opened from far down a list started with its top under the bar.
+  //
+  // `RouteTitleAnnouncer` (#5357): the title a page sets after Next's route announcer has read it, said once it settles.
   return (
     <html lang="it" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <AppProviders>{children}</AppProviders>
+        <RouteTitleAnnouncer />
       </body>
     </html>
   );

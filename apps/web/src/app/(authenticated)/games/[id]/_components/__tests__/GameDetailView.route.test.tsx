@@ -556,3 +556,108 @@ describe('/games/[id] — la cache di una visita di prima', () => {
     ).toBe(ENTRY_ID);
   });
 });
+
+describe('/games/[id] — il titolo della scheda (#5357)', () => {
+  // The tab said the generic title of the app on the catalog page: a screen reader arriving there heard nothing of the
+  // game. The title says the catalog, since the game page of the same game says only the game's name.
+  it('names the game and the catalog', async () => {
+    await serveCatalogOnly();
+    renderView();
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(document.title).toBe('Wingspan · Catalogo · MeepleAI');
+  });
+
+  it('?vista=catalogo of a game in the library names the catalog too', async () => {
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned();
+    renderView();
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(document.title).toBe('Wingspan · Catalogo · MeepleAI');
+  });
+
+  it('says the game is loading while it is read', async () => {
+    const m = await serveCatalogOnly();
+    const shared = deferred<typeof SHARED_GAME>();
+    m.getSharedGame.mockReturnValue(shared.promise);
+    renderView();
+
+    await waitFor(() => expect(document.title).toBe('Caricamento gioco — MeepleAI'));
+
+    await act(async () => shared.resolve(SHARED_GAME));
+    await waitFor(() => expect(document.title).toBe('Wingspan · Catalogo · MeepleAI'));
+  });
+
+  it('says the game is loading while an answer from the cache is read again', async () => {
+    const m = await serveCatalogOnly();
+    const entry = deferred<never>();
+    m.getGameDetail.mockReturnValue(entry.promise);
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_CATALOG_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(m.getGameDetail).toHaveBeenCalledTimes(1));
+    expect(document.title).toBe('Caricamento gioco — MeepleAI');
+  });
+
+  it('a game going to its own page is loading until it leaves: that page names it', async () => {
+    await serveOwned();
+    renderView();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(document.title).toBe('Caricamento gioco — MeepleAI');
+  });
+
+  it('says the game did not load when the read failed', async () => {
+    const m = await serveCatalogOnly();
+    m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
+    renderView();
+
+    await screen.findByRole('heading', { level: 1, name: 'Impossibile caricare il gioco' });
+    expect(document.title).toBe('Il gioco non si è caricato — MeepleAI');
+  });
+
+  it('says the game was not found when nothing has it', async () => {
+    const m = await serveCatalogOnly();
+    m.getSharedGame.mockRejectedValue(notFound(`/api/v1/shared-games/${ID}`));
+    renderView();
+
+    await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' });
+    expect(document.title).toBe('Gioco non trovato — MeepleAI');
+  });
+
+  it('says what the page shows under ?state=, not the game it has read', async () => {
+    search.params = new URLSearchParams('state=not-found');
+    await serveCatalogOnly();
+    const { queryClient } = renderView();
+
+    // The game read: the page has it, and shows what `?state=` says.
+    await waitFor(() =>
+      expect(queryClient.getQueryData(libraryKeys.gameDetail(ID))).toMatchObject({
+        gameTitle: 'Wingspan',
+      })
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Gioco non trovato' })
+    ).toBeInTheDocument();
+    expect(document.title).toBe('Gioco non trovato — MeepleAI');
+  });
+
+  it('takes its title away when the page goes', async () => {
+    await serveCatalogOnly();
+    document.title = 'MeepleAI - AI-Powered Board Game Rules Assistant';
+    const { unmount } = render(
+      <QueryClientProvider client={newQueryClient()}>
+        <GameDetailView gameId={ID} />
+      </QueryClientProvider>,
+      { wrapper: ItalianIntl }
+    );
+    await catalogTitle();
+
+    unmount();
+
+    expect(document.title).toBe('MeepleAI - AI-Powered Board Game Rules Assistant');
+  });
+});

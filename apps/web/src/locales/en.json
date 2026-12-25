@@ -3330,6 +3330,12 @@
         "title": "{title} — MeepleAI",
         "description": "Specs, statistics, agents and knowledge base for {title}."
       },
+      "documentTitle": {
+        "format": "{gameName} · Catalog · MeepleAI",
+        "loading": "Loading game — MeepleAI",
+        "error": "Game failed to load — MeepleAI",
+        "notFound": "Game not found — MeepleAI"
+      },
       "breadcrumb": {
         "games": "Games",
         "current": "{title}"

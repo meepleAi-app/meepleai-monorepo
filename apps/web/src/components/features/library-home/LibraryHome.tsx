@@ -17,6 +17,7 @@ import { useState, type JSX } from 'react';
 import { Search } from 'lucide-react';
 import Link from 'next/link';
 
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { HubPageContainer } from '@/components/layout/PageContainer';
 import { MeepleCardSkeleton } from '@/components/ui/data-display/meeple-card';
 import { Button } from '@/components/ui/primitives/button';
@@ -102,7 +103,13 @@ function noResultMessage(filter: LibraryHomeFilter, query: string): string {
 function LibraryHomeHeader({ canAdd }: { readonly canAdd: boolean }): JSX.Element {
   return (
     <header className="flex items-center gap-3">
-      <h1 className="font-heading text-2xl font-extrabold text-foreground sm:text-3xl">
+      {/* #5487: on the phone the top bar already names the section; the h1 stays for screen readers. */}
+      <h1
+        className={cn(
+          'font-heading text-2xl font-extrabold text-foreground sm:text-3xl',
+          SHOWN_BY_MOBILE_TOP_BAR
+        )}
+      >
         I miei giochi
       </h1>
       <span className="flex-1" />

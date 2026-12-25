@@ -5,6 +5,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
+
 import { GameNightsHeader, type GameNightsHeaderLabels } from '../GameNightsHeader';
 
 const labels: GameNightsHeaderLabels = {
@@ -49,6 +51,13 @@ describe('GameNightsHeader', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Le tue serate');
     expect(screen.getByText('8 serate questo mese · 5 confermate')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '+ Nuova serata' })).toBeInTheDocument();
+  });
+
+  it("sul telefono l'h1 è fuori vista: la barra in alto dice già «Serate» (#5487)", () => {
+    renderHeader();
+    expect(screen.getByRole('heading', { level: 1, name: 'Le tue serate' })).toHaveClass(
+      SHOWN_BY_MOBILE_TOP_BAR
+    );
   });
 
   it('renders calendar/list tablist with aria-selected on active', () => {

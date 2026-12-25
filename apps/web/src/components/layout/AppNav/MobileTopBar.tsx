@@ -10,6 +10,14 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { selectUnreadCount, useNotificationStore } from '@/stores/notification/store';
 
+/**
+ * #5487: the class for the h1 of a page whose title this bar already shows, the root page of a section (`/library`,
+ * `/game-nights`, `/me`). On the phone one title row is visible, the bar's; the h1 stays in the document, out of view,
+ * so screen readers and the route announcer still find it. The breakpoint is the bar's: it is hidden from `md` up,
+ * and there the h1 is the only title again.
+ */
+export const SHOWN_BY_MOBILE_TOP_BAR = 'max-md:sr-only';
+
 interface MobileTopBarProps {
   /** Open the admin navigation drawer (☰). Used only with `adminMode`. */
   onHamburgerClick?: () => void;

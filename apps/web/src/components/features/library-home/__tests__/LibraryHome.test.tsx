@@ -17,6 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { LibraryHomeResponseSchema } from '@/lib/api/schemas/library-home.schemas';
 import { invalidateLibraryHome, libraryHomeKey } from '@/lib/library/library-home-cache';
 import { makeQueryClient } from '@/lib/queryClient';
@@ -156,6 +157,16 @@ describe('LibraryHome — la struttura', () => {
     expect(screen.getByRole('button', { name: 'Giocati di recente' })).toHaveAttribute(
       'aria-pressed',
       'false'
+    );
+  });
+
+  it("sul telefono l'h1 è fuori vista: la barra in alto dice già il titolo della sezione (#5487)", async () => {
+    answerWith(rawLibrary());
+    renderHome();
+    await waitForGrid();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'I miei giochi' })).toHaveClass(
+      SHOWN_BY_MOBILE_TOP_BAR
     );
   });
 

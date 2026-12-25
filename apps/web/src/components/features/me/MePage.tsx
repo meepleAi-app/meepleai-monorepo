@@ -23,11 +23,13 @@ import type { JSX } from 'react';
 import { ChevronRight, LogOut, SunMoon } from 'lucide-react';
 import Link from 'next/link';
 
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { ThemeToggle, useThemeToggle } from '@/components/ui/navigation/ThemeToggle';
 import { ME_DAILY_LINKS, ME_MORE_LINKS, linksForRole, type MeLink } from '@/config/navigation';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { useLogout } from '@/hooks/useLogout';
 import { useTranslation } from '@/hooks/useTranslation';
+import { cn } from '@/lib/utils';
 import { useNotificationStore, selectUnreadCount } from '@/stores/notification/store';
 
 // Niente colore del testo qui: ogni riga porta il suo (`text-foreground`, `text-destructive-text`). Due classi
@@ -96,7 +98,13 @@ export function MePage(): JSX.Element {
 
   return (
     <div data-testid="me-page" className="mx-auto w-full max-w-5xl px-4 py-4 lg:px-8 lg:py-6">
-      <h1 className="font-heading text-2xl font-extrabold text-foreground">
+      {/* #5487: on the phone the top bar already says «Tu»; the h1 stays for screen readers. */}
+      <h1
+        className={cn(
+          'font-heading text-2xl font-extrabold text-foreground',
+          SHOWN_BY_MOBILE_TOP_BAR
+        )}
+      >
         {t('navigation.me.title')}
       </h1>
 

@@ -8,6 +8,9 @@
  * `refetchOnMount: false`, che un `new QueryClient()` nudo non ha).
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { type ReactElement } from 'react';
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
@@ -436,6 +439,33 @@ describe('LiveSessionBar — dopo un errore di rilettura', () => {
       status: 'success',
     });
     expect(bar()).toBeNull();
+  });
+});
+
+describe('LiveSessionBar — resta in vista mentre la pagina scorre (#5487)', () => {
+  // Decisione del 2026-12-25: fissa, come nella spec («come la canzone su Spotify»). jsdom non fa layout: qui si fissa il
+  // contratto delle classi; la misura vera, nel browser, scorre la pagina e legge dove sta la barra.
+  const source = (path: string): string =>
+    readFileSync(join(process.cwd(), 'src', 'components', 'layout', 'AppNav', path), 'utf8');
+
+  it('si attacca subito sotto le barre in alto, che sono alte 14 e stanno sopra di lei', async () => {
+    getInProgress.mockResolvedValue(session());
+    renderBar();
+
+    const region = await screen.findByRole('complementary', { name: 'Partita in corso' });
+    const scope = region.closest('[data-tint]');
+    expect(scope).toHaveClass('sticky', 'top-14', 'z-30');
+    for (const bar of ['AppTopBar.tsx', 'MobileTopBar.tsx']) {
+      expect(source(bar), bar).toMatch(/'sticky top-0 z-40 [^']*\bh-14\b/);
+    }
+  });
+
+  it('ha un fondo pieno, quello della pagina: quello che scorre sotto non si vede attraverso', async () => {
+    getInProgress.mockResolvedValue(session());
+    renderBar();
+
+    const region = await screen.findByRole('complementary', { name: 'Partita in corso' });
+    expect(region.closest('[data-tint]')).toHaveClass('bg-[var(--bg)]');
   });
 });
 

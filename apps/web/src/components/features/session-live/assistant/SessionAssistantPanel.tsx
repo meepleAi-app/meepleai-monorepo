@@ -107,6 +107,12 @@ export function SessionAssistantPanel({
         }
         onConfirm={points => void assistant.confirm(proposal.id, points)}
         onReject={() => void assistant.reject(proposal.id)}
+        canUndo={assistant.undoableId === proposal.id}
+        undoing={assistant.undoingId === proposal.id}
+        undoOutcome={
+          assistant.undoOutcome?.proposalId === proposal.id ? assistant.undoOutcome.kind : null
+        }
+        onUndo={() => void assistant.undo(proposal.id)}
       />
     );
   }

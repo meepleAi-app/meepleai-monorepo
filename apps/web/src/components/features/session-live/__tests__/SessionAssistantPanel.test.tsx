@@ -21,6 +21,7 @@ import type {
   AssistantProposalDto,
   AssistantTurnEvent,
   SessionAssistantPanelDto,
+  UndoScoreRequest,
 } from '@/lib/api/schemas/live-sessions.schemas';
 import { localTimeOf } from '@/lib/tier-limit';
 import itMessages from '@/locales/it.json';
@@ -37,6 +38,7 @@ const confirmAssistantProposal =
   >();
 const rejectAssistantProposal =
   vi.fn<(sessionId: string, proposalId: string) => Promise<AssistantProposalDto>>();
+const undoScore = vi.fn<(sessionId: string, request: UndoScoreRequest) => Promise<void>>();
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -46,6 +48,7 @@ vi.mock('@/lib/api', () => ({
         confirmAssistantProposal(sessionId, proposalId, points),
       rejectAssistantProposal: (sessionId: string, proposalId: string) =>
         rejectAssistantProposal(sessionId, proposalId),
+      undoScore: (sessionId: string, request: UndoScoreRequest) => undoScore(sessionId, request),
     },
     // #4411: the sources card mounts the PDF page viewer, which reads the download url.
     pdf: { getPdfDownloadUrl: (id: string) => `/api/v1/pdfs/${id}/download` },
@@ -162,6 +165,7 @@ beforeEach(() => {
   getAssistant.mockReset();
   confirmAssistantProposal.mockReset();
   rejectAssistantProposal.mockReset();
+  undoScore.mockReset();
   askSessionAssistant.mockReset();
 });
 
@@ -344,6 +348,56 @@ describe('SessionAssistantPanel (#4373)', () => {
       await screen.findByText("La partita è conclusa: l'assistente non risponde più.")
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('a chi tocca?')).not.toBeInTheDocument());
+  });
+});
+
+describe('SessionAssistantPanel — «Annulla» on the last card written (#4728)', () => {
+  const undoOf = (card: HTMLElement) =>
+    card.querySelector<HTMLButtonElement>('[data-slot="assistant-proposal-undo"]');
+
+  it('only the last card written offers «Annulla», and undoing it puts the cell back', async () => {
+    const first = proposal({ id: 'p1', cellValueBefore: 0, cellWasEmpty: true });
+    const second = proposal({
+      id: 'p3',
+      round: 2,
+      cellValueBefore: 4,
+      cellWasEmpty: false,
+      resultingValue: 9,
+    });
+    getAssistant.mockResolvedValue(panel({ proposals: [first, second] }));
+    confirmAssistantProposal
+      .mockResolvedValueOnce({ ...first, status: 'Accepted' })
+      .mockResolvedValueOnce({ ...second, status: 'Accepted' });
+    undoScore.mockResolvedValueOnce(undefined);
+
+    renderPanel();
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    expect(cards().map(undoOf)).toEqual([null, null]);
+
+    fireEvent.click(confirmButtonOf(cards()[0])!);
+    await waitFor(() => expect(undoOf(cards()[0])).not.toBeNull());
+    expect(undoOf(cards()[1])).toBeNull();
+
+    // The second card written takes the place of the first.
+    fireEvent.click(confirmButtonOf(cards()[1])!);
+    await waitFor(() => expect(undoOf(cards()[1])).not.toBeNull());
+    expect(undoOf(cards()[0])).toBeNull();
+
+    fireEvent.click(undoOf(cards()[1])!);
+
+    await waitFor(() =>
+      expect(within(cards()[1]).getByText('Annullato: tornato a 4')).toBeInTheDocument()
+    );
+    expect(undoScore).toHaveBeenCalledWith('live-1', {
+      playerId: 'marco',
+      round: 2,
+      dimension: 'punti',
+      writtenValue: 9,
+      previousValue: 4,
+    });
+    expect(cards().map(undoOf)).toEqual([null, null]);
+    // The answer belongs to the card it was asked from.
+    expect(within(cards()[0]).queryByText(/Annullato/)).toBeNull();
   });
 });
 

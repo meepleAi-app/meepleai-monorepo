@@ -49,6 +49,10 @@ function card(overrides: Partial<AssistantProposalDto> = {}, props: CardProps = 
       errorCode={null}
       onConfirm={vi.fn()}
       onReject={vi.fn()}
+      canUndo={false}
+      undoing={false}
+      undoOutcome={null}
+      onUndo={vi.fn()}
       {...props}
     />
   );
@@ -203,5 +207,112 @@ describe('AssistantProposalCard — the value of the cell (#4728)', () => {
 
     renderCard({ status: 'Accepted' }, EnglishIntl);
     expect(cellLine()).toHaveTextContent('Set to 8, replacing 5');
+  });
+});
+
+/**
+ * #4728, fetta 3c-2: the last score card written offers «Annulla», as the score sheet does for its last write
+ * (decision of 2026-12-24: only the last one). Which card that is, and what the undo answered, the panel says;
+ * the card shows it.
+ */
+describe('AssistantProposalCard — «Annulla» on the last card written (#4728)', () => {
+  const undoButton = () =>
+    document.querySelector<HTMLButtonElement>('[data-slot="assistant-proposal-undo"]');
+  const undoneLine = () => document.querySelector('[data-slot="assistant-proposal-undone"]');
+
+  it.each(['Accepted', 'Edited'])(
+    'the last card written (%s) offers to undo it, and the tap asks for it',
+    status => {
+      const onUndo = vi.fn();
+      render(card({ status }, { canUndo: true, onUndo }), { wrapper: ItalianIntl });
+
+      expect(undoButton()).toHaveTextContent('Annulla');
+      fireEvent.click(undoButton()!);
+
+      expect(onUndo).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('a card written before the last one does not offer it', () => {
+    renderCard({ status: 'Accepted' });
+
+    expect(cellLine()).toHaveTextContent('Scritto 8 al posto di 5');
+    expect(undoButton()).toBeNull();
+  });
+
+  it.each(['Pending', 'Applying', 'Rejected', 'Expired', 'Stale', 'Failed'])(
+    'a card that wrote nothing (%s) never offers to undo, even if told so',
+    status => {
+      render(card({ status }, { canUndo: true }), { wrapper: ItalianIntl });
+
+      expect(undoButton()).toBeNull();
+    }
+  );
+
+  it('a card that passed the turn never offers to undo: it wrote no cell', () => {
+    render(
+      card(
+        { kind: 'AdvanceTurn', status: 'Accepted', playerId: null, dimension: null, round: null },
+        { canUndo: true }
+      ),
+      { wrapper: ItalianIntl }
+    );
+
+    expect(undoButton()).toBeNull();
+  });
+
+  it('while the undo is on its way, the button cannot be tapped again', () => {
+    render(card({ status: 'Accepted' }, { canUndo: true, undoing: true }), {
+      wrapper: ItalianIntl,
+    });
+
+    expect(undoButton()).toBeDisabled();
+  });
+
+  it('undone, it says the cell is back to the value before', () => {
+    render(card({ status: 'Accepted' }, { undoOutcome: 'restored' }), { wrapper: ItalianIntl });
+
+    expect(undoneLine()).toHaveTextContent('Annullato: tornato a 5');
+    expect(undoButton()).toBeNull();
+  });
+
+  it('undone on a cell that was empty, it says the score is gone', () => {
+    render(
+      card(
+        { status: 'Accepted', cellValueBefore: 0, cellWasEmpty: true, resultingValue: 3 },
+        { undoOutcome: 'cleared' }
+      ),
+      { wrapper: ItalianIntl }
+    );
+
+    expect(undoneLine()).toHaveTextContent('Annullato: punteggio tolto');
+  });
+
+  it('not undone because the cell changed meanwhile, it says so', () => {
+    render(card({ status: 'Accepted' }, { undoOutcome: 'changed' }), { wrapper: ItalianIntl });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Non annullato: nel frattempo il punteggio è cambiato'
+    );
+  });
+
+  it('not undone for any other reason, it says to try again, and still offers it', () => {
+    render(card({ status: 'Accepted' }, { undoOutcome: 'failed', canUndo: true }), {
+      wrapper: ItalianIntl,
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Non annullato, riprova');
+    expect(undoButton()).toBeEnabled();
+  });
+
+  it('in English too', () => {
+    const { unmount } = render(card({ status: 'Accepted' }, { canUndo: true }), {
+      wrapper: EnglishIntl,
+    });
+    expect(undoButton()).toHaveTextContent('Undo');
+    unmount();
+
+    render(card({ status: 'Accepted' }, { undoOutcome: 'restored' }), { wrapper: EnglishIntl });
+    expect(undoneLine()).toHaveTextContent('Undone: back to 5');
   });
 });

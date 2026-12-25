@@ -4181,6 +4181,11 @@
           "cancel": "Cancel",
           "reject": "Reject",
           "busy": "Another confirmation is in progress.",
+          "undo": "Undo",
+          "undoneRestored": "Undone: back to {before}",
+          "undoneCleared": "Undone: score removed",
+          "undoChanged": "Not undone: the score changed meanwhile",
+          "undoFailed": "Not undone, try again",
           "status": {
             "Pending": "To confirm",
             "Applying": "Applying",

@@ -484,6 +484,11 @@ export const AssistantProposalDtoSchema = z.object({
   round: z.number().int().nullish(),
   points: z.number().int().nullish(),
   cellValueBefore: z.number().int().nullish(),
+  /**
+   * #4728: the cell did not exist when the proposal was made (`cellValueBefore` is 0 then). Undoing the
+   * confirmation removes the cell instead of writing 0. Null for a turn proposal and for one saved before #5605.
+   */
+  cellWasEmpty: z.boolean().nullish(),
   resultingValue: z.number().int().nullish(),
   expectedTurnIndex: z.number().int().nullish(),
   confirmedPoints: z.number().int().nullish(),

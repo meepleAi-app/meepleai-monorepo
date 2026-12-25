@@ -189,6 +189,11 @@ internal static class IntegrationServiceCollectionBuilder
             Mock.Of<Api.Services.IAiResponseCacheService>());
         services.AddScoped(_ =>
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.ISemanticResponseCache>());
+        // #5515 (D2): le due cancellazioni dell'utente inviano anche ReleaseDepartingReviewerReviewsCommand, che rilascia
+        // le revisioni in corso dell'admin che se ne va. Senza il repository il gestore non si costruisce e ogni
+        // cancellazione in questi container fallisce. È quello vero: le richieste stanno nel database del test.
+        services.AddScoped<Api.BoundedContexts.SharedGameCatalog.Domain.Repositories.IShareRequestRepository,
+            Api.BoundedContexts.SharedGameCatalog.Infrastructure.Repositories.ShareRequestRepository>();
         // ITierEnforcementService — must be fully set up to avoid NullRef in UploadPdfCommandHandler.
         // Bare Mock.Of<>() returns false for CanPerformAsync, null for GetUsageAsync → NullRef at handler line 97.
         var tierMock = new Mock<ITierEnforcementService>();

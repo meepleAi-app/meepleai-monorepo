@@ -71,17 +71,14 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
     private static readonly IReadOnlyDictionary<string, string> AwaitingTreatment =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // ---- Dell'utente: se ne va con lui, dopo i validatori degli inviti ----
-            ["game_night_rsvps.user_id"] =
-                "CASCADE: la risposta dell'utente a una serata; la serata resta. Prima InviteToGameNight e " +
-                "CreateGameNight devono rifiutare un invitato che non è un utente: con la chiave, un id inventato " +
-                "diventa un 500",
+            // ---- Dell'utente: se ne va con lui, dopo la regola sui destinatari che non sono più utenti (F2) ----
             ["notification_queue_items.recipient_user_id"] =
-                "CASCADE: le notifiche in coda per l'utente; insieme a game_night_rsvps, perché il dispatcher le " +
-                "scrive per gli stessi invitati",
+                "CASCADE: le notifiche in coda per l'utente. Prima il dispatcher deve saltare un destinatario che non " +
+                "è più un utente, e i job di consegna reggere una riga che sparisce a metà giro",
             ["notifications.user_id"] =
-                "CASCADE: le notifiche dell'utente; insieme a game_night_rsvps, e SlackNotificationProcessorJob ne " +
-                "crea per id che possono non essere più utenti",
+                "CASCADE: le notifiche dell'utente. Prima i repository delle notifiche devono saltare un destinatario " +
+                "che non è più un utente: SlackNotificationProcessorJob e i gestori degli eventi ne creano per id " +
+                "salvati altrove",
 
             // ---- Restano agli altri, con l'autore a NULL: la colonna diventa nullable ----
             ["game_night_events.organizer_id"] =

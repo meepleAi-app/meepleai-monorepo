@@ -67,6 +67,16 @@ public sealed class GameNightSummaryCommandTests : IAsyncLifetime
         var participant = Guid.NewGuid();
         var gameId = Guid.NewGuid();
 
+        // #5515: game_night_rsvps.user_id has a key to users, so the participant is a user.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = participant,
+            Email = $"participant-{participant:N}@meepleai.test",
+            DisplayName = "Participant",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,

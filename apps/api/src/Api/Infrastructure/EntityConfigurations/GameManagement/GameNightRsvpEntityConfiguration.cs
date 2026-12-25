@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -28,5 +29,12 @@ internal class GameNightRsvpEntityConfiguration : IEntityTypeConfiguration<GameN
 
         builder.HasIndex(r => r.UserId)
             .HasDatabaseName("IX_game_night_rsvps_user_id");
+
+        // #5515: CASCADE — la risposta dell'utente a una serata se ne va con l'account; la serata resta. Un invitato
+        // che non è un utente lo rifiutano prima i validatori di CreateGameNight e InviteToGameNight, con 422.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(r => r.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

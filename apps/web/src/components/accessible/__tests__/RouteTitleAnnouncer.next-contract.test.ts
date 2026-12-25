@@ -3,8 +3,8 @@
  *
  * - The element and the id of Next's live region: without them the announcer could not see what Next has just said,
  *   and a screen reader would hear the same title twice (Next reads it again at every change of its tree).
- * - What Next reads, and when: the title, or the first `<h1>` without one, in an effect of the change of the router's
- *   tree only. The announcer starts from what Next read and says only a title that arrives later.
+ * - What Next reads, and when: the title, in an effect of the change of the router's tree only. The announcer starts
+ *   from what Next read and says only a title that arrives later.
  *
  * If one of these fails after an upgrade of Next, read `app-router-announcer.js` again before changing the announcer.
  */
@@ -35,9 +35,8 @@ describe("Next's route announcer, as RouteTitleAnnouncer reads it (#5357)", () =
     expect(source).toMatch(/attachShadow\(/);
   });
 
-  it('reads document.title, or the text of the first <h1> when the title is empty', () => {
+  it('reads document.title when there is one', () => {
     expect(source).toMatch(/if \(document\.title\) \{\s*currentTitle = document\.title;/);
-    expect(source).toContain("document.querySelector('h1')");
   });
 
   it('reads it in an effect of the change of the router tree, and nowhere else', () => {

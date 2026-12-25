@@ -1,9 +1,8 @@
 /**
  * #5357: says the title of a page that arrives after Next's route announcer has read it.
  *
- * Next's announcer (`next/dist/client/components/app-router-announcer.js`) reads `document.title`, or the first `<h1>`
- * without one, in an effect of the commit that changes the router's tree, and says it if it changed. A title set later
- * is never read:
+ * Next's announcer (`next/dist/client/components/app-router-announcer.js`) reads `document.title` in an effect of the
+ * commit that changes the router's tree, and says it if it changed. A title set later is never read:
  * - the game page knows the game's name once the game is read (`useDocumentTitle`): a screen reader heard «Caricamento
  *   gioco — MeepleAI»;
  * - on `router.push` the `<title>` of the new page's metadata arrives in a later commit: it heard the title of the page
@@ -30,12 +29,6 @@ export const SETTLE_MS = 400;
 /** How long after a change of route a title that arrives is still the arrival on that route. */
 export const WATCH_MS = 10_000;
 
-/** What Next's announcer reads: the title, or the text of the first `<h1>` when the title is empty. */
-function readAsNextDoes(): string {
-  if (document.title) return document.title;
-  return document.querySelector('h1')?.textContent ?? '';
-}
-
 /** What Next's announcer has said last: the text of its live region, in the shadow root of its element. */
 function saidByNext(): string {
   const host = document.getElementsByTagName('next-route-announcer')[0];
@@ -60,7 +53,9 @@ export function RouteTitleAnnouncer(): JSX.Element {
     route.current = pathname;
     if (firstLoad) return;
 
-    let heard = readAsNextDoes();
+    // What Next's announcer has just read. Without a title it reads the first `<h1>`: no title of the app is the text
+    // of an `<h1>` (they end in « · MeepleAI»), and a title Next said is in its region.
+    let heard = document.title;
     let settling: ReturnType<typeof setTimeout> | undefined;
     const sayIfNew = (): void => {
       const title = document.title;

@@ -8,6 +8,7 @@
  */
 
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RouteTitleAnnouncer, SETTLE_MS, WATCH_MS } from '../RouteTitleAnnouncer';
@@ -29,6 +30,13 @@ async function wait(ms: number): Promise<void> {
     await Promise.resolve();
     vi.advanceTimersByTime(ms);
   });
+}
+
+/** The text of the first `<title>` changed in place, the way React writes the new text of a `<title>` it owns. */
+function rewriteTitleInPlace(text: string): void {
+  const node = document.head.querySelector('title')?.firstChild;
+  if (!node) throw new Error('no <title> with a text in <head>');
+  node.nodeValue = text;
 }
 
 /** Next's route announcer as it is in the document: a live region inside the shadow root of its own element. */
@@ -92,6 +100,44 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     expect(said()).toBe('');
   });
 
+  it('says nothing on the first load in Strict Mode either, which runs the effect twice (next dev)', async () => {
+    nav.pathname = '/library/g1';
+    document.title = 'Caricamento gioco — MeepleAI';
+    render(
+      <StrictMode>
+        <RouteTitleAnnouncer />
+      </StrictMode>
+    );
+
+    document.title = 'Catan · MeepleAI';
+    await wait(SETTLE_MS);
+
+    expect(said()).toBe('');
+  });
+
+  it('hears a title whose text changes in place, as React writes it', async () => {
+    const app = openAt('/library', 'I miei giochi · MeepleAI');
+    app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
+
+    rewriteTitleInPlace('Catan · MeepleAI');
+    await wait(SETTLE_MS);
+
+    expect(said()).toBe('Catan · MeepleAI');
+  });
+
+  it('says a title once: a later change to <head> that keeps it says nothing new', async () => {
+    const app = openAt('/library', 'I miei giochi · MeepleAI');
+    app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
+    document.title = 'Catan · MeepleAI';
+    await wait(SETTLE_MS);
+    const first = screen.getByRole('status').firstElementChild;
+
+    document.head.appendChild(document.createElement('meta'));
+    await wait(SETTLE_MS);
+
+    expect(screen.getByRole('status').firstElementChild).toBe(first);
+  });
+
   it('says the title that arrives after the change of route, once it has settled', async () => {
     const app = openAt('/library', 'I miei giochi · MeepleAI');
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
@@ -141,14 +187,18 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     expect(said()).toBe('');
   });
 
-  it('says nothing for an empty title', async () => {
+  it('says nothing for an empty title, nor for the title Next read when it comes back after it', async () => {
     const app = openAt('/library', 'I miei giochi · MeepleAI');
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
+    const before = screen.getByRole('status').firstElementChild;
 
     document.title = '';
     await wait(SETTLE_MS);
+    document.title = 'Caricamento gioco — MeepleAI';
+    await wait(SETTLE_MS);
 
     expect(said()).toBe('');
+    expect(screen.getByRole('status').firstElementChild).toBe(before);
   });
 
   it('listens for a while only: a title that changes later is not the arrival on the page', async () => {
@@ -196,17 +246,19 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     expect(screen.getByRole('status').firstElementChild).not.toBe(first);
   });
 
-  it('stops listening when it goes', async () => {
+  it('stops listening when it goes, and leaves no timer behind', async () => {
     const app = openAt('/library', 'I miei giochi · MeepleAI');
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // A title waiting to settle when the announcer goes.
+    document.title = 'Catan · MeepleAI';
+    await wait(0);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     app.unmount();
-    document.title = 'Catan · MeepleAI';
-    await wait(SETTLE_MS);
-
-    expect(errors).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
-    errors.mockRestore();
+
+    document.title = 'Carcassonne · MeepleAI';
+    await wait(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

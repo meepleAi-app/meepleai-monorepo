@@ -4,6 +4,7 @@ using Api.BoundedContexts.UserNotifications.Domain.Repositories;
 using Api.BoundedContexts.UserNotifications.Domain.ValueObjects;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Persistence;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -101,7 +102,7 @@ public sealed class NotificationRepositoryAddAndCommitIntegrationTests : IAsyncL
     public async Task AddAndCommitAsync_FirstInsertWithSourceEventId_ReturnsTrueAndPersistsRow()
     {
         // Arrange
-        var userId = Guid.NewGuid();
+        var userId = await SeedUserAsync();
         var sourceEventId = Guid.NewGuid();
         var notification = BuildNotification(userId, sourceEventId);
 
@@ -124,7 +125,7 @@ public sealed class NotificationRepositoryAddAndCommitIntegrationTests : IAsyncL
     public async Task AddAndCommitAsync_SecondInsertWithSameSourceEventId_ReturnsFalseAndDoesNotDuplicateRow()
     {
         // Arrange — first insert simulates the winning caller
-        var userId = Guid.NewGuid();
+        var userId = await SeedUserAsync();
         var sourceEventId = Guid.NewGuid();
         var first = BuildNotification(userId, sourceEventId);
         var initialCommit = await _repository!.AddAndCommitAsync(first, TestCancellationToken);
@@ -157,7 +158,7 @@ public sealed class NotificationRepositoryAddAndCommitIntegrationTests : IAsyncL
         // Arrange — legacy / hand-triggered admin notifications have no source
         // event id, so the partial UNIQUE index does NOT apply. AddAndCommitAsync
         // must let both rows persist (returns true twice).
-        var userId = Guid.NewGuid();
+        var userId = await SeedUserAsync();
 
         // Act
         var first = await _repository!.AddAndCommitAsync(BuildNotification(userId, sourceEventId: null), TestCancellationToken);
@@ -190,9 +191,9 @@ public sealed class NotificationRepositoryAddAndCommitIntegrationTests : IAsyncL
 
         var batch = new[]
         {
-            BuildNotification(Guid.NewGuid(), sourceEventId: null),
-            BuildNotification(Guid.NewGuid(), sourceEventId: null),
-            BuildNotification(Guid.NewGuid(), sourceEventId: null),
+            BuildNotification(await SeedUserAsync(), sourceEventId: null),
+            BuildNotification(await SeedUserAsync(), sourceEventId: null),
+            BuildNotification(await SeedUserAsync(), sourceEventId: null),
         };
 
         // Act
@@ -238,6 +239,18 @@ public sealed class NotificationRepositoryAddAndCommitIntegrationTests : IAsyncL
         var sp = services.BuildServiceProvider();
         _dbContext = sp.GetRequiredService<MeepleAiDbContext>();
         return sp.GetRequiredService<INotificationRepository>();
+    }
+
+    /// <summary>
+    /// #5515: <c>notifications.user_id</c> has a CASCADE key to <c>users</c>, and the repository skips a recipient that
+    /// is not a user. Every recipient here is a user row.
+    /// </summary>
+    private async Task<Guid> SeedUserAsync()
+    {
+        var id = Guid.NewGuid();
+        _dbContext!.Set<UserEntity>().Add(new UserEntity { Id = id, Email = $"user-{id:N}@test.local", DisplayName = "Utente" });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        return id;
     }
 
     private static Notification BuildNotification(Guid userId, Guid? sourceEventId)

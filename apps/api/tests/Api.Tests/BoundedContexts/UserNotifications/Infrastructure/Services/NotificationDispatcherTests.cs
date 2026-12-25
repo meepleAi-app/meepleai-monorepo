@@ -88,6 +88,29 @@ public class NotificationDispatcherTests
     }
 
     [Fact]
+    public async Task DispatchAsync_RecipientIsNotAUser_QueuesNothingAndCreatesNothing()
+    {
+        // #5515: notifications.user_id e notification_queue_items.recipient_user_id hanno una chiave CASCADE verso users,
+        // e il destinatario arriva da un evento salvato prima. Un account che non c'è più si salta prima di tutto: niente
+        // riga in-app, niente consegne in coda, nemmeno la lettura delle preferenze.
+        var message = CreateMessage();
+        _notificationRepoMock
+            .Setup(r => r.IsRecipientGoneAsync(message.RecipientUserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await CreateSut().DispatchAsync(message);
+
+        _notificationRepoMock.Verify(
+            r => r.AddAndCommitAsync(It.IsAny<Notification>(), It.IsAny<CancellationToken>()), Times.Never);
+        _queueRepoMock.Verify(
+            r => r.AddRangeAsync(It.IsAny<IEnumerable<NotificationQueueItem>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _prefsRepoMock.Verify(
+            r => r.GetByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _slackConnRepoMock.Verify(
+            r => r.GetActiveByUserIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task DispatchAsync_WithEmailEnabled_CreatesEmailQueueItem()
     {
         // Arrange

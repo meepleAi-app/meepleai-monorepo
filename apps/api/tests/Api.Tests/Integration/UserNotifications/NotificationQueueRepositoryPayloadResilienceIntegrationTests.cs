@@ -3,6 +3,7 @@ using Api.BoundedContexts.UserNotifications.Domain.Repositories;
 using Api.BoundedContexts.UserNotifications.Domain.ValueObjects;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Persistence;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -140,6 +141,13 @@ public sealed class NotificationQueueRepositoryPayloadResilienceIntegrationTests
 
     private async Task SeedRawAsync(params NotificationQueueEntity[] items)
     {
+        // #5515: recipient_user_id has a CASCADE key to users, so every recipient is a user row.
+        foreach (var recipient in items.Select(i => i.RecipientUserId).OfType<Guid>().Distinct())
+        {
+            _dbContext!.Set<UserEntity>().Add(
+                new UserEntity { Id = recipient, Email = $"user-{recipient:N}@test.local", DisplayName = "Utente" });
+        }
+
         await _dbContext!.Set<NotificationQueueEntity>().AddRangeAsync(items, TestCancellationToken);
         await _dbContext.SaveChangesAsync(TestCancellationToken);
         _dbContext.ChangeTracker.Clear();

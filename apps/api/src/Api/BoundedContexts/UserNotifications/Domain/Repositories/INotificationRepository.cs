@@ -10,6 +10,13 @@ namespace Api.BoundedContexts.UserNotifications.Domain.Repositories;
 internal interface INotificationRepository : IRepository<Notification, Guid>
 {
     /// <summary>
+    /// #5515: true quando <paramref name="userId"/> non è una riga di <c>users</c>, cioè l'account non c'è più (o non è
+    /// mai esistito). Le scritture di questo repository lo saltano da sole; il dispatcher lo chiede prima, per non
+    /// mettere in coda consegne a nessuno.
+    /// </summary>
+    Task<bool> IsRecipientGoneAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets notifications for a specific user with optional filtering.
     /// </summary>
     /// <param name="userId">User identifier</param>
@@ -55,7 +62,9 @@ internal interface INotificationRepository : IRepository<Notification, Guid>
     /// <returns>
     /// <c>true</c> when the notification was persisted; <c>false</c> when a
     /// concurrent caller already inserted a row with the same source event id
-    /// (dedup-by-race — the in-app row exists, just under the other caller).
+    /// (dedup-by-race — the in-app row exists, just under the other caller),
+    /// or when the recipient is not a user, before or during the save (#5515:
+    /// the row is skipped and logged, nothing is thrown).
     /// </returns>
     Task<bool> AddAndCommitAsync(Notification notification, CancellationToken cancellationToken = default);
 
@@ -80,7 +89,11 @@ internal interface INotificationRepository : IRepository<Notification, Guid>
     ///   <c>InvalidOperationException</c> from the EF change tracker.</item>
     /// </list>
     /// <para>Any <c>DbUpdateException</c> rolls back the entire batch.</para>
+    /// <para>#5515: the rows of a recipient that is not a user are left out and
+    /// logged. If an account goes between that check and the save, the key
+    /// refuses the batch: the rows of the recipients that are gone are dropped
+    /// and the rest is saved again.</para>
     /// </remarks>
-    /// <returns>Number of rows persisted (0 when input is empty).</returns>
+    /// <returns>Number of rows persisted (0 when input is empty or no recipient is a user).</returns>
     Task<int> AddBatchAndCommitAsync(IEnumerable<Notification> notifications, CancellationToken cancellationToken = default);
 }

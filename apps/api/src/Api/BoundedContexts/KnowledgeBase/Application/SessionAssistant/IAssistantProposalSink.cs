@@ -9,8 +9,11 @@ internal interface IAssistantProposalSink
     Task<ProposalReceipt> ProposeTurnAsync(TurnProposalDraft draft, CancellationToken cancellationToken);
 }
 
-/// <summary>Un incremento di punti sulla cella (giocatore, round, dimensione), con il valore della cella al momento.</summary>
-internal sealed record ScoreProposalDraft(Guid PlayerId, string PlayerName, string Dimension, int Round, int Points, int CellValueBefore);
+/// <summary>
+/// Un incremento di punti sulla cella (giocatore, round, dimensione), con il valore della cella al momento:
+/// nullo se la cella non esiste (#4728).
+/// </summary>
+internal sealed record ScoreProposalDraft(Guid PlayerId, string PlayerName, string Dimension, int Round, int Points, int? CellValueBefore);
 
 internal sealed record TurnProposalDraft(int CurrentTurnIndex, Guid? CurrentTurnPlayerId);
 

@@ -31,11 +31,31 @@ public sealed class AssistantProposalJsonTests
     [Fact]
     public void Expectation_AndConfirmation_SurviveARoundTrip()
     {
-        var expected = new AssistantProposalExpectation(CellValue: 7, TurnIndex: null);
+        var expected = new AssistantProposalExpectation(CellValue: 7, TurnIndex: null, CellWasEmpty: false);
         var confirmed = new AssistantProposalConfirmation(3);
 
         AssistantProposalJson.DeserializeExpectation(AssistantProposalJson.Serialize(expected)).Should().Be(expected);
         AssistantProposalJson.DeserializeConfirmation(AssistantProposalJson.Serialize(confirmed)).Should().Be(confirmed);
-        AssistantProposalJson.Serialize(expected).Should().Be("""{"cellValue":7,"turnIndex":null}""");
+        AssistantProposalJson.Serialize(expected).Should().Be("""{"cellValue":7,"turnIndex":null,"cellWasEmpty":false}""");
+    }
+
+    /// <summary>
+    /// #4728: le proposte scritte prima non hanno <c>cellWasEmpty</c>. Si leggono come «non si sa», non come
+    /// «non era vuota»: il client non deve svuotare né riempire una cella sulla base di un dato che non c'è.
+    /// </summary>
+    [Fact]
+    public void AnExpectation_WrittenBeforeCellWasEmpty_ReadsAsUnknown()
+    {
+        AssistantProposalJson.DeserializeExpectation("""{"cellValue":7,"turnIndex":null}""")
+            .Should().Be(new AssistantProposalExpectation(CellValue: 7, TurnIndex: null, CellWasEmpty: null));
+    }
+
+    [Fact]
+    public void AnEmptyCell_SurvivesARoundTrip()
+    {
+        var expected = new AssistantProposalExpectation(CellValue: 0, TurnIndex: null, CellWasEmpty: true);
+
+        AssistantProposalJson.Serialize(expected).Should().Be("""{"cellValue":0,"turnIndex":null,"cellWasEmpty":true}""");
+        AssistantProposalJson.DeserializeExpectation(AssistantProposalJson.Serialize(expected)).Should().Be(expected);
     }
 }

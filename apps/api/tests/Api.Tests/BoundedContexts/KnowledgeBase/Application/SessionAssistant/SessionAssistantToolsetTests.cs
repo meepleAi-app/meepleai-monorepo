@@ -86,6 +86,32 @@ public sealed class SessionAssistantToolsetTests
         _scores.Should().ContainSingle().Which.Should().Be(new ScoreProposalDraft(Marco, "Marco", "punti", 2, 5, 7));
     }
 
+    /// <summary>
+    /// #4728: Giulia non ha ancora un punteggio nel round 2. Il disegno lo dice con un valore di prima nullo,
+    /// e non con 0: annullare la conferma deve togliere la cella, non scriverci 0.
+    /// </summary>
+    [Fact]
+    public async Task ProposeScore_OnAnEmptyCell_SaysTheCellWasEmpty()
+    {
+        _matcher.Setup(m => m.Match("Giulia", It.IsAny<IReadOnlyList<AssistantPlayer>>()))
+            .Returns(new AssistantPlayerMatch(Giulia, "Giulia", false, []));
+
+        await Toolset().ProposeScoreAsync("Giulia", 4, cancellationToken: TestContext.Current.CancellationToken);
+
+        _scores.Should().ContainSingle().Which.Should().Be(new ScoreProposalDraft(Giulia, "Giulia", "punti", 2, 4, CellValueBefore: null));
+    }
+
+    [Fact]
+    public async Task ProposeScore_OnACellHoldingZero_SaysZero()
+    {
+        _reader.Setup(r => r.GetStateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(State() with { Scores = [new(Marco, 2, "punti", 0)] });
+
+        await Toolset().ProposeScoreAsync("Marco", 5, cancellationToken: TestContext.Current.CancellationToken);
+
+        _scores.Should().ContainSingle().Which.CellValueBefore.Should().Be(0);
+    }
+
     [Fact]
     public async Task ProposeScore_NegativePoints_IsAValidDelta()
     {

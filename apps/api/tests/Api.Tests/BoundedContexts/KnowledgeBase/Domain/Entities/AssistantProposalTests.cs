@@ -26,7 +26,7 @@ public sealed class AssistantProposalTests
     private static readonly Guid Host = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
     private static readonly DateTime Now = new(2026, 10, 12, 20, 0, 0, DateTimeKind.Utc);
 
-    private static AssistantProposal Score(int points = 5, int cellBefore = 7) =>
+    private static AssistantProposal Score(int points = 5, int? cellBefore = 7) =>
         AssistantProposal.ForScore(Session, Thread, Message, Version, Marco, "Marco", "punti", 2, points, cellBefore, Now);
 
     private static AssistantProposal Turn() =>
@@ -40,7 +40,7 @@ public sealed class AssistantProposalTests
         proposal.Status.Should().Be(AssistantProposalStatus.Pending);
         proposal.Kind.Should().Be(AssistantProposalKind.Score);
         proposal.Payload.Should().Be(new AssistantProposalPayload(Marco, "Marco", "punti", 2, 5));
-        proposal.Expected.Should().Be(new AssistantProposalExpectation(CellValue: 7, TurnIndex: null));
+        proposal.Expected.Should().Be(new AssistantProposalExpectation(CellValue: 7, TurnIndex: null, CellWasEmpty: false));
         proposal.LiveSessionId.Should().Be(Session);
         proposal.ChatThreadId.Should().Be(Thread);
         proposal.MessageId.Should().Be(Message);
@@ -48,6 +48,25 @@ public sealed class AssistantProposalTests
         proposal.CreatedAt.Should().Be(Now);
         proposal.IsOpen.Should().BeTrue();
         proposal.Id.Should().NotBe(Guid.Empty);
+    }
+
+    /// <summary>
+    /// #4728: una cella che non esiste vale zero per la verifica e per la scrittura, come prima. La proposta
+    /// ricorda però che era vuota: annullare la conferma deve toglierla, non scriverci 0.
+    /// </summary>
+    [Fact]
+    public void ForScore_OnAnEmptyCell_ExpectsZero_AndRemembersTheCellWasEmpty()
+    {
+        var proposal = Score(points: 5, cellBefore: null);
+
+        proposal.Expected.Should().Be(new AssistantProposalExpectation(CellValue: 0, TurnIndex: null, CellWasEmpty: true));
+        proposal.ScoreValueToWrite(null).Should().Be(5);
+    }
+
+    [Fact]
+    public void ForScore_OnACellHoldingZero_IsNotAnEmptyCell()
+    {
+        Score(points: 5, cellBefore: 0).Expected.CellWasEmpty.Should().BeFalse();
     }
 
     [Fact]

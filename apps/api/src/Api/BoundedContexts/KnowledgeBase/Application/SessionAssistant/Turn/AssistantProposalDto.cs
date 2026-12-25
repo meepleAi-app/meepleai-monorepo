@@ -9,7 +9,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant.Turn;
 /// Una proposta come la vede il client: nell'evento <c>proposal</c> del turno e nella risposta di conferma
 /// e rifiuto. <c>Kind</c> e <c>Status</c> sono stringhe, perché le opzioni JSON degli eventi SSE scrivono
 /// gli enum come numeri. Per una proposta <c>Score</c>, <c>ResultingValue</c> è il valore che la cella
-/// avrà (o ha) dopo la conferma.
+/// avrà (o ha) dopo la conferma. <c>CellWasEmpty</c> dice se la cella non esisteva, e allora
+/// <c>CellValueBefore</c> vale zero (#4728); è nullo per <c>AdvanceTurn</c> e per le proposte salvate prima.
 /// </summary>
 internal sealed record AssistantProposalDto(
     Guid Id,
@@ -22,6 +23,7 @@ internal sealed record AssistantProposalDto(
     int? Round,
     int? Points,
     int? CellValueBefore,
+    bool? CellWasEmpty,
     int? ResultingValue,
     int? ExpectedTurnIndex,
     int? ConfirmedPoints,
@@ -43,6 +45,7 @@ internal sealed record AssistantProposalDto(
             proposal.Payload.Round,
             proposal.Payload.Points,
             proposal.Expected.CellValue,
+            proposal.Expected.CellWasEmpty,
             proposal.Kind == AssistantProposalKind.Score ? proposal.ScoreValueToWrite(confirmed) : null,
             proposal.Expected.TurnIndex,
             confirmed,

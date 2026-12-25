@@ -98,7 +98,7 @@ public sealed class AssistantProposal : AggregateRoot<Guid>
         string dimension,
         int round,
         int points,
-        int cellValueBefore,
+        int? cellValueBefore,
         DateTime now)
     {
         Require(playerId != Guid.Empty, nameof(playerId), "Player is required.");
@@ -106,13 +106,13 @@ public sealed class AssistantProposal : AggregateRoot<Guid>
         Require(!string.IsNullOrWhiteSpace(dimension), nameof(dimension), "Dimension is required.");
         Require(round >= 1, nameof(round), "Round starts at 1.");
         Require(IsWithinTheLimit(points), nameof(points), $"Points must be between -{MaxPointsPerProposal} and {MaxPointsPerProposal}.");
-        Require(Math.Abs((long)cellValueBefore) <= MaxCellValue, nameof(cellValueBefore),
+        Require(Math.Abs((long)(cellValueBefore ?? 0)) <= MaxCellValue, nameof(cellValueBefore),
             $"The current score must be between -{MaxCellValue} and {MaxCellValue}.");
 
         return new AssistantProposal(
             liveSessionId, chatThreadId, messageId, profileVersionId, AssistantProposalKind.Score,
             new AssistantProposalPayload(playerId, playerName.Trim(), dimension.Trim(), round, points),
-            new AssistantProposalExpectation(cellValueBefore, TurnIndex: null),
+            new AssistantProposalExpectation(cellValueBefore ?? 0, TurnIndex: null, CellWasEmpty: cellValueBefore is null),
             now);
     }
 

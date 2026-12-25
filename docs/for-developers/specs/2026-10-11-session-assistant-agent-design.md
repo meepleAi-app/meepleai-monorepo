@@ -191,7 +191,7 @@ Le **house rules** non sono uno strumento: vanno nel contesto statico (§4.1), l
 | `id`, `live_session_id`, `chat_thread_id`, `message_id` | identità e provenienza |
 | `kind` | `Score` · `AdvanceTurn` |
 | `payload` (jsonb) | per `Score`: giocatore, dimensione, round, incremento |
-| `expected` (jsonb) | per `Score`: il valore della cella al momento della proposta; per `AdvanceTurn`: `CurrentTurnIndex` |
+| `expected` (jsonb) | per `Score`: il valore della cella al momento della proposta (zero se la cella non esiste), e `cellWasEmpty`, che dice se non esisteva (#4728: annullare la conferma di una cella vuota la toglie, non ci scrive 0; manca nelle proposte salvate prima); per `AdvanceTurn`: `CurrentTurnIndex` |
 | `status` | `Pending` → `Applying` → `Accepted` · `Edited` · `Failed`; da `Pending` anche `Rejected` · `Expired` · `Stale`; `Stale` anche da `Applying`, perché lo stato atteso si controlla dopo la prenotazione (§5.3) |
 | `confirmed_payload` (jsonb, nullable) | l'incremento confermato, quando l'host lo corregge |
 | `failure_code` (nullable) | il codice dell'errore di dominio, per `Failed` |

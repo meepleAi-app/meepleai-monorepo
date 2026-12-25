@@ -200,10 +200,11 @@ internal sealed class SessionAssistantToolset
             return Error("round_non_valido", "Il round parte da 1.");
         }
 
+        // #4728: nullo se la cella non esiste, perché annullare la conferma deve toglierla, non scriverci 0.
         var before = state.Scores
             .Where(s => s.PlayerId == playerId && s.Round == targetRound
                 && string.Equals(s.Dimension, resolvedDimension, StringComparison.OrdinalIgnoreCase))
-            .Select(s => s.Value)
+            .Select(s => (int?)s.Value)
             .FirstOrDefault();
         var receipt = await _sink.ProposeScoreAsync(
             new ScoreProposalDraft(playerId, AssistantNames.ForModel(match.Name ?? giocatore), resolvedDimension, targetRound, punti, before),

@@ -52,12 +52,38 @@ public sealed class RepositoryProposalSinkTests
         var proposal = _added.Should().ContainSingle().Subject;
         proposal.Status.Should().Be(AssistantProposalStatus.Pending);
         proposal.Payload.Should().Be(new AssistantProposalPayload(Marco, "Marco", "punti", 2, 5));
-        proposal.Expected.Should().Be(new AssistantProposalExpectation(7, null));
+        proposal.Expected.Should().Be(new AssistantProposalExpectation(7, null, CellWasEmpty: false));
         (proposal.LiveSessionId, proposal.ChatThreadId, proposal.MessageId, proposal.ProfileVersionId)
             .Should().Be((Session, Thread, Message, Version));
         proposal.CreatedAt.Should().Be(_time.GetUtcNow().UtcDateTime);
         receipt.Should().Be(new ProposalReceipt(proposal.Id, "+5 punti a Marco, round 2"));
         sink.Created.Should().Equal(proposal);
+    }
+
+    /// <summary>#4728: il disegno dice che la cella era vuota, e la proposta lo ricorda.</summary>
+    [Fact]
+    public async Task ProposeScore_OnAnEmptyCell_KeepsThatTheCellWasEmpty()
+    {
+        await Sink().ProposeScoreAsync(new ScoreProposalDraft(Marco, "Marco", "punti", 2, 5, CellValueBefore: null), Ct);
+
+        _added.Should().ContainSingle().Which.Expected
+            .Should().Be(new AssistantProposalExpectation(0, null, CellWasEmpty: true));
+    }
+
+    /// <summary>
+    /// #4728: il client annulla una conferma con il valore di prima, e per una cella vuota quel valore non
+    /// esiste. Il DTO lo dice, accanto al valore che la verifica usa (zero).
+    /// </summary>
+    [Fact]
+    public void TheDto_OfAProposalOnAnEmptyCell_SaysTheCellWasEmpty()
+    {
+        var proposal = AssistantProposal.ForScore(Session, Thread, Message, Version, Marco, "Marco", "punti", 2, 5, null, _time.GetUtcNow().UtcDateTime);
+
+        var dto = AssistantProposalDto.From(proposal);
+
+        dto.CellValueBefore.Should().Be(0);
+        dto.CellWasEmpty.Should().BeTrue();
+        dto.ResultingValue.Should().Be(5);
     }
 
     [Fact]
@@ -100,7 +126,7 @@ public sealed class RepositoryProposalSinkTests
 
         dto.Should().Be(new AssistantProposalDto(
             proposal.Id, "Score", "Pending", Message, Marco, "Marco", "punti", 2, -2,
-            CellValueBefore: 7, ResultingValue: 5, ExpectedTurnIndex: null, ConfirmedPoints: null, FailureCode: null,
+            CellValueBefore: 7, CellWasEmpty: false, ResultingValue: 5, ExpectedTurnIndex: null, ConfirmedPoints: null, FailureCode: null,
             Summary: "-2 punti a Marco, round 2"));
     }
 
@@ -130,6 +156,7 @@ public sealed class RepositoryProposalSinkTests
         dto.Kind.Should().Be("AdvanceTurn");
         dto.ExpectedTurnIndex.Should().Be(4);
         dto.ResultingValue.Should().BeNull();
+        dto.CellWasEmpty.Should().BeNull();
         dto.PlayerId.Should().BeNull();
     }
 

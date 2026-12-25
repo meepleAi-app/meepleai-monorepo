@@ -79,6 +79,7 @@ public sealed class SessionAssistantTurnEndpointTests(SessionAssistantHostFixtur
         card.GetProperty("round").GetInt32().Should().Be(1, "appena avviata, la partita è al primo giro");
         card.GetProperty("points").GetInt32().Should().Be(5);
         card.GetProperty("cellValueBefore").GetInt32().Should().Be(0);
+        card.GetProperty("cellWasEmpty").GetBoolean().Should().BeTrue("Marco non ha ancora un punteggio nel round 1 (#4728)");
         card.GetProperty("resultingValue").GetInt32().Should().Be(5);
         events[5].GetProperty("profileVersionId").GetGuid().Should().Be(versionId);
 

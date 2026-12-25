@@ -72,6 +72,11 @@ export interface FakeGameChatOptions {
   readonly currentSession?: 'none' | 'paused' | 'playing';
   /** #5406: `false` mostra il banner della verifica dell'email sopra la pagina. Il default è `true`. */
   readonly emailVerified?: boolean;
+  /**
+   * #4060: `false` non semina il consenso ai cookie, cioè è la prima visita: il banner dei cookie è aperto in fondo, e la
+   * pagina scorre in un'area che finisce dove il banner comincia. Il default è `true`.
+   */
+  readonly cookieConsent?: boolean;
 }
 
 const USER_ID = 'd15a0000-0000-4111-8111-000000000001';
@@ -214,6 +219,7 @@ export class FakeGameChatBackend {
   private readonly stream: FakeStreamScenario;
   private readonly manualPage: NonNullable<FakeGameChatOptions['manualPage']>;
   private readonly emailVerified: boolean;
+  private readonly cookieConsent: boolean;
   /** La partita in corso (#5464): `null` finché nessuna è avviata, e dopo `endGame()`. */
   private session: FakeLiveSession | null;
 
@@ -229,6 +235,7 @@ export class FakeGameChatBackend {
     this.stream = options.stream ?? 'answer';
     this.manualPage = options.manualPage ?? 'ok';
     this.emailVerified = options.emailVerified ?? true;
+    this.cookieConsent = options.cookieConsent ?? true;
     this.session = startedSession(options.currentSession ?? 'none');
     const inTwoHours = Date.now() + 2 * 60 * 60 * 1000;
     this.quotaResetsAt = new Date(inTwoHours - (inTwoHours % 60_000));
@@ -240,8 +247,8 @@ export class FakeGameChatBackend {
   }
 
   async install(): Promise<void> {
-    // Il banner dei cookie copre il fondo della pagina, dove sta il campo della domanda.
-    await seedCookieConsent(this.page);
+    // Il consenso dato è lo stato di chi torna. Il banner aperto, quello di chi arriva, lo chiede `cookieConsent: false`.
+    if (this.cookieConsent) await seedCookieConsent(this.page);
     await seedAuthSession(this.page);
     // La pagina live della partita apre il suo hub SignalR sull'host dell'API (`getHubBase()`, un indirizzo assoluto, non
     // sotto /api/v1): rifiutato qui, così il browser non arriva mai a un'API vera, e la pagina va avanti senza.

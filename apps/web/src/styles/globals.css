@@ -224,31 +224,28 @@
     color: var(--text);
     /* Safety net: prevent horizontal page scroll on mobile viewports */
     overflow-x: clip;
-    /* #4060: the cookie banner is `position: fixed; bottom: 0` and the document
-     * reserved no space for it, so every control that fell inside its band got
-     * the banner's click instead of its own — measured with
-     * `document.elementFromPoint` on each control's centre at 1366x768:
-     * 4 on /games, 3 on /dashboard, 2 on /library, 1 on /settings, 1 on
-     * /game-nights/new.
-     * ⚠️ This is a PARTIAL mitigation, for one reason: `padding-bottom`
-     * lengthens the document, it does not move content. At scroll offset 0 the
-     * band is still covered — and that, with no scrolling, is the condition the
-     * defect was measured under. It also does nothing for `position: fixed` or
-     * `sticky` siblings, which are outside the flow; those have to consume
-     * `--cookie-banner-height` themselves, as `MobileBottomBar` does.
-     * What it DOES do: all five routes above sit under `(authenticated)` →
-     * `DesktopShell`, whose `min-h-dvh flex flex-col` is a MINIMUM height, so
-     * the `flex-1 overflow-y-auto` on `<main>` does not become a nested
-     * scrollport — the document grows and this padding adds exactly the
-     * banner's height of scroll, which is what lets a control in the band be
-     * scrolled clear of it.
-     * (An earlier version of this comment claimed the opposite — "4 of the 5
-     * routes … outside this scrollport", citing AdminShell though none of the
-     * five is an admin route. Wrong on the count, the shell and the effect, and
-     * it would have talked someone into deleting a line that works.)
-     * Resolves to 0px when no banner is mounted — default in
-     * design-tokens.css. */
-    padding-bottom: var(--cookie-banner-height, 0px);
+  }
+
+  /* #4060: room for the cookie banner. The banner is `position: fixed` at the
+   * bottom, over the page, and a control under it gets the banner's click
+   * instead of its own. While it is on screen it sets `data-cookie-banner` on
+   * the root (CookieConsentBanner), and the page ends where the banner begins:
+   * the root stops scrolling and `body` scrolls, as tall as the window minus the
+   * banner's measured height (169px at 1366px of width, 281px at 390px).
+   * A `padding-bottom` on body is not room, and was here before: it lengthened
+   * the document and moved nothing, so at scroll 0 the banner still covered its
+   * band, and that, without scrolling, is how the defect was measured.
+   * `position: fixed` chrome is outside both scroll areas, and still has to
+   * consume `--cookie-banner-height` itself, as `MobileBottomBar` does.
+   * CookieConsentBanner moves the reading position between the window and body
+   * when the room opens and closes, and brings body to its top on a new page. */
+  html[data-cookie-banner] {
+    overflow: hidden;
+  }
+
+  html[data-cookie-banner] body {
+    height: calc(100dvh - var(--cookie-banner-height, 0px));
+    overflow-y: auto;
   }
 
   /* MeepleAI Background Texture System - Issue #2905 */

@@ -269,6 +269,8 @@ public sealed class S2AcceptanceScenariosTests
         services.AddScoped<IUserRepository, UserRepository>();
         // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
+        // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddSingleton<IAuditOutboxHealthTracker, AuditOutboxHealthTracker>();
         services.AddSingleton<AuditOutboxProcessor>();

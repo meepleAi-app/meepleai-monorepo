@@ -4,6 +4,7 @@ using Api.BoundedContexts.UserNotifications.Application.Queries;
 using Api.BoundedContexts.UserNotifications.Domain.Aggregates;
 using Api.BoundedContexts.UserNotifications.Domain.Repositories;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Configuration;
+using Api.BoundedContexts.UserNotifications.Infrastructure.Slack;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Microsoft.Extensions.Logging;
@@ -53,11 +54,17 @@ public class DisconnectSlackCommandHandlerTests
         var httpClient = new HttpClient(_httpHandlerMock.Object);
         _httpClientFactoryMock.Setup(f => f.CreateClient("SlackOAuth")).Returns(httpClient);
 
+        // #5515: la revoca sta in SlackTokenRevoker, condivisa con la cancellazione dell'account. Quella vera, sul client
+        // finto: i test sotto continuano a provare che un errore di Slack non ferma la disconnessione.
+        var revoker = new SlackTokenRevoker(
+            _httpClientFactoryMock.Object,
+            configMock.Object,
+            new Mock<ILogger<SlackTokenRevoker>>().Object);
+
         _handler = new DisconnectSlackCommandHandler(
             _connectionRepoMock.Object,
-            _httpClientFactoryMock.Object,
+            revoker,
             _unitOfWorkMock.Object,
-            configMock.Object,
             _loggerMock.Object);
     }
 
@@ -82,6 +89,12 @@ public class DisconnectSlackCommandHandlerTests
         connection.DisconnectedAt.Should().NotBeNull();
         _connectionRepoMock.Verify(r => r.UpdateAsync(connection, It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _httpHandlerMock.Protected().Verify(
+            "SendAsync",
+            Times.Once(),
+            ItExpr.Is<HttpRequestMessage>(r =>
+                r.Method == HttpMethod.Post && r.RequestUri!.AbsoluteUri == "https://slack.com/api/auth.revoke"),
+            ItExpr.IsAny<CancellationToken>());
     }
 
     [Fact]

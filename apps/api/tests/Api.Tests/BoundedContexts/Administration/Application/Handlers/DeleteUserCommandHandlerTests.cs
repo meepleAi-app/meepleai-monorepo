@@ -5,6 +5,7 @@ using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
+using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.TestHelpers;
@@ -76,6 +77,10 @@ public class DeleteUserCommandHandlerTests
             .Callback(() => order.Add("photos"))
             .ReturnsAsync(0);
         _mediatorMock
+            .Setup(m => m.Send(It.IsAny<RevokeDepartingUserSlackTokensCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("slack"))
+            .ReturnsAsync(0);
+        _mediatorMock
             .Setup(m => m.Send(It.IsAny<ReleaseDepartingReviewerReviewsCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("reviews"))
             .ReturnsAsync(0);
@@ -110,7 +115,12 @@ public class DeleteUserCommandHandlerTests
             m => m.Send(
                 It.Is<ReleaseDepartingReviewerReviewsCommand>(c => c.AdminId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("llm", "pdfs", "photos", "reviews", "user", "save");
+        // #5515: i token Slack si leggono prima della riga; la revoca aspetta il commit della transazione [AtomicAudit].
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<RevokeDepartingUserSlackTokensCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("llm", "pdfs", "photos", "slack", "reviews", "user", "save");
     }
 
     [Fact]
@@ -143,6 +153,9 @@ public class DeleteUserCommandHandlerTests
             Times.Never);
         _mediatorMock.Verify(
             m => m.Send(It.IsAny<ReleaseDepartingReviewerReviewsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mediatorMock.Verify(
+            m => m.Send(It.IsAny<RevokeDepartingUserSlackTokensCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
     [Fact]

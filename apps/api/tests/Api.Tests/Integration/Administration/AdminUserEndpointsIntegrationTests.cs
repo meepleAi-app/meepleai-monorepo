@@ -49,6 +49,8 @@ public sealed class AdminUserEndpointsIntegrationTests : IAsyncLifetime
             Api.BoundedContexts.Authentication.Infrastructure.Persistence.UserRepository>();
         // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
+        // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
 
         var serviceProvider = services.BuildServiceProvider();
         _dbContext = serviceProvider.GetRequiredService<MeepleAiDbContext>();

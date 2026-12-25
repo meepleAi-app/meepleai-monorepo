@@ -5,6 +5,7 @@ using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
+using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.TestHelpers;
@@ -37,6 +38,15 @@ public class DeleteOwnAccountCommandHandlerTests
         _mockUnitOfWork = new Mock<IUnitOfWork>();
         _mockLogger = new Mock<ILogger<DeleteOwnAccountCommandHandler>>();
 
+        // #5515: gli ultimi passi girano in ExecuteInTransactionAsync, che esegue il lavoro, salva e fa commit.
+        _mockUnitOfWork
+            .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task>, CancellationToken>(async (work, ct) =>
+            {
+                await work(ct);
+                await _mockUnitOfWork.Object.SaveChangesAsync(ct);
+            });
+
         _handler = new DeleteOwnAccountCommandHandler(
             _mockUserRepository.Object,
             _mockSessionRepository.Object,
@@ -64,6 +74,19 @@ public class DeleteOwnAccountCommandHandlerTests
             .ReturnsAsync(new DeleteUserLlmDataResult(0, 0, true, DateTime.UtcNow));
 
         var order = new List<string>();
+        _mockUnitOfWork
+            .Setup(u => u.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
+            .Returns<Func<CancellationToken, Task>, CancellationToken>(async (work, ct) =>
+            {
+                order.Add("begin");
+                await work(ct);
+                await _mockUnitOfWork.Object.SaveChangesAsync(ct);
+                order.Add("commit");
+            });
+        _mockMediator
+            .Setup(m => m.Send(It.IsAny<RevokeDepartingUserSlackTokensCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("slack"))
+            .ReturnsAsync(0);
         _mockMediator
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("pdfs"))
@@ -100,7 +123,12 @@ public class DeleteOwnAccountCommandHandlerTests
             m => m.Send(
                 It.Is<ReleaseDepartingReviewerReviewsCommand>(c => c.AdminId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("pdfs", "photos", "reviews", "user", "save");
+        // #5515: i token Slack si leggono nella transazione della cancellazione, che IAfterCommitWork aspetta per revocarli.
+        _mockMediator.Verify(
+            m => m.Send(
+                It.Is<RevokeDepartingUserSlackTokensCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("pdfs", "photos", "begin", "slack", "reviews", "user", "save", "commit");
     }
 
     [Fact]

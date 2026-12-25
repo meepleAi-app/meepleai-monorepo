@@ -51,6 +51,9 @@ internal static class UserNotificationsServiceExtensions
         // Slack signature validation
         services.AddSingleton<SlackSignatureValidator>();
 
+        // #5515: auth.revoke, shared by the Slack disconnection and the account deletion.
+        services.AddSingleton<ISlackTokenRevoker, SlackTokenRevoker>();
+
         // Slack Block Kit message builders
         services.AddSingleton<GenericSlackBuilder>();
         services.AddSingleton<ISlackMessageBuilder, ShareRequestSlackBuilder>();

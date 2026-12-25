@@ -11,6 +11,12 @@ internal interface ISlackConnectionRepository
     Task<SlackConnection?> GetActiveByUserIdAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
+    /// #5515: tutti i collegamenti attivi dell'utente, uno per workspace. <see cref="GetActiveByUserIdAsync"/> ne
+    /// restituisce uno solo, e alla cancellazione dell'account vanno revocati tutti.
+    /// </summary>
+    Task<IReadOnlyList<SlackConnection>> GetAllActiveByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// Batch-fetches active Slack connections for multiple users.
     /// Returns a dictionary keyed by UserId for O(1) lookup.
     /// </summary>

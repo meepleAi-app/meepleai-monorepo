@@ -320,6 +320,28 @@ public class UserRepository : RepositoryBase, IUserRepository
             .AnyAsync(u => u.Id == id, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetIdsWithoutUserAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var distinct = ids.Distinct().ToList();
+        if (distinct.Count == 0)
+        {
+            return [];
+        }
+
+        var existing = (await DbContext.Users
+                .AsNoTracking()
+                .Where(u => distinct.Contains(u.Id))
+                .Select(u => u.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false))
+            .ToHashSet();
+
+        return distinct.Where(id => !existing.Contains(id)).ToList();
+    }
+
     public async Task<IReadOnlyList<Api.Infrastructure.Entities.UserBackupCodeEntity>> GetBackupCodesAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         return await DbContext.UserBackupCodes

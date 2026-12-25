@@ -1,7 +1,9 @@
+using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Validators.GameNights;
 using Api.Tests.Constants;
 using FluentValidation.TestHelper;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.GameManagement.Application.Validators.GameNights;
@@ -15,7 +17,16 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Validators.GameNi
 [Trait("BoundedContext", "GameManagement")]
 public sealed class CreateGameNightCommandValidatorTests
 {
-    private readonly CreateGameNightCommandValidator _validator = new();
+    private readonly CreateGameNightCommandValidator _validator = new(EveryIdIsAUser());
+
+    /// <summary>#5515: the validator asks which invitees are no user; here every id is one.</summary>
+    internal static IUserRepository EveryIdIsAUser()
+    {
+        var users = new Mock<IUserRepository>();
+        users.Setup(u => u.GetIdsWithoutUserAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Guid>());
+        return users.Object;
+    }
 
     private static CreateGameNightCommand MakeCommand(
         List<Guid>? invitedUserIds = null,
@@ -67,37 +78,38 @@ public sealed class CreateGameNightCommandValidatorTests
     // ────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Validate_With25UserIds_24Emails_TotalAt49_Passes()
+    public async Task Validate_With25UserIds_24Emails_TotalAt49_Passes()
     {
         var userIds = Enumerable.Range(0, 25).Select(_ => Guid.NewGuid()).ToList();
         var emails = Enumerable.Range(0, 24).Select(i => $"user{i}@example.com").ToList();
         var cmd = MakeCommand(userIds, emails);
 
-        var result = _validator.TestValidate(cmd);
+        // #5515: with invitees the validator asks the database, so it runs asynchronously.
+        var result = await _validator.TestValidateAsync(cmd, cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldNotHaveValidationErrorFor(x => x.InvitedEmails);
         result.ShouldNotHaveValidationErrorFor(x => x.InvitedUserIds);
     }
 
     [Fact]
-    public void Validate_With40UserIds_10Emails_TotalAt50_Fails()
+    public async Task Validate_With40UserIds_10Emails_TotalAt50_Fails()
     {
         var userIds = Enumerable.Range(0, 40).Select(_ => Guid.NewGuid()).ToList();
         var emails = Enumerable.Range(0, 10).Select(i => $"user{i}@example.com").ToList();
         var cmd = MakeCommand(userIds, emails);
 
-        var result = _validator.TestValidate(cmd);
+        var result = await _validator.TestValidateAsync(cmd, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(result.IsValid);
     }
 
     [Fact]
-    public void Validate_With49UserIds_NoEmails_Passes()
+    public async Task Validate_With49UserIds_NoEmails_Passes()
     {
         var userIds = Enumerable.Range(0, 49).Select(_ => Guid.NewGuid()).ToList();
         var cmd = MakeCommand(userIds, null);
 
-        var result = _validator.TestValidate(cmd);
+        var result = await _validator.TestValidateAsync(cmd, cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldNotHaveValidationErrorFor(x => x.InvitedUserIds);
     }

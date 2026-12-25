@@ -17,7 +17,7 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Validators.GameNi
 [Trait("Issue", "4754")]
 public sealed class GameNightTimeZoneValidatorTests
 {
-    private readonly CreateGameNightCommandValidator _create = new();
+    private readonly CreateGameNightCommandValidator _create = new(CreateGameNightCommandValidatorTests.EveryIdIsAUser());
     private readonly UpdateGameNightCommandValidator _update = new();
 
     private static CreateGameNightCommand NewCreate(string? timeZoneId) => new(

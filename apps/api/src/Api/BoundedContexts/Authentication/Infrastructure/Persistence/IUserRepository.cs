@@ -22,6 +22,16 @@ public interface IUserRepository : IRepository<User, Guid>
     Task<bool> ExistsByEmailAsync(Email email, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The ids among <paramref name="ids"/> that have no row in <c>users</c>, each once, in the order they first appear.
+    /// Empty when every id is a user.
+    /// </summary>
+    /// <remarks>
+    /// #5515: for the commands that write a row pointing at a user from a list the client sends. With a foreign key to
+    /// <c>users</c>, an id that is no user would fail the save with 23503, that is a 500; the validator answers 422 first.
+    /// </remarks>
+    Task<IReadOnlyList<Guid>> GetIdsWithoutUserAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Checks if any users exist in the system.
     /// Used for first-user-is-admin logic.
     /// </summary>

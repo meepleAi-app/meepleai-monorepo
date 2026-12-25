@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 using FluentValidation;
 
@@ -9,6 +10,7 @@ namespace Api.BoundedContexts.GameManagement.Application.Validators.GameNights;
 /// Issue #43: Game Night CRUD validators.
 /// Issue #950 (W1-PR1): combined invitee cap (userIds + emails ≤ 49)
 /// + per-email format/length per RFC 5321 + spec §7b.4.
+/// Issue #5515: each invitee chosen by id must be a user (see <see cref="GameNightInvitees"/>).
 /// </summary>
 internal sealed class CreateGameNightCommandValidator : AbstractValidator<CreateGameNightCommand>
 {
@@ -32,8 +34,10 @@ internal sealed class CreateGameNightCommandValidator : AbstractValidator<Create
         options: RegexOptions.Compiled | RegexOptions.CultureInvariant,
         matchTimeout: TimeSpan.FromMilliseconds(100));
 
-    public CreateGameNightCommandValidator()
+    public CreateGameNightCommandValidator(IUserRepository users)
     {
+        ArgumentNullException.ThrowIfNull(users);
+
         RuleFor(x => x.UserId)
             .NotEmpty()
             .WithMessage("User ID is required");
@@ -85,6 +89,18 @@ internal sealed class CreateGameNightCommandValidator : AbstractValidator<Create
         RuleFor(x => x.InvitedUserIds)
             .Must(ids => ids == null || ids.Count <= MaxCombinedInvitees)
             .WithMessage($"Cannot invite more than {MaxCombinedInvitees} users");
+
+        // Issue #5515: same per-id rules as InviteToGameNight. The empty id used to reach GameNightRsvp.Create, whose
+        // ArgumentException was a 400 without a field; an id that is no user would be a 23503 on the key of
+        // game_night_rsvps.user_id. Over the cap the list is refused above and not looked up.
+        RuleForEach(x => x.InvitedUserIds)
+            .NotEmpty()
+            .WithMessage("Invited user ID must not be empty")
+            .When(x => x.InvitedUserIds != null);
+
+        RuleFor(x => x.InvitedUserIds)
+            .CustomAsync((ids, context, ct) => GameNightInvitees.RefuseIdsWithoutUserAsync(users, ids!, context, ct))
+            .When(x => x.InvitedUserIds is { Count: > 0 and <= MaxCombinedInvitees });
 
         // Issue #950 (W1-PR1): per-email format/length.
         RuleForEach(x => x.InvitedEmails)

@@ -177,7 +177,16 @@ public sealed class TestSeedConstraintViolationIntegrationTests
             gameNightId = night.GameNightId;
         }
 
-        var playerUserId = Guid.NewGuid();
+        // #5515: game_night_rsvps.user_id has a key to users. With an id that is no user the first call would already
+        // fail, with 400 on that key, and the conflict would never be reached.
+        var player = NewUser("roster-player@e2e.test", testRunId);
+        using (var seedPlayer = NewScope())
+        {
+            Db(seedPlayer).Users.Add(player);
+            await Db(seedPlayer).SaveChangesAsync(Ct);
+        }
+
+        var playerUserId = player.Id;
         var rsvp = new SeedTestPlayerCommand
         {
             TestRunId = testRunId,
@@ -269,8 +278,9 @@ public sealed class TestSeedConstraintViolationIntegrationTests
         using var scope = NewScope();
         var db = Db(scope);
 
-        // event_id è l'unica FK di game_night_rsvps (user_id non ne ha): puntarla a una serata
-        // inesistente è il modo più diretto di produrre un 23503 dal grafo dei seeder.
+        // Le FK di game_night_rsvps sono due: event_id verso la serata e, da #5515, user_id verso users.
+        // Qui sono inventati entrambi, il modo più diretto di produrre un 23503 dal grafo dei seeder:
+        // Postgres nomina una delle due chiavi, e il nome della tabella c'è comunque.
         db.Set<GameNightRsvpEntity>().Add(new GameNightRsvpEntity
         {
             Id = Guid.NewGuid(),

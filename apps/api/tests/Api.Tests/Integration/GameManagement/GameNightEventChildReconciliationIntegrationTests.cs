@@ -74,6 +74,23 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
     private GameNightEventRepository CreateRepository(MeepleAiDbContext dbContext) =>
         new(dbContext, Mock.Of<IDomainEventCollector>(), Mock.Of<ILogger<GameNightEventRepository>>());
 
+    /// <summary>#5515: <c>game_night_rsvps.user_id</c> has a key to users, so an invitee is a user.</summary>
+    private async Task<Guid> SeedInviteeAsync()
+    {
+        var inviteeId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = inviteeId,
+            Email = $"invitee-{inviteeId:N}@meepleai.test",
+            DisplayName = "Invitee",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        return inviteeId;
+    }
+
     /// <summary>Seeds a persisted Published night with no children and returns its id.</summary>
     private async Task<Guid> SeedPublishedEventAsync()
     {
@@ -140,7 +157,7 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
     {
         // ── Arrange ─────────────────────────────────────────────────────────────
         var eventId = await SeedPublishedEventAsync();
-        var inviteeId = Guid.NewGuid();
+        var inviteeId = await SeedInviteeAsync();
         var trackingSessionId = Guid.NewGuid();
         var gameId = Guid.NewGuid();
 
@@ -229,7 +246,7 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
         // ── Arrange: a Published night with one Pending session ──
         var trackingSessionId = Guid.NewGuid();
         var eventId = await SeedPublishedEventWithSessionAsync(trackingSessionId);
-        var inviteeId = Guid.NewGuid();
+        var inviteeId = await SeedInviteeAsync();
 
         await using var dbWrite = _fixture.CreateDbContext(_connectionString);
         var repo = CreateRepository(dbWrite);

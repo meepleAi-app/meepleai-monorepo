@@ -76,7 +76,18 @@ public sealed class GameNightEventPublishRsvpIntegrationTests : IAsyncLifetime
     public async Task Publish_WithPreInvitedUser_PersistsSingleRsvp()
     {
         // ── Arrange: create a draft with one pre-invited user and persist it ──
+        // #5515: game_night_rsvps.user_id has a key to users, so the invitee is a user.
         var invitedUserId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = invitedUserId,
+            Email = $"invitee-{invitedUserId:N}@meepleai.test",
+            DisplayName = "Invitee",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
 
         await using (var dbCreate = _fixture.CreateDbContext(_connectionString))
         {

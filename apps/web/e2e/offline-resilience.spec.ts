@@ -16,6 +16,7 @@
 
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { hideNextDevIndicator } from './_helpers/hideNextDevIndicator';
 import {
   libraryHomeBody,
   seedAuthSession,
@@ -185,6 +186,8 @@ test.describe('Offline resilience (#2054, #5403)', () => {
     context,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'mobile-chrome', 'MobileBottomBar is md:hidden');
+    // Under `next dev` its indicator sits over the «Giochi» tab: not the page's, and absent under `next start`.
+    await hideNextDevIndicator(page);
     await openLibrary(page);
     await context.setOffline(true);
     await expect(page.getByText('You are offline', { exact: true })).toBeVisible();

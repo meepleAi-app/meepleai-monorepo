@@ -38,6 +38,7 @@ vi.mock('@/actions/auth', () => ({
 }));
 
 import { MePage } from '@/components/features/me/MePage';
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { ME_DAILY_LINKS, ME_MORE_LINKS } from '@/config/navigation';
 import { useNotificationStore } from '@/stores/notification/store';
 import { ItalianIntl } from '@/test-utils/intl-wrapper';
@@ -76,6 +77,14 @@ describe('MePage — la pagina «Tu» (#5464)', () => {
       expect(screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent)).toEqual([
         'Altro',
       ]);
+    });
+
+    it("sul telefono l'h1 «Tu» è fuori vista, perché la barra in alto dice già «Tu» (#5487)", () => {
+      renderPage();
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Tu' })).toHaveClass(
+        SHOWN_BY_MOBILE_TOP_BAR
+      );
     });
 
     it('mette in ordine: intestazione, voci di tutti i giorni, «Altro», tema, «Esci»', () => {

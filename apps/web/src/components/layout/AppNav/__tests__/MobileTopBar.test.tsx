@@ -21,7 +21,7 @@ vi.mock('@/stores/notification/store', () => ({
   selectUnreadCount: (s: { unreadCount: number }) => s.unreadCount,
 }));
 
-import { MobileTopBar } from '@/components/layout/AppNav/MobileTopBar';
+import { MobileTopBar, SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 function renderBar(props: Partial<React.ComponentProps<typeof MobileTopBar>> = {}) {
@@ -80,5 +80,16 @@ describe('MobileTopBar — admin (#5464)', () => {
     mockPathname = '/admin/overview';
     renderBar({ adminMode: true });
     expect(screen.getByTestId('mobile-top-bar-notifications')).toBeDefined();
+  });
+});
+
+describe('MobileTopBar — una sola riga di titolo sul telefono (#5487)', () => {
+  // The root page of a section has an h1 with the title the bar already shows («Tu» on /me): on the phone the h1 takes
+  // `SHOWN_BY_MOBILE_TOP_BAR`, out of view but in the document, for screen readers and the route announcer.
+  it("la classe dell'h1 lo toglie alla vista dove la barra si vede, cioè sotto md", () => {
+    renderBar();
+
+    expect(screen.getByTestId('mobile-top-bar')).toHaveClass('md:hidden');
+    expect(SHOWN_BY_MOBILE_TOP_BAR).toBe('max-md:sr-only');
   });
 });

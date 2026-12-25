@@ -3,6 +3,10 @@
 /**
  * #5464 (tappa 4 di #5297): la barra della partita in corso. Sta in cima a ogni pagina della shell, nel flusso (non
  * sopra il contenuto), con il gioco, da quanto è in corso e «Riprendi»: «Wingspan · In corso da 45 min · 3 giocatori».
+ * #5487: resta in vista mentre la pagina scorre, come la canzone su Spotify (decisione del 2026-12-25). È `sticky`
+ * subito sotto le barre in alto, che sono alte 14 (`top-14`) e le stanno sopra (`z-40` contro `z-30`, così i loro menu
+ * la coprono). Ha il fondo della pagina, pieno: senza, quello che scorre sotto si vedrebbe attraverso il suo margine e
+ * la sua tinta, che è trasparente al 93%. A riposo la pagina è quella di prima: la barra occupa lo stesso spazio.
  * Sul telefono (sotto `sm`) la riga di stato è una sola e senza i giocatori in vista, come nel telaio del telefono del
  * mockup; restano per gli screen reader (`sr-only`), che sentono «… · 3 giocatori» anche lì.
  * Mockup approvato: `admin-mockups/design_files/page-library-home-and-nav.html`, state-03-live-bar.
@@ -70,7 +74,10 @@ export function LiveSessionBar(): JSX.Element | null {
   const paused = session.status === 'Paused';
 
   return (
-    <GameTintScope tint={game.tint} className="px-4 pt-2 md:px-7 md:pt-3">
+    <GameTintScope
+      tint={game.tint}
+      className="sticky top-14 z-30 bg-[var(--bg)] px-4 pt-2 md:px-7 md:pt-3"
+    >
       <aside
         aria-label="Partita in corso"
         data-slot="live-session-bar"

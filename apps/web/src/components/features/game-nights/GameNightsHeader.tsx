@@ -14,6 +14,7 @@
 
 import clsx from 'clsx';
 
+import { SHOWN_BY_MOBILE_TOP_BAR } from '@/components/layout/AppNav/MobileTopBar';
 import { useTablistKeyboardNav } from '@/hooks/useTablistKeyboardNav';
 import type { FilterKey } from '@/lib/game-nights/event-filter';
 
@@ -72,7 +73,13 @@ export function GameNightsHeader({
             <span aria-hidden="true">📅</span>
             <span>{labels.kicker}</span>
           </span>
-          <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground md:text-3xl">
+          {/* #5487: on the phone the top bar already says «Serate»; the h1 stays for screen readers. */}
+          <h1
+            className={clsx(
+              'mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground md:text-3xl',
+              SHOWN_BY_MOBILE_TOP_BAR
+            )}
+          >
             {labels.title}
           </h1>
           <p className="mt-1 font-mono text-xs font-bold text-muted-foreground">

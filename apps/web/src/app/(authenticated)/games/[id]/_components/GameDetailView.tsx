@@ -534,29 +534,32 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
   const effectiveKind =
     stateOverride === 'empty' ? 'not-found' : stateOverride != null ? stateOverride : realKind;
 
-  // #5357: the tab says what the page shows (WCAG 2.4.2). The catalog page names the catalog: the game page of the same
-  // game says only the game's name. While the page reads the game again or leaves for the game page, it is loading:
-  // that page names the game.
-  let documentTitle: string;
-  if (effectiveKind === 'loading' || verify || redirectHref) {
-    documentTitle = t('pages.gameDetail.documentTitle.loading');
-  } else if (effectiveKind === 'error' || route?.kind === 'error') {
-    documentTitle = t('pages.gameDetail.documentTitle.error');
-  } else if (effectiveKind === 'not-found' || !detail) {
-    documentTitle = t('pages.gameDetail.documentTitle.notFound');
-  } else {
+  // ── Shell renders (FSM cells 1, 2, 3, 4) ─────────────────────────────────
+  // #5315: the catalog page does not show while the page reads the game again or leaves; nor when the library could
+  // not be read (`route.kind === 'error'`), where it would offer «Aggiungi alla libreria» to a user who may have the game.
+  const shell =
+    effectiveKind === 'loading' || verify || redirectHref
+      ? 'loading'
+      : effectiveKind === 'error' || route?.kind === 'error'
+        ? 'error'
+        : effectiveKind;
+
+  // #5357: the tab says what the page shows (WCAG 2.4.2), from the same state. The catalog page names the catalog: the
+  // game page of the same game says only the game's name. While the page reads the game again or leaves for the game
+  // page, it is loading: that page names the game.
+  let documentTitle = t('pages.gameDetail.documentTitle.notFound');
+  if (shell === 'loading') documentTitle = t('pages.gameDetail.documentTitle.loading');
+  else if (shell === 'error') documentTitle = t('pages.gameDetail.documentTitle.error');
+  else if (shell === 'default' && detail) {
     documentTitle = t('pages.gameDetail.documentTitle.format', { gameName: detail.gameTitle });
   }
   useDocumentTitle(documentTitle);
 
-  // ── Shell renders (FSM cells 1, 2, 3, 4) ─────────────────────────────────
-  // #5315: the catalog page does not show while the page reads the game again or leaves; nor when the library could
-  // not be read (`route.kind === 'error'`), where it would offer «Aggiungi alla libreria» to a user who may have the game.
-  if (effectiveKind === 'loading' || verify || redirectHref) {
+  if (shell === 'loading') {
     return <LoadingShell label={t('pages.gameDetail.states.loading.ariaLabel')} />;
   }
 
-  if (effectiveKind === 'error' || route?.kind === 'error') {
+  if (shell === 'error') {
     return (
       <ErrorShell
         title={t('pages.gameDetail.states.error.title')}
@@ -567,7 +570,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     );
   }
 
-  if (effectiveKind === 'not-found') {
+  if (shell === 'not-found') {
     return (
       <NotFoundShell
         title={t('pages.gameDetail.states.notFound.title')}

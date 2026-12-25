@@ -589,6 +589,19 @@ describe('/games/[id] — il titolo della scheda (#5357)', () => {
     await waitFor(() => expect(document.title).toBe('Wingspan · Catalogo · MeepleAI'));
   });
 
+  it('says the game is loading while an answer from the cache is read again', async () => {
+    const m = await serveCatalogOnly();
+    const entry = deferred<never>();
+    m.getGameDetail.mockReturnValue(entry.promise);
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_CATALOG_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(m.getGameDetail).toHaveBeenCalledTimes(1));
+    expect(document.title).toBe('Caricamento gioco — MeepleAI');
+  });
+
   it('a game going to its own page is loading until it leaves: that page names it', async () => {
     await serveOwned();
     renderView();
@@ -612,6 +625,23 @@ describe('/games/[id] — il titolo della scheda (#5357)', () => {
     renderView();
 
     await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' });
+    expect(document.title).toBe('Gioco non trovato — MeepleAI');
+  });
+
+  it('says what the page shows under ?state=, not the game it has read', async () => {
+    search.params = new URLSearchParams('state=not-found');
+    await serveCatalogOnly();
+    const { queryClient } = renderView();
+
+    // The game read: the page has it, and shows what `?state=` says.
+    await waitFor(() =>
+      expect(queryClient.getQueryData(libraryKeys.gameDetail(ID))).toMatchObject({
+        gameTitle: 'Wingspan',
+      })
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Gioco non trovato' })
+    ).toBeInTheDocument();
     expect(document.title).toBe('Gioco non trovato — MeepleAI');
   });
 

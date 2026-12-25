@@ -25,6 +25,7 @@ public sealed class LiveSessionAssistantReaderTests
     private static readonly Guid SessionId = Guid.Parse("00000000-0000-0000-0000-0000000000a1");
     private static readonly Guid Owner = Guid.Parse("00000000-0000-0000-0000-0000000000b1");
     private static readonly Guid Game = Guid.Parse("00000000-0000-0000-0000-0000000000c1");
+    private static readonly Guid PrivateGame = Guid.Parse("00000000-0000-0000-0000-0000000000d1");
     private static readonly Guid Marco = Guid.Parse("00000000-0000-0000-0000-000000000001");
     private static readonly Guid Giulia = Guid.Parse("00000000-0000-0000-0000-000000000002");
     private static readonly Guid Luca = Guid.Parse("00000000-0000-0000-0000-000000000003");
@@ -38,7 +39,8 @@ public sealed class LiveSessionAssistantReaderTests
         new(id, UserId: null, name, AvatarUrl: null, PlayerColor.Red, role, TeamId: null, total, CurrentRank: 1, Now, active);
 
     private static LiveSessionDto Session(
-        LiveSessionStatus status = LiveSessionStatus.InProgress, int turnIndex = 4, Guid? currentPlayer = null, Guid? gameId = null) =>
+        LiveSessionStatus status = LiveSessionStatus.InProgress, int turnIndex = 4, Guid? currentPlayer = null, Guid? gameId = null,
+        Guid? privateGameId = null) =>
         new(
             Id: SessionId,
             SessionCode: "ABC123",
@@ -70,7 +72,8 @@ public sealed class LiveSessionAssistantReaderTests
             ],
             Teams: [],
             RoundScores: [new LiveSessionRoundScoreDto(Marco, 1, "punti", 7, Unit: null, Now)],
-            ScoringConfig: new LiveSessionScoringConfigDto(["punti"], new Dictionary<string, string>(StringComparer.Ordinal)));
+            ScoringConfig: new LiveSessionScoringConfigDto(["punti"], new Dictionary<string, string>(StringComparer.Ordinal)),
+            PrivateGameId: privateGameId);
 
     private LiveSessionAssistantReader Reader(LiveSessionDto session, string? phase = null)
     {
@@ -154,6 +157,48 @@ public sealed class LiveSessionAssistantReaderTests
         state.GameId.Should().BeNull();
         state.HouseRules.Should().BeEmpty();
         _mediator.Verify(m => m.Send(It.IsAny<GetGameMemoryQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5350: a session on a private game (#5315) has no GameId, and the assistant had no game: no cerca_regole, no
+    /// house rules, though the search answers on a private game's id (RagAccessService rule 4, #4244).
+    /// </summary>
+    [Fact]
+    public async Task OnAPrivateGame_TheStateHasThatGame_AndItsHouseRules()
+    {
+        _mediator.Setup(m => m.Send(
+                It.Is<GetGameMemoryQuery>(q => q.GameId == PrivateGame && q.OwnerId == Owner), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GameMemoryDto(Guid.NewGuid(), PrivateGame, Owner,
+                [new HouseRuleDto(Guid.NewGuid(), "Il prototipo si gioca in tre", Now, "manual")], []));
+
+        var state = await Reader(Session(privateGameId: PrivateGame)).GetStateAsync(TestContext.Current.CancellationToken);
+
+        state.GameId.Should().Be(PrivateGame);
+        state.HouseRules.Should().Equal("Il prototipo si gioca in tre");
+    }
+
+    [Fact]
+    public async Task OnAPrivateGame_TheAccessNamesThatGame()
+    {
+        _mediator.Setup(m => m.Send(It.IsAny<GetLiveSessionQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Session(privateGameId: PrivateGame));
+
+        var access = await new LiveSessionAssistantDirectory(_mediator.Object)
+            .GetAccessAsync(SessionId, TestContext.Current.CancellationToken);
+
+        access.GameId.Should().Be(PrivateGame);
+    }
+
+    [Fact]
+    public async Task OnACatalogGame_TheAccessNamesThatGame()
+    {
+        _mediator.Setup(m => m.Send(It.IsAny<GetLiveSessionQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Session(gameId: Game));
+
+        var access = await new LiveSessionAssistantDirectory(_mediator.Object)
+            .GetAccessAsync(SessionId, TestContext.Current.CancellationToken);
+
+        access.GameId.Should().Be(Game);
     }
 
     [Theory]

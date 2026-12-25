@@ -9,9 +9,11 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
 using Api.BoundedContexts.SystemConfiguration.Application.Commands;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Hubs;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Services;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -33,6 +35,8 @@ namespace Api.Tests.Integration.KnowledgeBase.SessionAssistant;
 /// Host condiviso fra i test di una classe, database per test: il profilo dell'agente è un singleton, e
 /// ogni test lo pubblica a modo suo. Doppi solo ai margini: il gateway LLM (copione) e l'hub SignalR
 /// (registra). Sono con stato e vivono quanto la classe: ogni test li azzera nel suo InitializeAsync.
+/// #5350: anche gli embedding della domanda, senza stato (<see cref="QueryVectorEmbeddings"/>): il braccio vettoriale
+/// di <c>cerca_regole</c> li chiede a un servizio che nei test non c'è.
 /// </summary>
 public sealed class SessionAssistantHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "session_assistant")
@@ -48,6 +52,8 @@ public sealed class SessionAssistantHostFixture(SharedTestcontainersFixture shar
         {
             services.RemoveAll<ILlmService>();
             services.AddSingleton(Llm.Service);
+            services.RemoveAll<IEmbeddingService>();
+            services.AddScoped<IEmbeddingService>(_ => QueryVectorEmbeddings.Create());
             // SignalR registra IHubContext<> aperto: una registrazione chiusa per questo hub vince.
             services.AddSingleton(Hub.Context);
             // La porta di scrittura vera, dietro un cancello che i test possono armare.
@@ -165,7 +171,8 @@ internal sealed class RecordingSessionHub
     public void Reset() => _methods.Clear();
 }
 
-internal sealed record LiveTable(Guid SessionId, IReadOnlyDictionary<string, Guid> Players, Guid? GameId = null);
+internal sealed record LiveTable(
+    Guid SessionId, IReadOnlyDictionary<string, Guid> Players, Guid? GameId = null, Guid? PrivateGameId = null);
 
 /// <summary>
 /// Un cancello sulla porta di scrittura dell'assistente: un test può fermare la prossima scrittura un
@@ -315,6 +322,41 @@ internal static class SessionAssistantTestData
 
         await SendAsync(factory, new StartLiveSessionCommand(sessionId, ownerId, UserTier.Free, Role.User), ct);
         return new LiveTable(sessionId, ids, gameId);
+    }
+
+    /// <summary>
+    /// #5350: un tavolo su un gioco privato del proprietario (#5315), avviato, con i giocatori nell'ordine dato. Senza
+    /// PDF: chi ne vuole uno lo indicizza con <see cref="PrivateGameKbSeed"/>.
+    /// </summary>
+    public static async Task<LiveTable> CreatePrivateGameTableAsync(
+        WebApplicationFactory<Program> factory, Guid ownerId, CancellationToken ct, params string[] players)
+    {
+        var privateGameId = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.PrivateGames.Add(new PrivateGameEntity
+            {
+                Id = privateGameId,
+                OwnerId = ownerId,
+                Title = "Il mio prototipo",
+                MinPlayers = 1,
+                MaxPlayers = 4,
+                Source = PrivateGameSource.Manual,
+            });
+            await db.SaveChangesAsync(ct);
+        }
+
+        var sessionId = await SendAsync(factory, new CreateLiveSessionCommand(
+            UserId: ownerId, GameName: "ignorato", PrivateGameId: privateGameId, ScoringDimensions: ["punti"]), ct);
+        var ids = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        for (var i = 0; i < players.Length; i++)
+        {
+            ids[players[i]] = await SendAsync(factory, new AddPlayerToLiveSessionCommand(sessionId, players[i], (PlayerColor)i), ct);
+        }
+
+        await SendAsync(factory, new StartLiveSessionCommand(sessionId, ownerId, UserTier.Free, Role.User), ct);
+        return new LiveTable(sessionId, ids, PrivateGameId: privateGameId);
     }
 
     /// <summary>

@@ -38,7 +38,10 @@ internal record LiveSessionDto(
     // its best-effort follow-up on the night did not. The page says so and links the night, where «Completa
     // partita» closes the sitting. Filled only for a completed game (the only one the follow-up concerns).
     Guid? GameNightId = null,
-    bool NightSittingStillOpen = false
+    bool NightSittingStillOpen = false,
+    // #5350: the private game the session is played on (#5315), never together with GameId. The session assistant
+    // reads its rulebook through it.
+    Guid? PrivateGameId = null
 );
 
 /// <summary>

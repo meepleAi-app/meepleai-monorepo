@@ -110,7 +110,8 @@ internal class GetLiveSessionQueryHandler : IQueryHandler<GetLiveSessionQuery, L
             new LiveSessionScoringConfigDto(
                 session.ScoringConfig.EnabledDimensions,
                 session.ScoringConfig.DimensionUnits
-            )
+            ),
+            PrivateGameId: session.PrivateGameId // #5350
         );
     }
 }

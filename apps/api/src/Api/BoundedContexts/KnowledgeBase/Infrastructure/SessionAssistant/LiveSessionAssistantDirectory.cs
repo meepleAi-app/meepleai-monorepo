@@ -23,7 +23,7 @@ internal sealed class LiveSessionAssistantDirectory(IMediator mediator) : IAssis
             // Anche Created: MoveToSetup non ha chiamanti, quindi senza Created l'assistente non
             // risponderebbe mai prima dell'avvio (scostamento S15 del piano 2).
             AcceptsQuestions: session.Status != LiveSessionStatus.Completed,
-            GameId: session.GameId);
+            GameId: LiveSessionAssistantState.GameOf(session));
     }
 
     public ISessionAssistantReader CreateReader(Guid liveSessionId, Guid ownerUserId) =>
@@ -38,7 +38,7 @@ internal sealed class LiveSessionAssistantReader(IMediator mediator, Guid liveSe
         var session = await mediator.Send(new GetLiveSessionQuery(liveSessionId), cancellationToken).ConfigureAwait(false);
         var phases = await mediator.Send(new GetTurnPhasesQuery(liveSessionId), cancellationToken).ConfigureAwait(false);
         IReadOnlyList<string> houseRules = [];
-        if (session.GameId is { } gameId)
+        if (LiveSessionAssistantState.GameOf(session) is { } gameId)
         {
             var memory = await mediator.Send(new GetGameMemoryQuery(gameId, ownerUserId), cancellationToken).ConfigureAwait(false);
             houseRules = memory?.HouseRules.Select(rule => rule.Description).ToList() ?? [];
@@ -50,13 +50,23 @@ internal sealed class LiveSessionAssistantReader(IMediator mediator, Guid liveSe
 
 internal static class LiveSessionAssistantState
 {
+    /// <summary>
+    /// The game the assistant reads for: the catalog game or the private game of the session, never both (#5315).
+    /// </summary>
+    /// <remarks>
+    /// #5350: before, it was the catalog game only, and a session on a private game had none: no cerca_regole, no house
+    /// rules, no rulebook flag. The search answers on a private game's id (RagAccessService rule 4, #4137, #4244), and
+    /// the asker is the session's owner, who owns the private game: the creation reads its title for them.
+    /// </remarks>
+    public static Guid? GameOf(LiveSessionDto session) => session.GameId ?? session.PrivateGameId;
+
     public static AssistantSessionState From(LiveSessionDto session, string? phase, IReadOnlyList<string> houseRules)
     {
         // I giocatori fra cui gira il turno: gli attivi non spettatori. Il dominio conta sull'ordine di
         // turno, che il DTO non espone: con l'ordine predefinito (quello di ingresso) coincidono.
         var inTurnOrder = session.Players.Where(p => p.IsActive && p.Role != PlayerRole.Spectator).ToList();
         return new AssistantSessionState(
-            session.GameId,
+            GameOf(session),
             string.IsNullOrWhiteSpace(session.GameName) ? null : session.GameName,
             session.Status.ToString(),
             CanRecordScores: session.Status is LiveSessionStatus.InProgress or LiveSessionStatus.Paused,

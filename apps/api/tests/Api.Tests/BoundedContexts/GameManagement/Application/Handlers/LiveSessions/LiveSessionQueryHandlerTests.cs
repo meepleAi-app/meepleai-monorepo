@@ -130,6 +130,32 @@ public class LiveSessionQueryHandlerTests
             Times.Once);
     }
 
+    /// <summary>
+    /// #5350: the private game of a session (#5315) reaches the DTO. The session assistant reads its rulebook through
+    /// it, and without it a session on a private game had no game.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetLiveSession_CarriesTheGame_CatalogOrPrivate(bool onAPrivateGame)
+    {
+        var sessionId = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        var session = LiveGameSession.Create(
+            sessionId, Guid.NewGuid(), "Il mio prototipo", TimeProvider.System,
+            gameId: onAPrivateGame ? null : gameId,
+            privateGameId: onAPrivateGame ? gameId : null);
+        _sessionRepositoryMock
+            .Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+        var handler = new GetLiveSessionQueryHandler(_sessionRepositoryMock.Object, _gameNightRepositoryMock.Object);
+
+        var result = await handler.Handle(new GetLiveSessionQuery(sessionId), TestContext.Current.CancellationToken);
+
+        result.PrivateGameId.Should().Be(onAPrivateGame ? gameId : null);
+        result.GameId.Should().Be(onAPrivateGame ? null : gameId);
+    }
+
     [Fact]
     public async Task GetLiveSession_SessionWithPlayers_MapsPlayersDtoCorrectly()
     {

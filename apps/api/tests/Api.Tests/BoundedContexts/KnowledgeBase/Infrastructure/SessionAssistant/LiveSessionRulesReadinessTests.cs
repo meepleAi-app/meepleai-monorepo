@@ -1,8 +1,11 @@
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
+using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
@@ -17,7 +20,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistan
 /// <summary>
 /// #4729: whether the game of a live session has a rulebook the assistant can consult. It follows the definition
 /// the session-creation gate already uses (<c>GetKbReadinessQuery</c>) so that a panel notice and a 422 never
-/// contradict each other, and says nothing (<c>null</c>) where it cannot tell: no game, or a private game.
+/// contradict each other, and says nothing (<c>null</c>) where it cannot tell: no game, or a private game that is not
+/// the host's. The host's private game (#5350) is covered on Postgres by SessionAssistantPanelEndpointTests.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -36,7 +40,7 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
         _db = new MeepleAiDbContext(options, new Mock<IMediator>().Object, new Mock<IDomainEventCollector>().Object);
-        _sut = new LiveSessionRulesReadiness(_mediator.Object, _db);
+        _sut = new LiveSessionRulesReadiness(_mediator.Object, _db, new RagAccessService(_db));
     }
 
     public void Dispose()
@@ -83,13 +87,35 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
     }
 
     [Fact]
-    public async Task PrivateGame_SaysNothing_RatherThanClaimingThereIsNoRulebook()
+    public async Task AnIdOfNoGame_SaysNothing_RatherThanClaimingThereIsNoRulebook()
     {
-        // The id is in no catalog: the readiness rule is not defined for it, so nothing is claimed.
+        // The id is neither a catalog game nor a private game: there is no rulebook to speak of, so nothing is claimed.
+        // A private game has its own answer since #5350, covered on Postgres by SessionAssistantPanelEndpointTests.
         var result = await _sut.HasIndexedRulesAsync(Guid.NewGuid(), Host, TestContext.Current.CancellationToken);
 
         result.Should().BeNull();
         _mediator.Verify(m => m.Send(It.IsAny<GetKbReadinessQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AnotherUsersPrivateGame_SaysNothing()
+    {
+        // #5350: the answers would refuse it (RagAccessService rule 4), so there is no rulebook of it to speak of.
+        var id = Guid.NewGuid();
+        _db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = id,
+            OwnerId = Guid.NewGuid(),
+            Title = "Il prototipo di un altro",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _sut.HasIndexedRulesAsync(id, Host, TestContext.Current.CancellationToken);
+
+        result.Should().BeNull();
     }
 
     [Fact]

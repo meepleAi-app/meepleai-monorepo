@@ -290,6 +290,73 @@ public sealed class SessionAssistantPanelEndpointTests(SessionAssistantHostFixtu
         panel.GetProperty("rulesLoaded").GetBoolean().Should().BeFalse();
     }
 
+    // ─── #5350: il regolamento di un gioco privato ─────────────────────────────────────────────────
+    // Prima il pannello non diceva niente (null) per un gioco privato: l'assistente non ne leggeva il regolamento.
+    // Ora lo legge, e «caricato» vuol dire ciò che le risposte leggono per l'host: i suoi PDF del gioco (ADR-101),
+    // attivi per le risposte, con un indice cercabile (KbIndex).
+
+    [Fact]
+    public async Task PrivateGameWithAnIndexedRulebook_SaysTheRulesAreLoaded()
+    {
+        await SessionAssistantTestData.EnableAssistantAsync(host.Factory, Ct);
+        var table = await SessionAssistantTestData.CreatePrivateGameTableAsync(host.Factory, _owner, Ct, "Marco", "Giulia");
+        await IndexPrivateRulebookAsync(table.PrivateGameId!.Value, _owner, "Ready", "Each player draws five cards.");
+
+        var (status, panel, raw) = await GetPanelAsync(table.SessionId, _token);
+
+        status.Should().Be(HttpStatusCode.OK, raw);
+        panel.GetProperty("rulesLoaded").ValueKind.Should().Be(JsonValueKind.True, raw);
+    }
+
+    [Fact]
+    public async Task PrivateGameWithoutARulebook_SaysTheRulesAreNotLoaded()
+    {
+        await SessionAssistantTestData.EnableAssistantAsync(host.Factory, Ct);
+        var table = await SessionAssistantTestData.CreatePrivateGameTableAsync(host.Factory, _owner, Ct, "Marco", "Giulia");
+
+        var (status, panel, raw) = await GetPanelAsync(table.SessionId, _token);
+
+        status.Should().Be(HttpStatusCode.OK, raw);
+        panel.GetProperty("rulesLoaded").ValueKind.Should().Be(JsonValueKind.False, raw);
+    }
+
+    [Fact]
+    public async Task PrivateGameWhosePdfHasNoIndexYet_SaysTheRulesAreNotLoaded()
+    {
+        await SessionAssistantTestData.EnableAssistantAsync(host.Factory, Ct);
+        var table = await SessionAssistantTestData.CreatePrivateGameTableAsync(host.Factory, _owner, Ct, "Marco", "Giulia");
+        await IndexPrivateRulebookAsync(table.PrivateGameId!.Value, _owner, "Extracting");
+
+        var (status, panel, raw) = await GetPanelAsync(table.SessionId, _token);
+
+        status.Should().Be(HttpStatusCode.OK, raw);
+        panel.GetProperty("rulesLoaded").ValueKind.Should().Be(JsonValueKind.False, raw);
+    }
+
+    [Fact]
+    public async Task PrivateGameWhoseOnlyPdfIsSomeoneElses_SaysTheRulesAreNotLoaded()
+    {
+        // ADR-101: the answers read the host's PDFs and the public ones. Another user's private PDF, indexed, is not
+        // a rulebook the assistant can consult.
+        await SessionAssistantTestData.EnableAssistantAsync(host.Factory, Ct);
+        var table = await SessionAssistantTestData.CreatePrivateGameTableAsync(host.Factory, _owner, Ct, "Marco", "Giulia");
+        var (stranger, _) = await SessionAssistantTestData.SeedHostAsync(host.Factory, Ct);
+        await IndexPrivateRulebookAsync(table.PrivateGameId!.Value, stranger, "Ready", "Each player draws five cards.");
+
+        var (status, panel, raw) = await GetPanelAsync(table.SessionId, _token);
+
+        status.Should().Be(HttpStatusCode.OK, raw);
+        panel.GetProperty("rulesLoaded").ValueKind.Should().Be(JsonValueKind.False, raw);
+    }
+
+    private async Task IndexPrivateRulebookAsync(Guid privateGameId, Guid uploader, string state, params string[] chunks)
+    {
+        await using var scope = host.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        await PrivateGameKbSeed.IndexPdfAsync(
+            db, uploader, privateGameId, state, Ct, chunks.Select(c => (c, QueryVectorEmbeddings.Axis(1f, 0f))).ToArray());
+    }
+
     [Fact]
     public async Task WithTheAssistantOff_ThePanelDoesNotProbeTheRules_AndSaysNothingAboutThem()
     {

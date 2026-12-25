@@ -408,6 +408,37 @@ public sealed class SessionAssistantTurnEndpointTests(SessionAssistantHostFixtur
         events.Should().Contain(e => Type(e) == "done");
     }
 
+    /// <summary>
+    /// #5350: una partita su un gioco privato (#5315) con il PDF del proprietario indicizzato. Prima la sessione non
+    /// aveva un gioco per l'assistente: <c>cerca_regole</c> non c'era, e l'assistente non rispondeva sulle regole.
+    /// </summary>
+    [Fact]
+    public async Task OnAPrivateGame_TheToolReadsItsRulebook()
+    {
+        const string Passage = "At setup each player draws five cards and keeps them hidden.";
+        await SessionAssistantTestData.EnableAssistantAsync(host.Factory, Ct);
+        var table = await SessionAssistantTestData.CreatePrivateGameTableAsync(host.Factory, _owner, Ct, "Marco", "Giulia");
+        await using (var scope = host.Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            await PrivateGameKbSeed.IndexPdfAsync(
+                db, _owner, table.PrivateGameId!.Value, "Ready", Ct, (Passage, QueryVectorEmbeddings.Axis(1f, 0f)));
+        }
+
+        host.Llm.Reset(
+            Calls("cerca_regole", """{"domanda":"How many cards does each player draw at setup?"}"""),
+            Says("Cinque carte, coperte."));
+
+        var (status, events, body) = await SessionAssistantTestData.AskAsync(
+            _client, _token, table.SessionId, "quante carte si pescano all'inizio?", Ct);
+
+        status.Should().Be(HttpStatusCode.OK, body);
+        host.Llm.Requests[0].Tools.Select(t => t.Name).Should().Contain("cerca_regole");
+        var toolResult = host.Llm.Requests[1].Messages.Last(m => m.Role == "tool");
+        toolResult.Content.Should().Contain("draws five cards");
+        events.Should().Contain(e => Type(e) == "done");
+    }
+
     // ─── #4456: il costo del turno sul messaggio ─────────────────────────────────────────────────
 
     private static LlmCompletionResult Costing(LlmCompletionResult result, decimal cost, int prompt, int completion) =>

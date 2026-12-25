@@ -85,6 +85,10 @@ public sealed class AnswerPathsSharePreconditionsArchitectureTests
         // #5464: dice quali giochi hanno le regole pronte per chi chiede, con la regola dello stato della KB: non
         // risponde a nessuna domanda.
         ["Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRulesReadyGameIds.GetRulesReadyGameIdsQueryHandler"] = NotAnAnswer,
+        // #5350: dice al pannello dell'assistente se il regolamento di un gioco privato è caricato per l'host, con le
+        // schede KB che le risposte leggono: non risponde a nessuna domanda. La risposta, cerca_regole, passa dal passo
+        // condiviso (GameRuleSource).
+        ["Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant.LiveSessionRulesReadiness"] = NotAnAnswer,
     };
 
     private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;

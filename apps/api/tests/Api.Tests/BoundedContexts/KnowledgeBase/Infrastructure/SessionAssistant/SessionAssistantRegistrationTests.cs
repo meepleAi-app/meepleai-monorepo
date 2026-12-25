@@ -40,6 +40,8 @@ public sealed class SessionAssistantRegistrationTests
         services.AddScoped(_ => Mock.Of<Api.SharedKernel.Application.Services.IDomainEventCollector>());
         // #5420: la quota dei turni legge e conta le query di sessione del piano.
         services.AddScoped(_ => Mock.Of<Api.SharedKernel.Services.ITierEnforcementService>());
+        // #5350: per un gioco privato la sonda del regolamento legge le schede KB che le risposte leggono.
+        services.AddScoped(_ => Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.IRagAccessService>());
         services.AddDbContext<Api.Infrastructure.MeepleAiDbContext>(o => o.UseInMemoryDatabase(Guid.NewGuid().ToString()));
         services.AddSingleton(TimeProvider.System);
         services.AddSessionAssistant();

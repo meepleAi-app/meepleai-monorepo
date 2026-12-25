@@ -5,10 +5,10 @@
  * «You are offline» and «Changes will sync when connected», and hides itself when the network comes back. The page
  * already on screen stays usable: the library keeps its cards.
  *
- * The banner of #2054 (`ui/feedback/offline-banner.tsx`, «Sei offline») is not mounted by any page: the specs that
- * looked for its `data-slot` were red. This one looks for the indicator the user sees, by its text, which is English
- * whatever the language of the interface (#5403). If `OfflineIndicator` moves to the catalogue, this spec changes in
- * the same PR.
+ * The banner of #2054 (`ui/feedback/offline-banner.tsx`) was mounted by no page, and #5443 removed it. This spec looks
+ * for the indicator the user sees, by its words: since #5443 they come from the catalogue, and the browser runs in
+ * `en-US` (`playwright.config.ts`), so they are the English ones. #5443 also made it a live region and gave its words
+ * one pair in every state: the last test measures it in the browser, in light and in dark.
  *
  * The backend is a fake in `page.route`: the user, the home of the library (`GET /api/v1/library/home`) with one game,
  * no live game, 404 for anything else.
@@ -75,6 +75,55 @@ async function install(page: Page): Promise<void> {
   await page.route('**/api/v1/**', serve);
 }
 
+type Theme = 'light' | 'dark';
+
+/** The theme the page is born in: `localStorage.theme`, written before the first load. */
+async function bornIn(page: Page, theme: Theme): Promise<void> {
+  await page.addInitScript(value => {
+    window.localStorage.setItem('theme', value);
+  }, theme);
+}
+
+/**
+ * WCAG contrast of the text of `element` against what is painted behind it. The browser converts the colours (a
+ * canvas pixel: computed colours can be `lab()` or `oklch()`), and the translucent fills are composited up the
+ * ancestors to the first opaque one, or to white.
+ */
+function contrastInPage(element: Element): number {
+  const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('no 2d canvas');
+  const rgba = (css: string): [number, number, number, number] => {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const over = (top: number[], bottom: number[]) =>
+    [0, 1, 2].map(i => top[i] * top[3] + bottom[i] * (1 - top[3])).concat(1);
+
+  const layers: number[][] = [];
+  for (let e: Element | null = element; e; e = e.parentElement) {
+    const fill = rgba(getComputedStyle(e).backgroundColor);
+    if (fill[3] > 0) layers.push(fill);
+    if (fill[3] >= 1) break;
+  }
+  let background = [255, 255, 255, 1];
+  for (const layer of layers.reverse()) background = over(layer, background);
+  const text = over(rgba(getComputedStyle(element).color), background);
+
+  const luminance = (c: number[]) => {
+    const [r, g, b] = c.slice(0, 3).map(v => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(text), luminance(background)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 /** The library, loaded, with the card of Chess. */
 async function openLibrary(page: Page) {
   await install(page);
@@ -116,4 +165,41 @@ test.describe('Offline resilience (#2054, #5403)', () => {
 
     await expect(card).toBeVisible();
   });
+
+  test('the notice is a live region, there before the network drops', async ({ page, context }) => {
+    await openLibrary(page);
+    // On the page and silent while the network is up: a region that appears together with its message is often
+    // not announced.
+    const region = page.locator('[data-slot="offline-indicator"]');
+    await expect(region).toHaveAttribute('role', 'status');
+    await expect(region).toBeEmpty();
+
+    await context.setOffline(true);
+
+    await expect(region).toContainText('You are offline');
+    await expect(region).toContainText('Changes will sync when connected');
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the notice reads at AA, ${theme}`, async ({ page, context }) => {
+      await bornIn(page, theme);
+      await openLibrary(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+      await context.setOffline(true);
+      const title = page.getByText('You are offline', { exact: true });
+      const detail = page.getByText('Changes will sync when connected', { exact: true });
+      await expect(title).toBeVisible();
+      // The notice enters with a 0.2 s fade: measured after it, not halfway.
+      await page.waitForTimeout(1_000);
+
+      const ratios = {
+        title: await title.evaluate(contrastInPage),
+        detail: await detail.evaluate(contrastInPage),
+      };
+      console.log(`offline notice, ${theme}: ${JSON.stringify(ratios)}`);
+      expect(ratios.title, 'the title').toBeGreaterThanOrEqual(4.5);
+      expect(ratios.detail, 'the second line').toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

@@ -5610,5 +5610,21 @@
         }
       }
     }
+  },
+  "pwa": {
+    "offlineIndicator": {
+      "offline": "You are offline",
+      "willSync": "Changes will sync when connected",
+      "pendingCount": "{count, plural, one {# action pending} other {# actions pending}}",
+      "syncing": "Syncing...",
+      "remainingCount": "{count, plural, one {# action remaining} other {# actions remaining}}",
+      "failed": "Sync failed",
+      "failedDetail": "Some actions could not be synced",
+      "waiting": "Pending sync",
+      "waitingCount": "{count, plural, one {# action waiting} other {# actions waiting}}",
+      "synced": "Synced",
+      "syncedDetail": "All changes saved",
+      "sync": "Sync"
+    }
   }
 }

@@ -26,6 +26,15 @@ import { LibraryHomeSkeleton } from '@/components/features/library-home';
 
 import { LibraryContent } from './_content';
 
+import type { Metadata } from 'next';
+
+// #5357: the title says the heading of the page. In the page's metadata, not a layout's: a layout's would be the
+// title of every page under `/library` with none of its own. On a client navigation it arrives after Next's route
+// announcer has read the title: `RouteTitleAnnouncer` says it.
+export const metadata: Metadata = {
+  title: 'I miei giochi · MeepleAI',
+};
+
 export default function LibraryPage() {
   return (
     <RequireRole allowedRoles={['User', 'Editor', 'Admin']}>

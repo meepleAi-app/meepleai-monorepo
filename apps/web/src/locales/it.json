@@ -3350,6 +3350,12 @@
         "title": "{title} — MeepleAI",
         "description": "Specifiche, statistiche, agenti e knowledge base per {title}."
       },
+      "documentTitle": {
+        "format": "{gameName} · Catalogo · MeepleAI",
+        "loading": "Caricamento gioco — MeepleAI",
+        "error": "Il gioco non si è caricato — MeepleAI",
+        "notFound": "Gioco non trovato — MeepleAI"
+      },
       "breadcrumb": {
         "games": "Giochi",
         "current": "{title}"

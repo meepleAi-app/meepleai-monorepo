@@ -14,8 +14,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ReactElement, ReactNode } from 'react';
+import { Children, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { RouteTitleAnnouncer } from '@/components/accessible/RouteTitleAnnouncer';
 
 import RootLayout from '../layout';
 
@@ -36,5 +38,18 @@ describe('RootLayout — the scroll of a new page (#5315)', () => {
 
     expect(html.type).toBe('html');
     expect(html.props['data-scroll-behavior']).toBe(smooth ? 'smooth' : undefined);
+  });
+});
+
+describe('RootLayout — the titles a page sets late (#5357)', () => {
+  it('mounts the announcer of late titles once, in <body>, beside the app', () => {
+    const html = RootLayout({ children: null }) as ReactElement<{
+      children: ReactElement<{ children: ReactNode }>;
+    }>;
+    const body = html.props.children;
+
+    expect(body.type).toBe('body');
+    const inBody = Children.toArray(body.props.children) as ReactElement[];
+    expect(inBody.filter(child => child.type === RouteTitleAnnouncer)).toHaveLength(1);
   });
 });

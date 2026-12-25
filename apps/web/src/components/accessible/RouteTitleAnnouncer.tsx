@@ -10,12 +10,15 @@
  *
  * So, from each change of route and for `WATCH_MS`, this watches `<head>`. When the title has stayed the same for
  * `SETTLE_MS` (`useDocumentTitle` and Next swap `<title>` in bursts) and differs from the one Next read, it is said, in a
- * polite region of its own. Where Next read a provisional title the screen reader hears two: «Caricamento gioco —
+ * polite live region of its own, `#route-title-announcer`. Where Next read a provisional title the screen reader hears two: «Caricamento gioco —
  * MeepleAI», then «Catan · MeepleAI». A title that Next's region already holds is not said twice: Next reads the title
  * again at every change of its tree, even without a change of route (`history.replaceState`, #5573).
  *
  * The first load says nothing: a screen reader reads the title of the page it opens. What this takes from Next's
  * announcer is fixed by `__tests__/RouteTitleAnnouncer.next-contract.test.ts`.
+ *
+ * The region has no `role`: it is on every page, and `role="status"` is what the toasts and the notices of the pages are
+ * found by (`getByRole('status')`, `[role="status"]` in the e2e specs).
  */
 
 'use client';
@@ -78,7 +81,7 @@ export function RouteTitleAnnouncer(): JSX.Element {
   }, [pathname]);
 
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+    <div id="route-title-announcer" aria-live="polite" aria-atomic="true" className="sr-only">
       <span key={announcement.key}>{announcement.text}</span>
     </div>
   );

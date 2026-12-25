@@ -19,9 +19,16 @@ vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
 }));
 
+/** The live region of the announcer. */
+function region(): HTMLElement {
+  const element = document.getElementById('route-title-announcer');
+  if (!element) throw new Error('no #route-title-announcer in the document');
+  return element;
+}
+
 /** What the announcer has said: the text of its live region. */
 function said(): string {
-  return screen.getByRole('status').textContent ?? '';
+  return region().textContent ?? '';
 }
 
 /** Lets the `<head>` observer see the last changes, then the clock run on. */
@@ -85,10 +92,16 @@ describe('RouteTitleAnnouncer (#5357)', () => {
   it('is a polite live region, out of sight', () => {
     openAt('/library', 'I miei giochi · MeepleAI');
 
-    const region = screen.getByRole('status');
-    expect(region).toHaveAttribute('aria-live', 'polite');
-    expect(region).toHaveAttribute('aria-atomic', 'true');
-    expect(region).toHaveClass('sr-only');
+    expect(region()).toHaveAttribute('aria-live', 'polite');
+    expect(region()).toHaveAttribute('aria-atomic', 'true');
+    expect(region()).toHaveClass('sr-only');
+  });
+
+  it('has no role: the toasts and the notices of the pages are the status messages found by their role', () => {
+    openAt('/library', 'I miei giochi · MeepleAI');
+
+    expect(region()).not.toHaveAttribute('role');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('says nothing on the first load: the screen reader reads the title of the page it opens', async () => {
@@ -130,12 +143,12 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
     document.title = 'Catan · MeepleAI';
     await wait(SETTLE_MS);
-    const first = screen.getByRole('status').firstElementChild;
+    const first = region().firstElementChild;
 
     document.head.appendChild(document.createElement('meta'));
     await wait(SETTLE_MS);
 
-    expect(screen.getByRole('status').firstElementChild).toBe(first);
+    expect(region().firstElementChild).toBe(first);
   });
 
   it('says the title that arrives after the change of route, once it has settled', async () => {
@@ -190,7 +203,7 @@ describe('RouteTitleAnnouncer (#5357)', () => {
   it('says nothing for an empty title, nor for the title Next read when it comes back after it', async () => {
     const app = openAt('/library', 'I miei giochi · MeepleAI');
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
-    const before = screen.getByRole('status').firstElementChild;
+    const before = region().firstElementChild;
 
     document.title = '';
     await wait(SETTLE_MS);
@@ -198,7 +211,7 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     await wait(SETTLE_MS);
 
     expect(said()).toBe('');
-    expect(screen.getByRole('status').firstElementChild).toBe(before);
+    expect(region().firstElementChild).toBe(before);
   });
 
   it('listens for a while only: a title that changes later is not the arrival on the page', async () => {
@@ -233,7 +246,7 @@ describe('RouteTitleAnnouncer (#5357)', () => {
     app.navigate('/library/g1', 'Caricamento gioco — MeepleAI');
     document.title = 'Catan · MeepleAI';
     await wait(SETTLE_MS);
-    const first = screen.getByRole('status').firstElementChild;
+    const first = region().firstElementChild;
     expect(said()).toBe('Catan · MeepleAI');
 
     app.navigate('/library', 'I miei giochi · MeepleAI');
@@ -243,7 +256,7 @@ describe('RouteTitleAnnouncer (#5357)', () => {
 
     // A new node in the region: a screen reader says a polite region again when its content is replaced.
     expect(said()).toBe('Catan · MeepleAI');
-    expect(screen.getByRole('status').firstElementChild).not.toBe(first);
+    expect(region().firstElementChild).not.toBe(first);
   });
 
   it('stops listening when it goes, and leaves no timer behind', async () => {

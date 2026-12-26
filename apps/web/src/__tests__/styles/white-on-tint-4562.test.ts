@@ -205,6 +205,14 @@ describe('#4562 fetta 2 — il rilevatore del bianco su una tinta', () => {
     );
   });
 
+  it('trova la tinta che cade solo nel tema scuro', () => {
+    expect(
+      found(
+        `const c = 'bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-700 text-white';`
+      )
+    ).toEqual(['scuro:dark:bg-blue-500']);
+  });
+
   it('trova l’hover che schiarisce una tinta che reggeva', () => {
     expect(found(`const c = 'bg-amber-700 text-white hover:opacity-90';`)).toContain(
       'hover:bg-amber-700 hover:opacity-90'

@@ -125,6 +125,42 @@ async function expectNoViolations(page: Page, theme: Theme, label: string): Prom
 }
 
 /**
+ * Il menu «Stile» aperto, con una voce evidenziata: prima dal mouse, poi dalle frecce (#5441). Radix dà il fuoco alla voce
+ * sotto il puntatore e a quella raggiunta con le frecce, e la voce col fuoco prende `bg-accent`: la descrizione, che ha un
+ * colore suo, restava `muted-foreground` sull'accento (1,22:1 nel chiaro, 1,54:1 nello scuro). Axe parte solo quando
+ * nessuna animazione o transizione gira più: la dissolvenza del menu e il `transition-colors` della voce, a metà, danno
+ * colori che nessuno vede.
+ */
+async function expectStyleMenuHighlightClean(page: Page, theme: Theme): Promise<void> {
+  await askAndWait(page, QUESTION);
+
+  await page.getByRole('button', { name: /^Stile: / }).click();
+  const group = page.getByRole('group', { name: 'Stile delle risposte' });
+  await expect(group).toBeVisible();
+  const items = group.getByRole('menuitemradio');
+
+  await items.nth(1).hover();
+  await expect(items.nth(1)).toBeFocused();
+  await expectAnimationsSettled(page);
+  await expectNoViolations(page, theme, 'menu «Stile», voce sotto il mouse');
+
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(2)).toBeFocused();
+  await expectAnimationsSettled(page);
+  await expectNoViolations(page, theme, 'menu «Stile», voce raggiunta con le frecce');
+
+  await page.keyboard.press('Escape');
+  await expect(group).toHaveCount(0);
+}
+
+/** Nessuna animazione né transizione CSS in corso: i colori sono quelli finali. */
+async function expectAnimationsSettled(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document.getAnimations().every(animation => animation.playState !== 'running')
+  );
+}
+
+/**
  * Le due finestre della conversazione, una dopo l'altra, dal menu della testata: «Rinomina la conversazione» e «Cancellare
  * «…»?». Ognuna si apre, si misura, si chiude con «Annulla» (niente si salva né si cancella: il finto non ha quelle
  * rotte, e `assertEveryRequestServed` fallirebbe se la pagina le chiedesse). Su telefono sono fogli dal basso, da `lg`
@@ -166,6 +202,18 @@ test.describe('La chat del gioco — accessibility @a11y', () => {
       await expect(manualReference(page)).toBeVisible();
 
       await expectNoViolations(page, theme, 'chat con risposta e riferimenti');
+    });
+
+    test(`menu «Stile» con una voce evidenziata, ${theme}: nessuna violazione AA`, async ({
+      page,
+      chatBackend,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await chatBackend();
+      await useTheme(page, theme);
+      await page.goto(`/library/${CATALOG.id}/agent`);
+
+      await expectStyleMenuHighlightClean(page, theme);
     });
 
     test(`pagina del manuale aperta accanto alla risposta, ${theme}`, async ({

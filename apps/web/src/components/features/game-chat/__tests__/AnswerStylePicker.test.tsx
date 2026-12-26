@@ -116,6 +116,28 @@ describe('AnswerStylePicker', () => {
     expect(trigger).toHaveClass('data-[state=open]:bg-muted', 'data-[state=open]:text-foreground');
   });
 
+  // #5441: la voce evidenziata (dal mouse o dalle frecce: Radix le dà il fuoco) prende `focus:bg-accent` e
+  // `focus:text-accent-foreground`, ma la descrizione aveva una classe sua e restava `text-muted-foreground` sull'accento:
+  // 1,22:1 nel chiaro, 1,54:1 nello scuro. jsdom non calcola i contrasti, quindi si fissa la coppia: la descrizione
+  // prende `accent-foreground` alla stessa condizione per cui la voce prende `accent`, cioè il fuoco della voce.
+  it.each(ANSWER_INTENTS)(
+    'evidenziata, la descrizione di %s segue il colore della voce, non resta attenuata sull’accento',
+    async intent => {
+      const { user } = renderPicker();
+      await user.click(screen.getByRole('button', { name: 'Stile: Auto' }));
+      await screen.findByRole('group', { name: 'Stile delle risposte' });
+
+      const description = screen.getByText(ANSWER_INTENT_DESCRIPTIONS[intent]);
+      const item = description.closest('[role="menuitemradio"]');
+      expect(item).not.toBeNull();
+      expect(item).toHaveClass('group', 'focus:bg-accent');
+      expect(description).toHaveClass(
+        'text-muted-foreground',
+        'group-focus:text-accent-foreground'
+      );
+    }
+  );
+
   it('il bersaglio è alto almeno 44 px', () => {
     renderPicker();
     expect(screen.getByRole('button', { name: 'Stile: Auto' })).toHaveClass('min-h-11');

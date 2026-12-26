@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 primitive — see token-bridge-map.md for migration plan. */
 'use client';
 
 /**
@@ -75,7 +74,7 @@ export function StickyCta({ signInHref, labels, className }: StickyCtaProps): JS
         <a
           href={signInHref}
           className={clsx(
-            'flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 text-[14px] font-semibold text-white no-underline',
+            'flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 text-[14px] font-semibold text-on-entity no-underline',
             'transition-[transform,box-shadow] duration-150',
             'hover:scale-[1.01]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
@@ -110,7 +109,7 @@ export function StickyCta({ signInHref, labels, className }: StickyCtaProps): JS
         <a
           href={signInHref}
           className={clsx(
-            'inline-flex items-center rounded-full px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white no-underline shadow-md',
+            'inline-flex items-center rounded-full px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-on-entity no-underline shadow-md',
             'transition-transform duration-150 hover:scale-[1.03]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
           )}

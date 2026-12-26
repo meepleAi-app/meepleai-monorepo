@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * EmptyGamebooks — SP6 Phase B Task 2 v2 component (Issue #788).
  *
@@ -89,9 +88,9 @@ export function EmptyGamebooks({
         aria-label={labels.cta}
         data-slot="empty-gamebooks-cta"
         className={clsx(
-          'mt-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-bold text-white shadow-sm',
+          'mt-2 inline-flex h-11 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-bold text-on-entity shadow-sm',
           'bg-entity-game transition-colors motion-reduce:transition-none',
-          'hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+          'hover:ring-2 hover:ring-entity-game/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
         )}
       >
         {labels.cta}

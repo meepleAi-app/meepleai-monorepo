@@ -219,7 +219,8 @@ When writing components:
 - ✅ Semantic tokens: `bg-background`, `bg-card`, `bg-muted`, `text-foreground`, `text-muted-foreground`, `border-border`, `border-border-strong`.
 - ✅ Entity utilities: `bg-entity-game`, `text-entity-session`, `ring-entity-event/30`, etc.
 - ❌ Forbidden by ESLint `local/no-hardcoded-color-utility` (**error**): `bg-white`, `bg-slate-*`, `text-gray-*`, `border-zinc-*`, full neutral palette.
-- Exemption: `text-white`/`border-white`/`ring-white` allowed when the same className declares a colored bg (entity utility, gradient, arbitrary `bg-[hsl(…)]`, semantic `bg-primary/secondary/accent`) — the mockup `.e-bg` pattern.
+- Exemption: `text-white`/`border-white`/`ring-white` allowed when the same className declares a colored bg (gradient, hue palette, arbitrary `bg-[hsl(…)]`, semantic `bg-primary/secondary/accent`) — the mockup `.e-bg` pattern.
+- Not on an entity colour (`bg-entity-*`, `bg-[hsl(var(--c-<entity>))]`): there the ink is `text-on-entity`, white in light and the page background in dark, because white falls to 1.79–3.26:1 in the dark theme. The hover is a ring (`hover:ring-2 hover:ring-entity-x/40`), never `/90`, `opacity` or `brightness`. On `--c-danger` use `bg-destructive text-destructive-foreground` (#4562; ESLint `onEntity` plus `on-entity-ink-4562.test.ts`).
 
 Active anti-drift gates (all blocking in CI): `pnpm lint:tokens` · `lint:tokens:mockups` · `lint:fidelity` · `mockup-annotations:audit` · `lint:bgg` / `lint:bgg-mockups`. Background + completed migrations (De-versioning, Token Canonicalization, Visual Gate removal, DS-17 pattern history): [claude-md-history.md](./docs/for-claude/claude-md-history.md).
 

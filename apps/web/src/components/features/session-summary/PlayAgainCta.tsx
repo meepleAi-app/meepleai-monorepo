@@ -88,12 +88,11 @@ export function PlayAgainCta({
         data-slot="play-again-cta-button"
         data-disabled={disabled || undefined}
         className={clsx(
-          // eslint-disable-next-line local/no-hardcoded-color-utility -- text-white on bg-entity-session CTA button; entity bg is in a separate clsx string
-          'inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-semibold text-white shadow-sm transition-colors',
+          'inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-semibold text-on-entity shadow-sm transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           disabled
             ? 'cursor-not-allowed bg-muted-foreground/40'
-            : 'bg-entity-session hover:opacity-90'
+            : 'bg-entity-session hover:ring-2 hover:ring-entity-session/40'
         )}
       >
         <span aria-hidden="true">▶</span>

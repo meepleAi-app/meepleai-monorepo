@@ -48,7 +48,7 @@ export function GameVoteCard({
           {isWinner ? (
             <span
               data-testid={`winner-badge-${gameId}`}
-              className="inline-flex items-center gap-1 rounded-full bg-entity-game px-2 py-0.5 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1 rounded-full bg-entity-game px-2 py-0.5 text-xs font-semibold text-on-entity"
             >
               <Trophy className="h-3 w-3" />
               {t('gameNightDetail.voting.winnerBadge')}

@@ -30,6 +30,11 @@
   --c-toolkit: 142 70% 30%;
   --c-tool:    195 80% 32%;
 
+  /* #4562 (#4527): l'inchiostro sui colori di entità pieni (`text-on-entity`). Bianco nel tema
+   * chiaro. Nello scuro i colori di entità diventano chiari e il bianco scende fra 1,79:1 (agent)
+   * e 3,26:1 (session), quindi lì è il fondo della pagina. Lo misura on-entity-ink-4562.test.ts. */
+  --c-on-entity: 0 0% 100%;
+
   /* ─── Entity Color TEXT variants (darker — for AA 4.5:1 text contrast) ─── *
    * Entity colors above are sized for non-text usage (borders, backgrounds,
    * decorative accents — pass WCAG AA 3:1 against light surfaces). When
@@ -250,6 +255,9 @@
   --c-event:   350 85% 70%;
   --c-toolkit: 142 60% 58%;
   --c-tool:    195 75% 62%;
+
+  /* #4562: il fondo della pagina (`--background`, 0 0% 10%): da 5,36:1 (session) a 9,77:1 (agent). */
+  --c-on-entity: 0 0% 10%;
 
   /* TEXT variants for dark theme: lighter to clear AA on dark bg.
    *   --c-game-text  hsl(28 95% 70%) ≈ #fdb775 vs #14100a = 11.2:1 ✅

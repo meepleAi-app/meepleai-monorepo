@@ -34,7 +34,7 @@ export function PhaseStepper({ phases, activeIndex }: Props): ReactElement {
             <span
               className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                 isActive
-                  ? 'bg-entity-player text-white'
+                  ? 'bg-entity-player text-on-entity'
                   : isPast
                     ? 'bg-entity-player/20 text-entity-player'
                     : 'bg-card text-muted-foreground'

@@ -61,7 +61,7 @@ export function RandomGeneratorWidget({
         <button
           type="button"
           onClick={handleRoll}
-          className="shrink-0 rounded-lg bg-entity-tool px-4 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="shrink-0 rounded-lg bg-entity-tool px-4 py-2 text-sm font-bold text-on-entity shadow-sm transition-colors hover:ring-2 hover:ring-entity-tool/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {labels.randomGenerator.rollLabel}
         </button>

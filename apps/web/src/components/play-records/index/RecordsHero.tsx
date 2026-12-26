@@ -137,7 +137,7 @@ export function RecordsHero({ isLoading = false }: RecordsHeroProps) {
           {/* CTA button */}
           <Link
             href="/play-records/new"
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-white shadow-lg shadow-entity-session/40 transition-all hover:bg-entity-session/90 sm:px-5 sm:py-2.5"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-on-entity shadow-lg shadow-entity-session/40 transition-all hover:ring-2 hover:ring-entity-session/40 sm:px-5 sm:py-2.5"
           >
             <span aria-hidden="true">+</span>
             {t('playRecords.index.hero.cta')}

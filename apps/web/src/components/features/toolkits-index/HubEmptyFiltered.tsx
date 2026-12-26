@@ -52,7 +52,7 @@ export function HubEmptyFiltered({
         type="button"
         onClick={onReset}
         aria-label={labels.resetAriaLabel}
-        className="rounded-md bg-entity-toolkit px-4 py-2.5 font-bold text-sm text-white shadow-lg"
+        className="rounded-md bg-entity-toolkit px-4 py-2.5 font-bold text-sm text-on-entity shadow-lg"
       >
         {labels.reset}
       </button>

@@ -38,8 +38,10 @@ test('no-hardcoded-color-utility', () => {
       { code: `const x = <div data-slot="foo" />;` },
       // clsx with semantic tokens
       { code: `const x = <div className={clsx('bg-card', 'text-foreground')} />;` },
-      // DS-4 exemption: text-white on colored bg (entity, gradient, hue, arbitrary)
-      { code: `const x = <div className="bg-entity-game text-white" />;` },
+      // DS-4 exemption: text-white on colored bg (gradient, hue, arbitrary)
+      // #4562: on an entity colour the ink is text-on-entity, not white
+      { code: `const x = <div className="bg-entity-game text-on-entity" />;` },
+      { code: `const x = <div className={clsx('bg-[hsl(var(--c-kb))]', 'text-on-entity')} />;` },
       {
         code: `const x = <div className="bg-gradient-to-r from-purple-600 to-purple-500 text-white" />;`,
       },
@@ -72,6 +74,44 @@ test('no-hardcoded-color-utility', () => {
       },
     ],
     invalid: [
+      // #4562: white on an entity colour is 1.79-3.26:1 in the dark theme
+      {
+        code: `const x = <div className="bg-entity-game text-white" />;`,
+        errors: [{ messageId: 'onEntity', data: { cls: 'text-white', fill: 'bg-entity-game' } }],
+      },
+      {
+        code: `const x = <div className="rounded bg-[hsl(var(--c-session))] px-4 text-white" />;`,
+        errors: [
+          {
+            messageId: 'onEntity',
+            data: { cls: 'text-white', fill: 'bg-[hsl(var(--c-session))]' },
+          },
+        ],
+      },
+      {
+        code: `const x = <div className="bg-[hsl(var(--c-success-ink))] text-white" />;`,
+        errors: [{ messageId: 'onEntity' }],
+      },
+      // the dark override does not save it: the white is still there in the light theme's
+      // place of the ink, and a second class for one ink is what text-on-entity replaces
+      {
+        code: `const x = <div className="bg-entity-kb text-white dark:text-background" />;`,
+        errors: [{ messageId: 'onEntity' }],
+      },
+      // a tint of the entity colour is not a coloured surface for white either
+      {
+        code: `const x = <div className="bg-entity-kb/10 hover:bg-entity-kb/20 text-white" />;`,
+        errors: [{ messageId: 'onEntity' }],
+      },
+      // another coloured background in the same string does not exempt it
+      {
+        code: `const x = <div className="bg-entity-event hover:bg-red-700 text-white" />;`,
+        errors: [{ messageId: 'onEntity' }],
+      },
+      {
+        code: `const v = cva('p-2', { variants: { tone: { game: 'bg-entity-game text-white' } } });`,
+        errors: [{ messageId: 'onEntity' }],
+      },
       // #4202: a neutral surface token is not a colored bg — white text on the card is invisible
       {
         code: `const x = <div className="bg-[var(--bg-card)] text-white rounded-br-md" />;`,

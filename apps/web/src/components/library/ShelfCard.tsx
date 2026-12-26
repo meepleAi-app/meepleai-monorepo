@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * ShelfCard Component
  *
@@ -210,7 +209,7 @@ export function ShelfCard({
                 key={pip.type}
                 className={cn(
                   'inline-flex items-center justify-center',
-                  'w-4 h-4 rounded-full text-[8px] font-bold text-white',
+                  'w-4 h-4 rounded-full text-[8px] font-bold text-on-entity',
                   'transition-opacity duration-150',
                   pip.active ? 'opacity-100' : 'opacity-30'
                 )}

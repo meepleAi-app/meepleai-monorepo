@@ -211,12 +211,8 @@ function PodiumPlace({ entry, tied, podiumPlaceAriaLabel }: PodiumPlaceProps): R
         {tied && isWinner && (
           <span
             data-slot="podium-tied-badge"
-            // eslint-disable-next-line local/no-hardcoded-color-utility -- text-white on entity-toolkit bg (style prop); .e-bg pattern
-            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-extrabold text-white"
-            style={{
-              background: 'var(--color-entity-toolkit)',
-              border: '2px solid var(--bg-card, white)',
-            }}
+            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-entity-toolkit text-[9px] font-extrabold text-on-entity"
+            style={{ border: '2px solid var(--bg-card, white)' }}
             aria-hidden="true"
           >
             T

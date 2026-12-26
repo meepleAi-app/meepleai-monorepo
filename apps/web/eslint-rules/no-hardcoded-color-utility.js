@@ -17,10 +17,13 @@
  *   - Status accents that have no semantic token yet: bg-red-*, bg-emerald-*, etc.
  *     are NOT linted here — only the neutral-greyscale palette is forbidden.
  *   - `text-white|black` / `border-white|black` / `ring-white|black` when the
- *     SAME className already declares a colored background (entity utility,
- *     Tailwind hue class, arbitrary HSL/RGB, or a gradient). Rationale: the
- *     mockup convention `.e-bg { color: #fff }` puts white text on colored
- *     surfaces — that pattern is intentional and should not be flagged.
+ *     SAME className already declares a colored background (Tailwind hue
+ *     class, arbitrary HSL/RGB, or a gradient). Rationale: the mockup
+ *     convention `.e-bg { color: #fff }` puts white text on colored surfaces —
+ *     that pattern is intentional and should not be flagged.
+ *   - NOT `text-white` on an entity colour (`bg-entity-*`, `bg-[hsl(var(--c-<entity>))]`,
+ *     #4562): there it is 1.79–3.26:1 in the dark theme, where the entity colours are light.
+ *     The ink is `text-on-entity`: white in the light theme, the page background in the dark.
  *
  * To suppress in unavoidable cases (e.g. legacy parity until cluster migration):
  *   // eslint-disable-next-line local/no-hardcoded-color-utility -- <reason>
@@ -62,11 +65,24 @@ const FORBIDDEN_CLASS_REGEX = new RegExp(
   'g'
 );
 
+// #4562: an entity colour, solid or tinted, as a class. White text on it is reported with its own
+// message whatever else the string paints: in the dark theme the entity colours are light.
+// `--c-danger` is here too: white on it is 3.69:1 in the light theme as well, so its fix is a
+// different one (`bg-destructive text-destructive-foreground`).
+const ENTITY_FILL_REGEX = new RegExp(
+  '(?:^|\\s)(?:[a-z0-9-]+:)*(' +
+    'bg-entity-[a-z]+(?:/[0-9]+)?' +
+    '|' +
+    'bg-\\[hsl\\(var\\(--c-(?:game|player|session|agent|kb|chat|event|toolkit|tool|success-ink|warning-ink|danger)\\)\\)\\](?:/[0-9]+)?' +
+    ')(?=\\s|$)'
+);
+
 // DS-4 amendment: if the same className already paints a colored surface,
 // pairing it with `text-white` / `border-white` etc. is the mockup-faithful
 // pattern (`.e-bg { color: #fff }`) and should NOT be flagged.
 // We look for these signals in the same string:
-//   - bg-entity-*                                 → semantic entity utility
+//   - bg-entity-*                                 → semantic entity utility (not for text-white:
+//                                                   see ENTITY_FILL_REGEX above)
 //   - bg-gradient-to-* / via-* / from-* / to-*    → Tailwind gradient
 //   - bg-[hsl(*)] / bg-[rgb(*)] / bg-[#abc]       → arbitrary value
 //   - bg-{red,orange,amber,yellow,lime,green,emerald,teal,cyan,sky,blue,
@@ -104,14 +120,19 @@ function findForbiddenMatches(value) {
   if (typeof value !== 'string' || value.length === 0) return [];
   // Detect colored-bg context once per string.
   const hasColoredBg = COLORED_BG_REGEX.test(value);
+  const entityFill = ENTITY_FILL_REGEX.exec(value)?.[1];
   const matches = [];
   // matchAll yields all matches in one go; safer than a stateful regex loop.
   for (const m of value.matchAll(FORBIDDEN_CLASS_REGEX)) {
     const cls = m[1];
+    if (entityFill && cls === 'text-white') {
+      matches.push({ cls, fill: entityFill, messageId: 'onEntity' });
+      continue;
+    }
     // DS-4 exemption: `text-white` & friends are legitimate on a colored bg
     // (mockup `.e-bg { color: #fff }` pattern).
     if (hasColoredBg && COLOR_ON_BG_EXEMPT.test(cls)) continue;
-    matches.push(cls);
+    matches.push({ cls, messageId: 'hardcoded' });
   }
   return matches;
 }
@@ -134,17 +155,21 @@ module.exports = {
         '(bg-background, bg-card, bg-muted, text-foreground, text-muted-foreground, …) ' +
         'mapped to the canonical mockup palette. See ' +
         'docs/for-developers/frontend/token-bridge-map.md.',
+      onEntity:
+        '"{{cls}}" on the entity colour "{{fill}}": in the dark theme the entity colours are light ' +
+        'and white falls to 1.79-3.26:1. Use text-on-entity (white in the light theme, the page ' +
+        'background in the dark). On --c-danger use bg-destructive text-destructive-foreground (#4562).',
     },
   },
 
   create(context) {
     function report(node, value) {
       const found = findForbiddenMatches(value);
-      for (const cls of found) {
+      for (const { cls, fill, messageId } of found) {
         context.report({
           node,
-          messageId: 'hardcoded',
-          data: { cls },
+          messageId,
+          data: fill ? { cls, fill } : { cls },
         });
       }
     }

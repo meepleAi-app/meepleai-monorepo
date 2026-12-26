@@ -40,7 +40,7 @@ export function AutoSaveToast({
     >
       <span
         aria-hidden="true"
-        className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-entity-toolkit text-white text-xs font-extrabold"
+        className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-entity-toolkit text-on-entity text-xs font-extrabold"
       >
         ✓
       </span>

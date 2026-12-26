@@ -383,7 +383,7 @@ export function PlayRecordHeroPodium({
           <button
             type="button"
             onClick={onStart}
-            className="mt-3 inline-flex items-center gap-1 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-entity-session/60 focus-visible:ring-offset-2"
+            className="mt-3 inline-flex items-center gap-1 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-on-entity shadow-md transition-shadow hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-entity-session/60 focus-visible:ring-offset-2"
           >
             <span aria-hidden="true">▶</span>
             <span>{labels.ctaStart}</span>

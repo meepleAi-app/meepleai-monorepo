@@ -44,7 +44,7 @@ export function MostPlayedBar({ stats }: MostPlayedBarProps) {
           <p className="text-xs text-muted-foreground">{t('playRecords.stats.empty.noGames')}</p>
           <Link
             href="/play-records/new"
-            className="rounded-md bg-entity-game px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-entity-game/90"
+            className="rounded-md bg-entity-game px-3 py-1.5 text-[11px] font-bold text-on-entity transition-colors hover:ring-2 hover:ring-entity-game/40"
             aria-label={t('playRecords.stats.cta.newRecord')}
           >
             + {t('playRecords.stats.cta.newRecord')}

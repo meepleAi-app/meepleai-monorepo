@@ -226,7 +226,7 @@ export function EndgameDialog({
             aria-busy={saving === true}
             data-slot="endgame-save-cta"
             className="mb-3 w-full rounded-lg bg-entity-game px-4 py-3 text-sm font-semibold
-              text-white transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60
+              text-on-entity transition-colors hover:ring-2 hover:ring-entity-game/40 disabled:cursor-not-allowed disabled:opacity-60
               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-game"
           >
             {saving === true ? (

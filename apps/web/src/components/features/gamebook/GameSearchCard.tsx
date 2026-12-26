@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * GameSearchCard — SP6 Phase C.1.B v2 component (Issue #789).
  *
@@ -228,7 +227,7 @@ export function GameSearchCard({
           data-slot="game-search-card-check"
           aria-hidden="true"
           className={clsx(
-            'absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white shadow-sm',
+            'absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-on-entity shadow-sm',
             tokens.accentBgCls
           )}
         >

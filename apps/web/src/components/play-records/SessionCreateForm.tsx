@@ -143,7 +143,7 @@ function StepIndicator({ current, onBack, t }: StepIndicatorProps) {
                   aria-current={isActive ? 'step' : undefined}
                   className={cn(
                     'flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-bold transition-colors',
-                    isDone && 'bg-entity-session text-white border-entity-session',
+                    isDone && 'bg-entity-session text-on-entity border-entity-session',
                     isActive && 'border-entity-session text-entity-session',
                     !isDone && !isActive && 'border-border/40 text-muted-foreground'
                   )}

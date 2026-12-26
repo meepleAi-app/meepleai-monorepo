@@ -186,7 +186,7 @@ export function HubDefault(props: HubDefaultProps): ReactElement {
                 type="button"
                 onClick={onReindexAll}
                 data-slot="kb-hub-default-reindex-cta"
-                className="rounded-md bg-entity-kb px-3.5 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+                className="rounded-md bg-entity-kb px-3.5 py-2 text-xs font-bold text-on-entity shadow-md transition-colors hover:ring-2 hover:ring-entity-kb/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
               >
                 {labels.reindexAllCta}
               </button>

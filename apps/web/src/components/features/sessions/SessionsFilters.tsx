@@ -198,7 +198,7 @@ export function SessionsFilters({
                 <span
                   className={clsx(
                     'rounded-full px-1.5 py-px font-mono text-[9px] font-extrabold',
-                    isActive ? 'bg-entity-session text-white' : 'bg-muted text-muted-foreground'
+                    isActive ? 'bg-entity-session text-on-entity' : 'bg-muted text-muted-foreground'
                   )}
                 >
                   {count}

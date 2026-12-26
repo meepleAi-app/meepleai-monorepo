@@ -131,9 +131,8 @@ export function Tabs({
                 data-dynamic="number"
                 className={clsx(
                   'inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                  isActive ? 'text-white' : 'bg-muted text-foreground'
+                  isActive ? 'bg-entity-game text-on-entity' : 'bg-muted text-foreground'
                 )}
-                style={isActive ? { backgroundColor: entityHsl('game') } : undefined}
               >
                 {tab.count}
               </span>

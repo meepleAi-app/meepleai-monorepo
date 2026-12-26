@@ -82,7 +82,7 @@ export function EmailVerificationBanner() {
       </div>
       <Link
         href="/verification-pending"
-        className="rounded-md bg-[hsl(var(--c-warning-ink))] px-3 py-1 text-xs font-bold text-white hover:bg-[hsl(var(--c-warning-ink)/0.9)]"
+        className="rounded-md bg-[hsl(var(--c-warning-ink))] px-3 py-1 text-xs font-bold text-on-entity hover:ring-2 hover:ring-[hsl(var(--c-warning-ink)/0.4)]"
         data-testid="email-verification-banner-cta"
       >
         {t('auth.emailVerification.banner.cta')}

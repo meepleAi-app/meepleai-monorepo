@@ -318,7 +318,7 @@ export function CameraViewfinder({
             role="status"
             aria-live="polite"
             className={clsx(
-              'absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap',
+              'absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-bold text-on-entity whitespace-nowrap',
               detectionFailed
                 ? 'bg-entity-event/95'
                 : isOk

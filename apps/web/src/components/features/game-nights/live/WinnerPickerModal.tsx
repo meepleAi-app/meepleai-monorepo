@@ -121,7 +121,7 @@ export function WinnerPickerModal({
             type="button"
             onClick={confirm}
             disabled={pending}
-            className="rounded-md border border-entity-session/40 bg-entity-session px-4 py-2 text-[13px] font-extrabold text-white hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-md border border-entity-session/40 bg-entity-session px-4 py-2 text-[13px] font-extrabold text-on-entity hover:ring-2 hover:ring-entity-session/40 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? 'Completamento…' : 'Completa'}
           </button>

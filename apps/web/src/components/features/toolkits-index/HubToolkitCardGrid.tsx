@@ -115,7 +115,7 @@ export function HubToolkitCardGrid({
             {toolkit.badge}
           </span>
         )}
-        <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-entity-toolkit/95 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-white">
+        <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-entity-toolkit px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-on-entity">
           <span aria-hidden="true">🧰</span>Toolkit
         </span>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-b from-transparent to-black/35" />
@@ -198,7 +198,7 @@ export function HubToolkitCardGrid({
           onInstall?.(toolkit.id);
         }}
         className={clsx(
-          'absolute left-3.5 right-3.5 translate-y-2 rounded-md bg-entity-toolkit px-3 py-2 font-bold text-xs text-white opacity-0 shadow-lg transition-all',
+          'absolute left-3.5 right-3.5 translate-y-2 rounded-md bg-entity-toolkit px-3 py-2 font-bold text-xs text-on-entity opacity-0 shadow-lg transition-all',
           'group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100',
           compact ? 'bottom-2.5' : 'bottom-3.5'
         )}

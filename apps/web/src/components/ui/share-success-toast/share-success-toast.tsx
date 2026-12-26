@@ -38,7 +38,7 @@ export function ShareSuccessToast({
     >
       <span
         aria-hidden="true"
-        className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-entity-toolkit text-white text-[13px] font-extrabold"
+        className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-entity-toolkit text-on-entity text-[13px] font-extrabold"
       >
         {icon}
       </span>

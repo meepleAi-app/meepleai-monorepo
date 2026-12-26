@@ -184,7 +184,7 @@ export function PlayHistory({ gameId: propGameId, limit }: PlayHistoryProps) {
             </p>
             <Link
               href="/play-records/new"
-              className="mt-4 inline-flex items-center gap-2 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-white shadow-lg shadow-entity-session/40 transition-all hover:bg-entity-session/90"
+              className="mt-4 inline-flex items-center gap-2 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-on-entity shadow-lg shadow-entity-session/40 transition-all hover:ring-2 hover:ring-entity-session/40"
             >
               <span aria-hidden="true">+</span>
               Registra prima partita

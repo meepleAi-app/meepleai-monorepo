@@ -116,7 +116,7 @@ export function RecordCardList({ record }: RecordCardListProps) {
           {isInProgress && (
             <button
               type="button"
-              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md bg-entity-session px-2.5 py-1.5 text-[11px] font-extrabold text-white transition-all hover:bg-entity-session/90"
+              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md bg-entity-session px-2.5 py-1.5 text-[11px] font-extrabold text-on-entity transition-all hover:ring-2 hover:ring-entity-session/40"
             >
               <span aria-hidden="true">▶</span>
               {t('playRecords.index.card.resume')}

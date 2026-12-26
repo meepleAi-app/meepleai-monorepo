@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 primitive — see token-bridge-map.md for migration plan. */
 /**
  * ErrorState — full-grid error surface for /shared-games.
  *
@@ -51,7 +50,7 @@ export function ErrorState({
         type="button"
         onClick={onRetry}
         className={clsx(
-          'mt-2 inline-flex items-center justify-center rounded-full px-5 py-2 font-mono text-[12px] font-bold text-white',
+          'mt-2 inline-flex items-center justify-center rounded-full px-5 py-2 font-mono text-[12px] font-bold text-on-entity',
           'bg-[hsl(var(--c-game))] shadow-[0_3px_10px_hsl(var(--c-game)/0.3)]',
           'transition-transform duration-150 hover:-translate-y-0.5',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-game))] focus-visible:ring-offset-2'

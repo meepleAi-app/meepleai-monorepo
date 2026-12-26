@@ -181,7 +181,7 @@ export function WizardModal({
                   onClick={handleConfirmCancel}
                   type="button"
                   data-slot="wizard-cancel-confirm"
-                  className="rounded bg-[hsl(var(--c-danger))] px-3 py-1.5 text-sm text-white hover:opacity-90"
+                  className="rounded bg-destructive px-3 py-1.5 text-sm text-destructive-foreground hover:bg-destructive/90"
                 >
                   Cancel Wizard
                 </button>

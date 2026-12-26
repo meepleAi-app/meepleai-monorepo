@@ -67,7 +67,7 @@ export function CitationPill({
       <span
         className={cn(
           'inline-flex items-center justify-center',
-          'w-3.5 h-3.5 rounded-full bg-entity-kb text-white dark:text-background text-[9px]'
+          'w-3.5 h-3.5 rounded-full bg-entity-kb text-on-entity text-[9px]'
         )}
       >
         {n}

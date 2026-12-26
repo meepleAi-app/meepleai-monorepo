@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * CancelModal — SP6 Phase C.2.B v2 component (Issue #789).
  *
@@ -245,9 +244,9 @@ export function CancelModal({
             onClick={onConfirm}
             aria-label={labels.confirmAria}
             className={clsx(
-              'flex-1 rounded-lg border-none px-4 py-3 text-sm font-bold text-white',
+              'flex-1 rounded-lg border-none px-4 py-3 text-sm font-bold text-on-entity',
               'cursor-pointer transition-opacity motion-reduce:transition-none',
-              'bg-entity-event hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500'
+              'bg-entity-event hover:ring-2 hover:ring-entity-event/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500'
             )}
           >
             {labels.confirm}

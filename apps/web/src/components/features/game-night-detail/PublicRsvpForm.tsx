@@ -197,7 +197,7 @@ export function PublicRsvpForm({
               data-pending={submittingAction === 'Accepted' ? 'true' : 'false'}
               disabled={allDisabled}
               onClick={handleClick('Accepted')}
-              className="flex-1 bg-[hsl(var(--c-success-ink))] text-white hover:bg-[hsl(var(--c-success-ink)/0.9)]"
+              className="flex-1 bg-[hsl(var(--c-success-ink))] text-on-entity hover:ring-2 hover:ring-[hsl(var(--c-success-ink)/0.4)]"
             >
               {submittingAction === 'Accepted' ? labels.submitting : labels.accept}
             </Button>

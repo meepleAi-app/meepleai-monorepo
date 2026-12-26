@@ -291,7 +291,7 @@ export function GameNightsContent(): React.JSX.Element {
             void upcoming.refetch();
             void mine.refetch();
           }}
-          className="rounded-md bg-entity-event px-4 py-2 text-sm font-extrabold text-white"
+          className="rounded-md bg-entity-event px-4 py-2 text-sm font-extrabold text-on-entity"
         >
           {t(`${K}.states.error.retry`)}
         </button>

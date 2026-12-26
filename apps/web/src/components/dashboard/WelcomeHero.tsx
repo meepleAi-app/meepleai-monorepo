@@ -1,13 +1,5 @@
 'use client';
 
-/* eslint-disable local/no-hardcoded-color-utility --
- * Avatar + primary CTA render white text on inline `style={{ background:
- * 'linear-gradient(... hsl(var(--c-game)) ...)' }}` (brand-tinted bg). The lint
- * rule inspects className strings only, so it cannot see the colored bg in the
- * style prop. Will be re-evaluated when shared <EntityAvatar> / <EntityButton>
- * primitives are introduced.
- */
-
 import { useRouter } from 'next/navigation';
 
 interface WelcomeHeroProps {
@@ -34,7 +26,7 @@ export function WelcomeHero({ firstName }: WelcomeHeroProps) {
 
       {/* Avatar iniziale */}
       <div
-        className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-xl text-white shrink-0"
+        className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-xl text-on-entity shrink-0"
         style={{
           background: 'linear-gradient(135deg, hsl(var(--c-player)), hsl(var(--c-game)))',
         }}
@@ -54,8 +46,7 @@ export function WelcomeHero({ firstName }: WelcomeHeroProps) {
           <button
             type="button"
             onClick={() => router.push('/library?action=add')}
-            className="font-bold text-xs text-white px-4 py-2 rounded-full hover:opacity-90 transition-opacity"
-            style={{ background: 'hsl(var(--c-game))' }}
+            className="font-bold text-xs bg-entity-game text-on-entity px-4 py-2 rounded-full transition-shadow hover:ring-2 hover:ring-entity-game/40"
           >
             ➕ Aggiungi un gioco
           </button>

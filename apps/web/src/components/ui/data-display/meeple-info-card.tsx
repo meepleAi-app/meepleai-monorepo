@@ -237,7 +237,7 @@ export function MeepleInfoCard({
                   <Button
                     size="sm"
                     onClick={() => setIsPdfModalOpen(true)}
-                    className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+                    className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,32%)]"
                   >
                     <Upload className="mr-1.5 h-4 w-4" />
                     Carica
@@ -363,7 +363,7 @@ export function MeepleInfoCard({
                   {!readOnly && (
                     <Button
                       onClick={() => setIsPdfModalOpen(true)}
-                      className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+                      className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,32%)]"
                     >
                       <Plus className="mr-1.5 h-4 w-4" />
                       Carica PDF

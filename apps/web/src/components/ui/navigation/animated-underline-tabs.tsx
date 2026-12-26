@@ -106,7 +106,7 @@ export function AnimatedUnderlineTabs<TKey extends string = string>(
     slotPrefix = 'tab',
     accentActiveClassName = 'font-extrabold text-amber-700 dark:text-amber-400',
     accentIndicatorClassName = 'bg-amber-700 dark:bg-amber-500',
-    accentCountActiveClassName = 'bg-amber-700 text-white dark:bg-amber-500',
+    accentCountActiveClassName = 'bg-amber-700 text-white dark:bg-amber-700',
   } = props;
 
   const containerRef = useRef<HTMLDivElement | null>(null);

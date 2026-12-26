@@ -418,7 +418,7 @@ export function PhotoUploadModal({
           <Button
             onClick={() => void handleUpload()}
             disabled={!file || uploading}
-            className="bg-amber-600 hover:bg-amber-700 text-white"
+            className="bg-amber-700 hover:bg-amber-800 text-white"
             data-testid="upload-button"
           >
             <Upload className="mr-1.5 h-4 w-4" aria-hidden="true" />

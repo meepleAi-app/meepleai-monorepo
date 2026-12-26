@@ -283,7 +283,7 @@ export function ScoreboardPage({ sessionId }: ScoreboardPageProps) {
       {!isCompleted && (
         <div className="fixed bottom-0 left-0 right-0 border-t border-border bg-card/80 backdrop-blur-sm p-4">
           <div className="mx-auto max-w-lg">
-            <Button className="w-full bg-amber-500 hover:bg-amber-600 text-white" asChild>
+            <Button className="w-full bg-amber-700 hover:bg-amber-800 text-white" asChild>
               <Link href={`/sessions/${sessionId}/live?tab=score`} data-testid="record-score-link">
                 Registra Punteggio
               </Link>

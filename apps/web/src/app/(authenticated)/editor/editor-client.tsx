@@ -545,7 +545,7 @@ export function EditorClient() {
           <ViewModeToggle mode={viewMode} onModeChange={handleViewModeChange} />
           <Link
             href={`/versions?gameId=${gameId}`}
-            className="px-4 py-2 bg-orange-500 text-white no-underline rounded text-sm"
+            className="px-4 py-2 bg-orange-700 text-white no-underline rounded text-sm"
           >
             Storico Versioni
           </Link>
@@ -608,7 +608,7 @@ export function EditorClient() {
                   className={cn(
                     'px-4 py-1.5 text-white border-none rounded text-sm font-bold',
                     isValid && !isSaving && hasUnsavedChanges
-                      ? 'bg-green-600 cursor-pointer'
+                      ? 'bg-green-700 cursor-pointer'
                       : 'bg-muted cursor-not-allowed'
                   )}
                 >

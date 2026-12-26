@@ -58,7 +58,7 @@ export function WizardSteps({
                   className={cn(
                     'w-10 h-10 rounded-full mx-auto mb-2 flex items-center justify-center font-semibold transition-colors',
                     isActive && 'bg-primary text-primary-foreground ring-2 ring-ring ring-offset-2',
-                    isComplete && 'bg-green-600 text-white',
+                    isComplete && 'bg-green-700 text-white',
                     !isActive && !isComplete && 'bg-muted text-muted-foreground'
                   )}
                 >

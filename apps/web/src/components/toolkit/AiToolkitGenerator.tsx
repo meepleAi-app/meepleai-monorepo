@@ -163,17 +163,13 @@ export function AiToolkitGenerator({
 
         {/* Reasoning */}
         {suggestion.reasoning && (
-          <p className="text-sm italic text-muted-foreground">
-            {suggestion.reasoning}
-          </p>
+          <p className="text-sm italic text-muted-foreground">{suggestion.reasoning}</p>
         )}
 
         {/* Counter details */}
         {counterCount > 0 && (
           <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">
-              Dettagli contatori:
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">Dettagli contatori:</p>
             <ul className="text-xs text-muted-foreground space-y-0.5 pl-4 list-disc">
               {suggestion.counterTools.map(c => (
                 <li key={c.name}>
@@ -199,7 +195,7 @@ export function AiToolkitGenerator({
             size="sm"
             onClick={() => void handleApply()}
             disabled={busy}
-            className="bg-amber-600 hover:bg-amber-700 text-white"
+            className="bg-amber-700 hover:bg-amber-800 text-white"
           >
             {isApplying ? (
               <Loader2 className="w-3 h-3 animate-spin mr-1" />

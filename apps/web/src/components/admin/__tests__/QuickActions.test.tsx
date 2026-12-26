@@ -332,7 +332,7 @@ describe('QuickActions', () => {
     it('uses orange badge color for gradient actions', () => {
       const { container } = render(<QuickActions actions={gradientActions} />);
       const badge = screen.getByText('5');
-      expect(badge).toHaveClass('bg-orange-500');
+      expect(badge).toHaveClass('bg-orange-700');
     });
 
     it('supports dynamic badges via props', () => {

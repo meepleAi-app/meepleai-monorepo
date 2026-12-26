@@ -142,7 +142,7 @@ export function WelcomeWizard() {
           <div className="mt-5 text-center">
             <button
               onClick={handleNext}
-              className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-amber-500 text-white font-semibold text-sm hover:bg-amber-600 transition-colors"
+              className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-amber-700 text-white font-semibold text-sm hover:bg-amber-800 transition-colors"
             >
               {step === 0 && 'Iniziamo →'}
               {step === 1 && 'Avanti →'}

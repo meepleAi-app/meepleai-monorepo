@@ -116,9 +116,7 @@ export default function CategoryConfigTab({
   if (categoryConfigs.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground text-lg mb-2">
-          No {category} configurations found
-        </p>
+        <p className="text-muted-foreground text-lg mb-2">No {category} configurations found</p>
         <p className="text-muted-foreground/70 text-sm">
           Configurations will appear here once added to the database.
         </p>
@@ -145,9 +143,7 @@ export default function CategoryConfigTab({
                 {/* Config Info */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
-                    <h3 className="font-medium text-foreground truncate">
-                      {config.key}
-                    </h3>
+                    <h3 className="font-medium text-foreground truncate">{config.key}</h3>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                         config.valueType === 'string'
@@ -169,9 +165,7 @@ export default function CategoryConfigTab({
                   </div>
 
                   {config.description && (
-                    <p className="text-sm text-muted-foreground mb-2">
-                      {config.description}
-                    </p>
+                    <p className="text-sm text-muted-foreground mb-2">{config.description}</p>
                   )}
 
                   {/* Value Display/Edit */}
@@ -230,7 +224,7 @@ export default function CategoryConfigTab({
                     disabled={isSaving}
                     variant={config.isActive ? 'destructive' : 'default'}
                     size="sm"
-                    className={!config.isActive ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                    className={!config.isActive ? 'bg-green-700 hover:bg-green-800 text-white' : ''}
                   >
                     {config.isActive ? 'Deactivate' : 'Activate'}
                   </Button>
@@ -243,9 +237,7 @@ export default function CategoryConfigTab({
 
       {/* Category-specific help */}
       <div className="bg-muted/50 dark:bg-card rounded-lg p-4 border border-border/50 dark:border-border/30 mt-6">
-        <h4 className="font-medium text-foreground mb-2">
-          💡 {category} Configuration Guide
-        </h4>
+        <h4 className="font-medium text-foreground mb-2">💡 {category} Configuration Guide</h4>
         <CategoryHelpText category={category} />
       </div>
     </div>

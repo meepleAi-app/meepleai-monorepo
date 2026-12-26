@@ -263,7 +263,7 @@ export function ProgressModal({
                   <div
                     className={cn(
                       'flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300',
-                      isComplete && 'border-green-500 bg-green-500 text-white',
+                      isComplete && 'border-green-500 bg-green-700 text-white',
                       isCurrent &&
                         !isFailed &&
                         'border-amber-500 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 animate-pulse',

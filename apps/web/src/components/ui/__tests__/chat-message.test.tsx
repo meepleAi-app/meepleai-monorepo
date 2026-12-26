@@ -96,7 +96,7 @@ describe('ChatMessage', () => {
 
       const badge = screen.getByLabelText('High confidence: 95%');
       expect(badge).toBeInTheDocument();
-      expect(badge).toHaveClass('bg-green-500');
+      expect(badge).toHaveClass('bg-green-700');
       expect(badge).toHaveTextContent('95%');
     });
 
@@ -104,7 +104,7 @@ describe('ChatMessage', () => {
       render(<ChatMessage role="assistant" content="Test" confidence={75} />);
 
       const badge = screen.getByLabelText('Medium confidence: 75%');
-      expect(badge).toHaveClass('bg-yellow-500');
+      expect(badge).toHaveClass('bg-yellow-700');
       expect(badge).toHaveTextContent('75%');
     });
 
@@ -112,7 +112,7 @@ describe('ChatMessage', () => {
       render(<ChatMessage role="assistant" content="Test" confidence={55} />);
 
       const badge = screen.getByLabelText('Low confidence: 55%');
-      expect(badge).toHaveClass('bg-red-500');
+      expect(badge).toHaveClass('bg-red-700');
       expect(badge).toHaveTextContent('55%');
     });
 
@@ -325,7 +325,7 @@ describe('ConfidenceBadge', () => {
     render(<ConfidenceBadge confidence={95} />);
 
     const badge = screen.getByLabelText('High confidence: 95%');
-    expect(badge).toHaveClass('bg-green-500');
+    expect(badge).toHaveClass('bg-green-700');
     expect(badge).toHaveTextContent('95%');
   });
 
@@ -333,14 +333,14 @@ describe('ConfidenceBadge', () => {
     render(<ConfidenceBadge confidence={75} />);
 
     const badge = screen.getByLabelText('Medium confidence: 75%');
-    expect(badge).toHaveClass('bg-yellow-500');
+    expect(badge).toHaveClass('bg-yellow-700');
   });
 
   it('renders low confidence with red color', () => {
     render(<ConfidenceBadge confidence={55} />);
 
     const badge = screen.getByLabelText('Low confidence: 55%');
-    expect(badge).toHaveClass('bg-red-500');
+    expect(badge).toHaveClass('bg-red-700');
   });
 
   it('applies custom className', () => {

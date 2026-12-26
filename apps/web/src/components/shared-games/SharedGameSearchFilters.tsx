@@ -188,7 +188,7 @@ export function SharedGameSearchFilters({
           <SlidersHorizontal className="h-4 w-4" />
           Filtri Avanzati
           {activeFiltersCount > 0 && (
-            <Badge className="ml-1 h-5 min-w-5 px-1.5 rounded-full text-xs bg-orange-500 text-white border-0">
+            <Badge className="ml-1 h-5 min-w-5 px-1.5 rounded-full text-xs bg-orange-700 text-white border-0">
               {activeFiltersCount}
             </Badge>
           )}
@@ -282,7 +282,7 @@ export function SharedGameSearchFilters({
             </Badge>
           )}
           {filters.catalogOnly && (
-            <Badge className="gap-1 bg-orange-500 text-white border-orange-500">
+            <Badge className="gap-1 bg-orange-700 text-white border-orange-500">
               Solo catalogo
               <button
                 type="button"

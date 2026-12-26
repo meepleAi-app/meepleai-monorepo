@@ -45,7 +45,7 @@ export default function GameNightsError({ error, reset }: ErrorProps) {
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             onClick={reset}
-            className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+            className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,32%)]"
           >
             <RefreshCcw className="mr-2 h-4 w-4" />
             Riprova

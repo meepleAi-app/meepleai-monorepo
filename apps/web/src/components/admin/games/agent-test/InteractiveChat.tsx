@@ -43,7 +43,7 @@ function ChatMessageBubble({ message }: { message: AgentChatMessage }) {
       )}
       <div
         className={`max-w-[80%] rounded-2xl px-4 py-3 ${
-          isUser ? 'bg-amber-500 text-white' : 'bg-muted dark:bg-zinc-800 text-foreground'
+          isUser ? 'bg-amber-700 text-white' : 'bg-muted dark:bg-zinc-800 text-foreground'
         }`}
       >
         <p className="text-sm whitespace-pre-wrap">{message.content}</p>
@@ -188,7 +188,7 @@ export function InteractiveChat({ gameId, gameTitle }: InteractiveChatProps) {
         <Button
           type="submit"
           disabled={isPending || !input.trim()}
-          className="bg-amber-500 hover:bg-amber-600 text-white"
+          className="bg-amber-700 hover:bg-amber-800 text-white"
         >
           <SendHorizontalIcon className="h-4 w-4" />
         </Button>

@@ -40,14 +40,17 @@ export function TurnIndicatorBar({
         'flex items-center justify-between px-4 py-1.5',
         'bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200/60 dark:border-amber-800/40',
         'text-amber-900 dark:text-amber-200',
-        className,
+        className
       )}
       aria-live="polite"
       aria-atomic="true"
     >
       {/* Left: turn info */}
       <div className="flex items-center gap-2 text-sm">
-        <RotateCcw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0" aria-hidden="true" />
+        <RotateCcw
+          className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 flex-shrink-0"
+          aria-hidden="true"
+        />
 
         {activePlayerName ? (
           <span>
@@ -73,9 +76,9 @@ export function TurnIndicatorBar({
           onClick={onEndTurn}
           className={cn(
             'px-3 py-0.5 text-xs font-semibold rounded-full',
-            'bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400',
+            'bg-amber-700 hover:bg-amber-800',
             'text-white transition-colors duration-150',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-1'
           )}
           aria-label="End current turn"
         >

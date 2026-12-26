@@ -100,7 +100,7 @@ describe('AvatarUpload', () => {
 
       const cameraButton = screen.getByRole('button', { name: 'Cambia avatar' });
       expect(cameraButton).toBeInTheDocument();
-      expect(cameraButton).toHaveClass('bg-purple-500');
+      expect(cameraButton).toHaveClass('bg-purple-700');
     });
 
     it('renders with custom size', () => {
@@ -248,8 +248,8 @@ describe('AvatarUpload', () => {
       render(<AvatarUpload {...defaultProps} />);
 
       const cameraButton = screen.getByRole('button', { name: 'Cambia avatar' });
-      expect(cameraButton).toHaveClass('bg-purple-500');
-      expect(cameraButton).toHaveClass('hover:bg-purple-600');
+      expect(cameraButton).toHaveClass('bg-purple-700');
+      expect(cameraButton).toHaveClass('hover:bg-purple-800');
     });
 
     it('has purple overlay element', () => {

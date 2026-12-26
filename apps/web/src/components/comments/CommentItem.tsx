@@ -265,7 +265,7 @@ export function CommentItem({
                 'px-3 py-1.5 text-white border-0 rounded text-sm',
                 isDisabled || !editText.trim()
                   ? 'bg-muted-foreground cursor-not-allowed'
-                  : 'bg-green-600 cursor-pointer hover:bg-green-700'
+                  : 'bg-green-700 cursor-pointer hover:bg-green-800'
               )}
             >
               {isSubmitting ? 'Salvataggio...' : 'Salva'}
@@ -315,7 +315,7 @@ export function CommentItem({
                   'px-2.5 py-1 text-white border-0 rounded text-xs',
                   isDisabled
                     ? 'bg-muted-foreground cursor-not-allowed'
-                    : 'bg-blue-500 cursor-pointer hover:bg-blue-600'
+                    : 'bg-blue-700 cursor-pointer hover:bg-blue-800'
                 )}
                 aria-label="Edit comment"
               >
@@ -346,7 +346,7 @@ export function CommentItem({
                   'px-2.5 py-1 text-white border-0 rounded text-xs',
                   isDisabled
                     ? 'bg-muted-foreground cursor-not-allowed'
-                    : 'bg-blue-500 cursor-pointer hover:bg-blue-600'
+                    : 'bg-blue-700 cursor-pointer hover:bg-blue-800'
                 )}
                 aria-label="Reply to comment"
               >
@@ -364,7 +364,7 @@ export function CommentItem({
                     ? 'bg-muted-foreground cursor-not-allowed'
                     : comment.isResolved
                       ? 'bg-gray-600 cursor-pointer hover:bg-card'
-                      : 'bg-green-600 cursor-pointer hover:bg-green-700'
+                      : 'bg-green-700 cursor-pointer hover:bg-green-800'
                 )}
                 aria-label={comment.isResolved ? 'Reopen comment' : 'Mark as resolved'}
               >
@@ -393,7 +393,7 @@ export function CommentItem({
                 'px-3 py-1.5 text-white border-0 rounded text-sm',
                 isDisabled || !replyText.trim()
                   ? 'bg-muted-foreground cursor-not-allowed'
-                  : 'bg-green-600 cursor-pointer hover:bg-green-700'
+                  : 'bg-green-700 cursor-pointer hover:bg-green-800'
               )}
             >
               {isSubmitting ? 'Invio...' : 'Invia risposta'}

@@ -563,7 +563,7 @@ export function GamesFilterPanel({ isCollapsed }: GamesFilterPanelProps) {
 
           {/* Active filter badge */}
           {activeFilterCount > 0 && !isAdvancedOpen && (
-            <span className="bg-orange-500 text-white text-[10px] rounded-full px-1.5 min-w-[18px] text-center font-semibold leading-[18px]">
+            <span className="bg-orange-700 text-white text-[10px] rounded-full px-1.5 min-w-[18px] text-center font-semibold leading-[18px]">
               {activeFilterCount}
             </span>
           )}
@@ -721,7 +721,7 @@ export function GamesFilterPanel({ isCollapsed }: GamesFilterPanelProps) {
               <div className="flex gap-2 pt-1">
                 <button
                   onClick={applyFilters}
-                  className="flex-1 rounded-md bg-[hsl(25_95%_45%)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[hsl(25_95%_40%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="flex-1 rounded-md bg-[hsl(25_95%_38%)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[hsl(25_95%_32%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   Applica
                 </button>

@@ -27,7 +27,7 @@ export function StepIndicator({ currentStep, steps }: StepIndicatorProps) {
                 className={cn(
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors',
                   isCompleted && 'bg-teal-500/20 text-teal-400',
-                  isActive && 'bg-teal-500 text-white',
+                  isActive && 'bg-teal-700 text-white',
                   !isActive && !isCompleted && 'bg-slate-800 text-muted-foreground'
                 )}
               >

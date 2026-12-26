@@ -214,9 +214,9 @@ export function UserWizardClient({
                     <div
                       className={cn(
                         'w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300',
-                        isCompleted && 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30',
+                        isCompleted && 'bg-emerald-700 text-white shadow-sm shadow-emerald-500/30',
                         isActive &&
-                          'bg-amber-500 text-white shadow-md shadow-amber-500/30 ring-4 ring-amber-500/15',
+                          'bg-amber-700 text-white shadow-md shadow-amber-500/30 ring-4 ring-amber-500/15',
                         !isActive && !isCompleted && 'bg-muted text-muted-foreground/50'
                       )}
                     >

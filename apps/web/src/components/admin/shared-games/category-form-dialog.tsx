@@ -157,7 +157,7 @@ export function CategoryFormDialog({ initial, onClose, onSave, open }: CategoryF
             <Button onClick={onClose} type="button" variant="ghost">
               Cancel
             </Button>
-            <Button className="bg-amber-500 hover:bg-amber-600 text-white" type="submit">
+            <Button className="bg-amber-700 hover:bg-amber-800 text-white" type="submit">
               {isEdit ? 'Save changes' : 'Add category'}
             </Button>
           </DialogFooter>

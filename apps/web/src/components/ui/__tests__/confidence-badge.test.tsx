@@ -62,21 +62,21 @@ describe('ConfidenceBadge Helper Functions', () => {
       const config = getConfidenceConfig('high');
       expect(config.label).toBe('Confident');
       expect(config.description).toBe('High accuracy expected');
-      expect(config.colorClass).toContain('bg-green-500');
+      expect(config.colorClass).toContain('bg-green-700');
     });
 
     it('returns correct config for medium level', () => {
       const config = getConfidenceConfig('medium');
       expect(config.label).toBe('Likely Correct');
       expect(config.description).toBe('Moderate confidence');
-      expect(config.colorClass).toContain('bg-yellow-500');
+      expect(config.colorClass).toContain('bg-yellow-700');
     });
 
     it('returns correct config for low level', () => {
       const config = getConfidenceConfig('low');
       expect(config.label).toBe('Uncertain');
       expect(config.description).toBe('Low confidence, verify manually');
-      expect(config.colorClass).toContain('bg-red-500');
+      expect(config.colorClass).toContain('bg-red-700');
     });
   });
 
@@ -131,19 +131,19 @@ describe('ConfidenceBadge Component Rendering', () => {
     it('renders high confidence badge (green)', () => {
       const { container } = render(<ConfidenceBadge confidence={95} />);
       const badge = screen.getByText('95%');
-      expect(badge).toHaveClass('bg-green-500');
+      expect(badge).toHaveClass('bg-green-700');
     });
 
     it('renders medium confidence badge (yellow)', () => {
       const { container } = render(<ConfidenceBadge confidence={75} />);
       const badge = screen.getByText('75%');
-      expect(badge).toHaveClass('bg-yellow-500');
+      expect(badge).toHaveClass('bg-yellow-700');
     });
 
     it('renders low confidence badge (red)', () => {
       const { container } = render(<ConfidenceBadge confidence={55} />);
       const badge = screen.getByText('55%');
-      expect(badge).toHaveClass('bg-red-500');
+      expect(badge).toHaveClass('bg-red-700');
     });
   });
 
@@ -202,13 +202,13 @@ describe('ConfidenceBadge Component Rendering', () => {
     it('handles minimum confidence (0%)', () => {
       render(<ConfidenceBadge confidence={0} />);
       expect(screen.getByText('0%')).toBeInTheDocument();
-      expect(screen.getByText('0%')).toHaveClass('bg-red-500'); // Low confidence
+      expect(screen.getByText('0%')).toHaveClass('bg-red-700'); // Low confidence
     });
 
     it('handles maximum confidence (100%)', () => {
       render(<ConfidenceBadge confidence={100} />);
       expect(screen.getByText('100%')).toBeInTheDocument();
-      expect(screen.getByText('100%')).toHaveClass('bg-green-500'); // High confidence
+      expect(screen.getByText('100%')).toHaveClass('bg-green-700'); // High confidence
     });
 
     it('validates negative confidence to 0', () => {
@@ -224,25 +224,25 @@ describe('ConfidenceBadge Component Rendering', () => {
     it('handles high threshold boundary (85%)', () => {
       render(<ConfidenceBadge confidence={85} />);
       const badge = screen.getByText('85%');
-      expect(badge).toHaveClass('bg-green-500'); // Should be high confidence
+      expect(badge).toHaveClass('bg-green-700'); // Should be high confidence
     });
 
     it('handles just below high threshold (84%)', () => {
       render(<ConfidenceBadge confidence={84} />);
       const badge = screen.getByText('84%');
-      expect(badge).toHaveClass('bg-yellow-500'); // Should be medium confidence
+      expect(badge).toHaveClass('bg-yellow-700'); // Should be medium confidence
     });
 
     it('handles medium threshold boundary (70%)', () => {
       render(<ConfidenceBadge confidence={70} />);
       const badge = screen.getByText('70%');
-      expect(badge).toHaveClass('bg-yellow-500'); // Should be medium confidence
+      expect(badge).toHaveClass('bg-yellow-700'); // Should be medium confidence
     });
 
     it('handles just below medium threshold (69%)', () => {
       render(<ConfidenceBadge confidence={69} />);
       const badge = screen.getByText('69%');
-      expect(badge).toHaveClass('bg-red-500'); // Should be low confidence
+      expect(badge).toHaveClass('bg-red-700'); // Should be low confidence
     });
   });
 
@@ -260,7 +260,7 @@ describe('ConfidenceBadge Component Rendering', () => {
       render(<ConfidenceBadge confidence={85} className="custom-class" />);
       const badge = screen.getByText('85%');
       expect(badge).toHaveClass('custom-class');
-      expect(badge).toHaveClass('bg-green-500'); // Default class preserved
+      expect(badge).toHaveClass('bg-green-700'); // Default class preserved
       expect(badge).toHaveClass('text-xs'); // Default class preserved
     });
   });
@@ -333,9 +333,9 @@ describe('ConfidenceBadge Integration', () => {
     expect(screen.getByText('75%')).toBeInTheDocument();
     expect(screen.getByText('55%')).toBeInTheDocument();
 
-    expect(screen.getByText('95%')).toHaveClass('bg-green-500');
-    expect(screen.getByText('75%')).toHaveClass('bg-yellow-500');
-    expect(screen.getByText('55%')).toHaveClass('bg-red-500');
+    expect(screen.getByText('95%')).toHaveClass('bg-green-700');
+    expect(screen.getByText('75%')).toHaveClass('bg-yellow-700');
+    expect(screen.getByText('55%')).toHaveClass('bg-red-700');
   });
 
   it('maintains tooltip independence across instances', async () => {

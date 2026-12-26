@@ -333,7 +333,7 @@ function VersionHistoryContent() {
                         'w-full px-3 py-1.5 text-white border-none rounded text-xs',
                         index === 0 || isRestoring
                           ? 'bg-muted cursor-not-allowed'
-                          : 'bg-orange-500 cursor-pointer'
+                          : 'bg-orange-700 cursor-pointer'
                       )}
                     >
                       {isRestoring ? 'Ripristino...' : 'Ripristina'}

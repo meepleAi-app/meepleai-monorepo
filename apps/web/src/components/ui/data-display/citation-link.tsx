@@ -34,7 +34,7 @@ export interface CitationLinkProps {
 // ============================================================================
 
 const CITATION_LINK_STYLES = {
-  base: 'bg-orange-500 hover:bg-orange-600 text-white border-transparent cursor-pointer transition-all duration-200',
+  base: 'bg-orange-700 hover:bg-orange-800 text-white border-transparent cursor-pointer transition-all duration-200',
   disabled: 'bg-orange-300 text-white border-transparent cursor-not-allowed opacity-60',
   icon: '📄',
 } as const;

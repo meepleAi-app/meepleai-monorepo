@@ -32,7 +32,7 @@ export function IncompleteSessionHero({ session }: IncompleteSessionHeroProps) {
       <Link href={`/sessions/${session.id}`} className="shrink-0">
         <Button
           size="sm"
-          className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
+          className="font-bold gap-1.5 bg-amber-700 hover:bg-amber-800 text-white shadow-sm"
         >
           Completa
         </Button>

@@ -153,7 +153,7 @@ export function CatalogWizard() {
             <div
               className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-medium sm:h-8 sm:w-8 sm:text-sm ${
                 step >= s.number
-                  ? 'bg-orange-500 text-white'
+                  ? 'bg-orange-700 text-white'
                   : 'bg-zinc-200 text-muted-foreground dark:bg-zinc-700 dark:text-muted-foreground'
               }`}
             >

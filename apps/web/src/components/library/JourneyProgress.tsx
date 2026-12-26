@@ -292,7 +292,7 @@ function StepItem({ step, isLast }: { step: Step; isLast: boolean }) {
     <div
       className={cn(
         'relative h-6 w-6 rounded-full flex items-center justify-center shrink-0 border-2 transition-all duration-300',
-        isCompleted && 'border-teal-500 bg-teal-500 text-white',
+        isCompleted && 'border-teal-500 bg-teal-700 text-white',
         isActive && 'border-orange-500 bg-background text-orange-500',
         !isCompleted &&
           !isActive &&

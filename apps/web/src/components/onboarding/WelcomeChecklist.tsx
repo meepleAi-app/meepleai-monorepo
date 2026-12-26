@@ -49,7 +49,7 @@ export function WelcomeChecklist() {
           </p>
           <button
             onClick={() => dismiss()}
-            className="mt-3 inline-flex items-center px-4 py-2 rounded-lg bg-green-500 text-white font-semibold text-sm hover:bg-green-600 transition-colors"
+            className="mt-3 inline-flex items-center px-4 py-2 rounded-lg bg-green-700 text-white font-semibold text-sm hover:bg-green-800 transition-colors"
           >
             Chiudi checklist
           </button>

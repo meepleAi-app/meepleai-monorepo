@@ -46,7 +46,7 @@ export function QuickToolBar({ activeTool, onSelectTool, className }: QuickToolB
             className={cn(
               'flex min-w-[64px] flex-col items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
               isActive
-                ? 'bg-amber-500 text-white shadow-md'
+                ? 'bg-amber-700 text-white shadow-md'
                 : 'bg-white/10 text-[var(--text-sec,#ccc)] hover:bg-white/20'
             )}
           >

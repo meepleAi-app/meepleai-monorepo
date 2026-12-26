@@ -160,7 +160,7 @@ export function TurnOrderTool({
                 className={cn(
                   'flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold',
                   isCurrent
-                    ? 'bg-amber-500 dark:bg-amber-400 text-white'
+                    ? 'bg-amber-700 dark:bg-amber-700 text-white'
                     : 'bg-muted dark:bg-card text-muted-foreground'
                 )}
                 aria-hidden="true"
@@ -172,9 +172,7 @@ export function TurnOrderTool({
               <span
                 className={cn(
                   'flex-1 text-sm font-medium',
-                  isCurrent
-                    ? 'text-amber-900 dark:text-amber-100'
-                    : 'text-foreground'
+                  isCurrent ? 'text-amber-900 dark:text-amber-100' : 'text-foreground'
                 )}
               >
                 {playerName}
@@ -182,7 +180,7 @@ export function TurnOrderTool({
 
               {/* Status badges */}
               {isCurrent && (
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500 dark:bg-amber-400 text-white uppercase tracking-wide">
+                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-700 dark:bg-amber-700 text-white uppercase tracking-wide">
                   Attuale
                 </span>
               )}
@@ -208,7 +206,7 @@ export function TurnOrderTool({
               disabled={isAdvancing}
               className={cn(
                 'flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold',
-                'bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 text-white',
+                'bg-amber-700 hover:bg-amber-800 dark:bg-amber-700 dark:hover:bg-amber-800 text-white',
                 'transition-colors duration-150',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-1',
                 'disabled:opacity-60 disabled:cursor-not-allowed'

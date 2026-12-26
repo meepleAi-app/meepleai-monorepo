@@ -340,7 +340,7 @@ function NotFoundShell({
             type="button"
             onClick={onNewSession}
             data-slot="session-summary-not-found-new-cta"
-            className="rounded-lg bg-[hsl(25,95%,38%)] px-6 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-lg bg-[hsl(25,95%,38%)] px-6 py-2 text-sm font-semibold text-white hover:bg-[hsl(25,95%,32%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {ctaNewSession}
           </button>

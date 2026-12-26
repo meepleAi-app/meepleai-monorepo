@@ -80,17 +80,17 @@ const PAGE_SIZE = 25;
 function getStatusBadgeClass(status: number): string {
   switch (status) {
     case GAME_DATA_STATUS.Skeleton:
-      return 'border-transparent bg-red-500 text-white';
+      return 'border-transparent bg-red-700 text-white';
     case GAME_DATA_STATUS.EnrichmentQueued:
       return 'border-transparent bg-muted-foreground text-background';
     case GAME_DATA_STATUS.Enriching:
-      return 'border-transparent bg-blue-500 text-white';
+      return 'border-transparent bg-blue-700 text-white';
     case GAME_DATA_STATUS.Enriched:
       return 'border-transparent bg-yellow-400 text-black';
     case GAME_DATA_STATUS.Complete:
-      return 'border-transparent bg-emerald-500 text-white';
+      return 'border-transparent bg-emerald-700 text-white';
     case GAME_DATA_STATUS.Failed:
-      return 'border-transparent bg-orange-500 text-white';
+      return 'border-transparent bg-orange-700 text-white';
     default:
       return 'border-transparent bg-muted text-foreground';
   }

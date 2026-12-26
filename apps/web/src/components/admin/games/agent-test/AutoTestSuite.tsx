@@ -166,7 +166,7 @@ export function AutoTestSuite({ gameId }: AutoTestSuiteProps) {
         <Button
           onClick={() => runTest(gameId)}
           disabled={isPending}
-          className="bg-amber-500 hover:bg-amber-600 text-white"
+          className="bg-amber-700 hover:bg-amber-800 text-white"
         >
           {isPending ? (
             <>

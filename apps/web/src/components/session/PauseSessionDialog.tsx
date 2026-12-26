@@ -103,7 +103,7 @@ export function PauseSessionDialog({
             <div className="flex flex-col gap-2 w-full pt-2">
               <Button
                 onClick={handleUploadClick}
-                className="bg-amber-600 hover:bg-amber-700 text-white w-full"
+                className="bg-amber-700 hover:bg-amber-800 text-white w-full"
                 data-testid="upload-photos-button"
               >
                 <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />

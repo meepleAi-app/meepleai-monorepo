@@ -19,7 +19,7 @@ export default function AdminNotFound() {
         </p>
         <Button
           asChild
-          className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+          className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,32%)]"
         >
           <Link href="/admin/overview">
             <ArrowLeft className="mr-2 h-4 w-4" />

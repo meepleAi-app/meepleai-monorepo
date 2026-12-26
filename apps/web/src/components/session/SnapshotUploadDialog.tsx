@@ -135,7 +135,7 @@ export function SnapshotUploadDialog({
                   type="button"
                   onClick={() => removePreview(idx)}
                   aria-label={`Rimuovi immagine ${idx + 1}`}
-                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-700 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -185,7 +185,7 @@ export function SnapshotUploadDialog({
             type="button"
             onClick={handleSubmit}
             disabled={previews.length === 0 || isUploading}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-700 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-800 disabled:opacity-50"
           >
             <Upload className="h-4 w-4" />
             {isUploading ? 'Caricamento...' : 'Carica'}

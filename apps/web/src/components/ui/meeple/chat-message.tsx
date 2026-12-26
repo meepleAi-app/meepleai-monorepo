@@ -131,7 +131,7 @@ const ChatCitationLink = React.memo<ChatCitationLinkProps>(({ citation, onClick,
       onKeyDown={handleKeyDown}
       className={cn(
         'inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium',
-        'bg-orange-500 hover:bg-orange-600 text-white rounded-md',
+        'bg-orange-700 hover:bg-orange-800 text-white rounded-md',
         'transition-colors focus:outline-none focus:ring-2 focus:ring-orange-400',
         'cursor-pointer',
         className

@@ -57,7 +57,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
                   <span
                     className={[
                       'flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold',
-                      isCurrent ? 'bg-amber-500 text-white' : 'bg-gray-200 text-gray-500',
+                      isCurrent ? 'bg-amber-700 text-white' : 'bg-gray-200 text-gray-500',
                     ].join(' ')}
                   >
                     {step.order}
@@ -79,7 +79,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
                 {isCurrent && (
                   <Button
                     size="sm"
-                    className="mt-2 bg-amber-500 hover:bg-amber-600 text-white"
+                    className="mt-2 bg-amber-700 hover:bg-amber-800 text-white"
                     onClick={() => onComplete(index)}
                   >
                     Done, next step

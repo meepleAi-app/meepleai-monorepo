@@ -181,7 +181,7 @@ export function SecretsPanel() {
           <Button
             onClick={handleSave}
             disabled={isSaving}
-            className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+            className="w-full bg-amber-700 hover:bg-amber-800 text-white"
           >
             {isSaving ? (
               <Loader2 className="h-4 w-4 animate-spin mr-2" />

@@ -230,7 +230,7 @@ export function LiveTopBar({
             onClick={startPending ? undefined : onStart}
             aria-disabled={startPending ? 'true' : undefined}
             className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white
-              hover:bg-emerald-600 focus-visible:outline-none focus-visible:ring-2
+              hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2
               focus-visible:ring-emerald-400
               aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           >

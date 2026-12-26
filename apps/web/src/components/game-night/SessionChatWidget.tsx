@@ -133,7 +133,7 @@ export function SessionChatWidget({
                 className={cn(
                   'text-sm rounded-lg px-3 py-2 max-w-[85%]',
                   msg.role === 'user'
-                    ? 'ml-auto bg-amber-600 text-white'
+                    ? 'ml-auto bg-amber-700 text-white'
                     : 'mr-auto bg-muted text-foreground'
                 )}
                 data-testid={`chat-message-${msg.role}`}
@@ -172,7 +172,7 @@ export function SessionChatWidget({
               disabled={isStreaming || !input.trim()}
               className={cn(
                 'h-9 w-9 flex-shrink-0',
-                'bg-amber-600 hover:bg-amber-700 text-white',
+                'bg-amber-700 hover:bg-amber-800 text-white',
                 'active:scale-95 transition-all'
               )}
               data-testid="chat-send"

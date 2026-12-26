@@ -70,7 +70,7 @@ export function SessionSnapshotPanel({
         <button
           type="button"
           onClick={() => setDialogOpen(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-600"
+          className="flex items-center gap-1.5 rounded-xl bg-amber-700 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-800"
         >
           + Nuovo Snapshot
         </button>

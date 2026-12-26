@@ -264,7 +264,7 @@ export function PdfProcessingStatus({
             <Button
               size="sm"
               onClick={onContinue}
-              className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+              className="w-full bg-amber-700 hover:bg-amber-800 text-white"
             >
               {t('pdfIndexing.continueToAgent')}
               <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
@@ -278,7 +278,7 @@ export function PdfProcessingStatus({
         <Button
           size="sm"
           onClick={onContinue}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="w-full bg-emerald-700 hover:bg-emerald-800 text-white"
         >
           {t('pdfIndexing.continueToAgent')}
           <ArrowRight className="ml-1.5 h-3.5 w-3.5" />

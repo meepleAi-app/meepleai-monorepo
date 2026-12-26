@@ -21,8 +21,11 @@ internal sealed class WhiteboardState : Entity<Guid>
     /// <summary>Opaque JSON representing structured layer (token positions, grid config). Max 100 KB.</summary>
     public string StructuredJson { get; private set; } = "{}";
 
-    /// <summary>ID of the user who last modified the whiteboard.</summary>
-    public Guid LastModifiedBy { get; private set; }
+    /// <summary>
+    /// ID of the user who last modified the whiteboard. A new whiteboard and every change set it; <c>null</c> comes
+    /// only from <see cref="Restore"/>, when that user's account is gone (#5515).
+    /// </summary>
+    public Guid? LastModifiedBy { get; private set; }
 
     public DateTime LastModifiedAt { get; private set; }
     public DateTime CreatedAt { get; private set; }
@@ -52,7 +55,7 @@ internal sealed class WhiteboardState : Entity<Guid>
         Guid sessionId,
         IEnumerable<WhiteboardStroke> strokes,
         string structuredJson,
-        Guid lastModifiedBy,
+        Guid? lastModifiedBy,
         DateTime lastModifiedAt,
         DateTime createdAt)
     {

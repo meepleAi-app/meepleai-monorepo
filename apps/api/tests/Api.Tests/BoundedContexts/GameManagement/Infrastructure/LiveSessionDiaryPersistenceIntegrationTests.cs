@@ -66,6 +66,20 @@ public sealed class LiveSessionDiaryPersistenceIntegrationTests : IAsyncLifetime
             EmailVerified = true,
             CreatedAt = DateTime.UtcNow,
         });
+        // #5515: live_session_diary_entries.author_id has a key to users (SET NULL): the authors are users too.
+        foreach (var authorId in new[] { AuthorId1, AuthorId2 })
+        {
+            _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = authorId,
+                Email = $"diary-author-{authorId:N}@test.local",
+                DisplayName = "Diary Author",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
+        }
+
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();
 

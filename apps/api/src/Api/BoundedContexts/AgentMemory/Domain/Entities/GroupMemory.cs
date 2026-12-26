@@ -10,7 +10,12 @@ namespace Api.BoundedContexts.AgentMemory.Domain.Entities;
 internal sealed class GroupMemory : AggregateRoot<Guid>
 {
     public string Name { get; private set; } = string.Empty;
-    public Guid CreatorId { get; private set; }
+
+    /// <summary>
+    /// Who created the group. <see cref="Create"/> always wants one; <c>null</c> comes only from <see cref="Restore"/>,
+    /// when the creator's account is gone (#5515): the group stays with its members.
+    /// </summary>
+    public Guid? CreatorId { get; private set; }
 
     private readonly List<GroupMember> _members = new();
     public IReadOnlyList<GroupMember> Members => _members.AsReadOnly();
@@ -48,6 +53,26 @@ internal sealed class GroupMemory : AggregateRoot<Guid>
         };
     }
 
+    /// <summary>
+    /// Rebuilds a group read from persistence, with the values it was saved with: no new id, no new date, no event.
+    /// <paramref name="creatorId"/> is <c>null</c> when the creator's account is gone (#5515). Members, preferences,
+    /// stats and processed sessions are restored by the caller.
+    /// </summary>
+    internal static GroupMemory Restore(
+        Guid id,
+        Guid? creatorId,
+        string name,
+        DateTime createdAt,
+        Guid? lastProcessedEventId) =>
+        new()
+        {
+            Id = id,
+            CreatorId = creatorId,
+            Name = name,
+            CreatedAt = createdAt,
+            LastProcessedEventId = lastProcessedEventId,
+        };
+
     public void AddMember(Guid userId)
     {
         if (userId == Guid.Empty)
@@ -76,11 +101,13 @@ internal sealed class GroupMemory : AggregateRoot<Guid>
     /// Returns true when <paramref name="userId"/> is the group creator or a
     /// registered member. Used to authorize read/mutate access to the group
     /// (#2655 IDOR guard). The creator is normally also added as a member, but
-    /// the explicit CreatorId check keeps this robust for legacy rows.
+    /// the explicit CreatorId check keeps this robust for legacy rows. A group whose creator is gone (#5515,
+    /// <see cref="CreatorId"/> <c>null</c>) belongs to its registered members only: nobody gets in through the
+    /// missing creator.
     /// </summary>
     public bool IsMemberOrCreator(Guid userId) =>
         userId != Guid.Empty
-        && (CreatorId == userId || _members.Any(m => m.UserId == userId));
+        && ((CreatorId is { } creator && creator == userId) || _members.Any(m => m.UserId == userId));
 
     /// <remarks>
     /// #5386: a complexity outside the enum is refused here too, not only by the route's validator. The handler parses

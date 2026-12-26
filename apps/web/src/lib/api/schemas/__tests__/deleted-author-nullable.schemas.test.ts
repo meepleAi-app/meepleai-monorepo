@@ -4,7 +4,7 @@ import { RecalcJobStatusDtoSchema } from '../admin-mechanic-extractor-validation
 import { RuleSpecCommentSchema } from '../chat.schemas';
 import { ConfigurationHistoryDtoSchema } from '../config.schemas';
 import { GameNightPhotoDtoSchema } from '../game-nights.schemas';
-import { LiveSessionDtoSchema } from '../live-sessions.schemas';
+import { LiveSessionDiaryEntryDtoSchema, LiveSessionDtoSchema } from '../live-sessions.schemas';
 import {
   PlayRecordDtoSchema,
   PlayRecordPhotoSchema,
@@ -30,6 +30,8 @@ describe.each([
   ['GameNightPhotoDto.uploadedByUserId', GameNightPhotoDtoSchema.shape.uploadedByUserId],
   ['PlayRecordPhoto.uploadedByUserId', PlayRecordPhotoSchema.shape.uploadedByUserId],
   ['PlayRecordVersion.createdByUserId', PlayRecordVersionSchema.shape.createdByUserId],
+  // #5515 2/3: the live session's diary entries stay with the other players.
+  ['LiveSessionDiaryEntryDto.authorId', LiveSessionDiaryEntryDtoSchema.shape.authorId],
 ])('%s (#5369)', (_name, field) => {
   it('accepts null: the author deleted the account', () => {
     expect(field.safeParse(null).success).toBe(true);

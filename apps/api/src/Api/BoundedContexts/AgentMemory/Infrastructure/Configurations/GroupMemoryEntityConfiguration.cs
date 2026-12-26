@@ -1,4 +1,5 @@
 using Api.BoundedContexts.AgentMemory.Infrastructure.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -27,8 +28,7 @@ internal sealed class GroupMemoryEntityConfiguration : IEntityTypeConfiguration<
             .IsRequired();
 
         builder.Property(e => e.CreatorId)
-            .HasColumnName("creator_id")
-            .IsRequired();
+            .HasColumnName("creator_id");
 
         builder.Property(e => e.CreatedAt)
             .HasColumnName("created_at")
@@ -64,5 +64,11 @@ internal sealed class GroupMemoryEntityConfiguration : IEntityTypeConfiguration<
 
         builder.HasIndex(e => e.CreatorId)
             .HasDatabaseName("ix_group_memories_creator_id");
+
+        // #5515: SET NULL — chi ha creato il gruppo; il gruppo, con le sue statistiche e le preferenze, resta ai membri.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

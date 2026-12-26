@@ -264,7 +264,7 @@ internal static class LiveGameSessionMapper
         // #2570 SP3 T2: diary entries — restored in CreatedAt order (oldest first).
         var diaryEntries = entity.DiaryEntries
             .OrderBy(d => d.CreatedAt)
-            .Select(d => new DiaryEntry(d.Id, d.AuthorId, d.CreatedAt, d.Text))
+            .Select(d => DiaryEntry.Restore(d.Id, d.AuthorId, d.CreatedAt, d.Text))
             .ToList();
 
         return LiveGameSession.Reconstitute(

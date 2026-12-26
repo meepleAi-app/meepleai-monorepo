@@ -16,7 +16,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SessionEvent } from '../sse-events';
-import { composeSessionLiveState } from '../compose-session-live-state';
+import {
+  composeSessionLiveState,
+  DELETED_AUTHOR_LABEL,
+  UNKNOWN_AUTHOR_LABEL,
+} from '../compose-session-live-state';
 import type { InitialSessionData } from '../compose-session-live-state';
 import { parseSseEvent } from '../parse-sse-event';
 
@@ -612,7 +616,9 @@ describe('composeSessionLiveState — session:diary', () => {
     expect(state.actionLog[0].authorName).toBe('Charlie');
   });
 
-  it('falls back to the raw authorId when the author is not in the roster (guest/system)', () => {
+  // The user's decision of 2026-12-26: «Sconosciuto», the label the live session uses for a nameless player,
+  // in place of the raw id it used to show.
+  it('shows «Sconosciuto» when the author is not in the roster (guest/system)', () => {
     const event: Extract<SessionEvent, { type: 'session:diary' }> = {
       type: 'session:diary',
       sessionId: 'sess-1',
@@ -622,7 +628,69 @@ describe('composeSessionLiveState — session:diary', () => {
       timestamp: TS,
     };
     const state = composeSessionLiveState(BASE_SESSION, [event]);
-    expect(state.actionLog[0].authorName).toBe('guest-or-system-xyz');
+    expect(state.actionLog[0].authorName).toBe('Sconosciuto');
+    expect(state.actionLog[0].authorName).toBe(UNKNOWN_AUTHOR_LABEL);
+  });
+
+  it('shows «Sconosciuto» for a seat with no name, not a blank author', () => {
+    const session: InitialSessionData = {
+      ...BASE_SESSION,
+      players: [{ id: 'p-blank', userId: 'u-blank', displayName: '', role: 'Player' }],
+    };
+    const event: Extract<SessionEvent, { type: 'session:diary' }> = {
+      type: 'session:diary',
+      sessionId: 'sess-1',
+      entryId: 'note-b',
+      authorId: 'u-blank',
+      content: 'Blank note',
+      timestamp: TS,
+    };
+    expect(composeSessionLiveState(session, [event]).actionLog[0].authorName).toBe('Sconosciuto');
+  });
+
+  // #5515, the user's decision of 2026-12-26: the author of an entry read from GET /diary can have deleted the
+  // account, and the entry says so.
+  it('shows «Account eliminato» for an entry whose author deleted the account — not a guest seat', () => {
+    const session: InitialSessionData = {
+      ...BASE_SESSION,
+      players: [
+        { id: 'p-guest', userId: null, displayName: 'Ospite', role: 'Player' },
+        { id: 'p-charlie', userId: 'u-charlie', displayName: 'Charlie', role: 'Player' },
+      ],
+    };
+    const event: Extract<SessionEvent, { type: 'session:diary' }> = {
+      type: 'session:diary',
+      sessionId: 'sess-1',
+      entryId: 'note-gone',
+      authorId: null,
+      content: 'Nota di chi se ne è andato',
+      timestamp: TS,
+    };
+    const [entry] = composeSessionLiveState(session, [event]).actionLog;
+    // A guest seat has userId null too: matching on it would sign the entry «Ospite».
+    expect(entry.authorName).toBe('Account eliminato');
+    expect(entry.authorName).toBe(DELETED_AUTHOR_LABEL);
+    expect(entry.authorId).toBeNull();
+    expect(entry.content).toBe('Nota di chi se ne è andato');
+  });
+
+  // #5640: the notes panel compares the author's account id with the viewer's, so the entry keeps it.
+  it('keeps the account id of the author on the entry, next to the resolved name', () => {
+    const session: InitialSessionData = {
+      ...BASE_SESSION,
+      players: [{ id: 'p-charlie', userId: 'u-charlie', displayName: 'Charlie', role: 'Player' }],
+    };
+    const event: Extract<SessionEvent, { type: 'session:diary' }> = {
+      type: 'session:diary',
+      sessionId: 'sess-1',
+      entryId: 'note-c',
+      authorId: 'u-charlie',
+      content: 'Charlie note',
+      timestamp: TS,
+    };
+    const [entry] = composeSessionLiveState(session, [event]).actionLog;
+    expect(entry.authorName).toBe('Charlie');
+    expect(entry.authorId).toBe('u-charlie');
   });
 
   it('diary event does NOT affect players array (Notes/diary separation — FE side)', () => {

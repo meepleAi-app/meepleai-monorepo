@@ -49,6 +49,17 @@ describe('mergeHydratedDiary (#2575)', () => {
     });
   });
 
+  // #5515: the author of a hydrated entry can have deleted the account; the entry is not dropped.
+  it('keeps a hydrated entry whose author deleted the account, with authorId null', () => {
+    const gone: LiveSessionDiaryEntryDto = {
+      ...diary('d-gone', '2026-01-01T10:00:00Z'),
+      authorId: null,
+    };
+    const merged = mergeHydratedDiary([gone], [], SESSION_ID);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ type: 'session:diary', entryId: 'd-gone', authorId: null });
+  });
+
   it('sorts the merged stream chronologically so a hydrated diary lands between earlier/later SSE events', () => {
     // Hydrated diary at 10:01; SSE score at 10:00 and 10:02. Naive prepend would put the diary
     // first; the timestamp sort must interleave it correctly.

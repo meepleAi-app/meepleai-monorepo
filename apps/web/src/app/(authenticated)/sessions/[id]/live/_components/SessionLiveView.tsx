@@ -1157,7 +1157,8 @@ export function SessionLiveView(): ReactElement {
       .filter(e => e.type === 'event')
       .map(e => ({
         id: e.id,
-        authorId: e.authorName,
+        // #5640: the account id of the author, not its display name; null when the account is gone (#5515).
+        authorId: e.authorId ?? null,
         authorName: e.authorName,
         content: e.content,
         timestamp: e.timestamp,
@@ -1249,7 +1250,7 @@ export function SessionLiveView(): ReactElement {
           <LiveSessionNotes
             notes={noteEntries}
             viewerRole={activeSession.viewerRole}
-            viewerId={activeSession.viewerId}
+            viewerUserId={currentUser?.id ?? ''}
             onAddNote={handleAddNote}
             labels={notesLabels}
           />
@@ -1464,7 +1465,7 @@ export function SessionLiveView(): ReactElement {
         <LiveSessionNotes
           notes={noteEntries}
           viewerRole={activeSession.viewerRole}
-          viewerId={activeSession.viewerId}
+          viewerUserId={currentUser?.id ?? ''}
           onAddNote={handleAddNote}
           labels={notesLabels}
         />

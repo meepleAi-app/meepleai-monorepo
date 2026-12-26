@@ -667,7 +667,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
-                    b.Property<Guid>("CreatorId")
+                    b.Property<Guid?>("CreatorId")
                         .HasColumnType("uuid")
                         .HasColumnName("creator_id");
 
@@ -6507,7 +6507,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("AuthorId")
+                    b.Property<Guid?>("AuthorId")
                         .HasColumnType("uuid")
                         .HasColumnName("author_id");
 
@@ -6526,6 +6526,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
 
                     b.HasIndex("LiveGameSessionId")
                         .HasDatabaseName("ix_live_session_diary_entries_session_id");
@@ -7491,7 +7493,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_modified_at");
 
-                    b.Property<Guid>("LastModifiedBy")
+                    b.Property<Guid?>("LastModifiedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("last_modified_by");
 
@@ -7510,6 +7512,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("structured_json");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LastModifiedBy");
 
                     b.HasIndex("SessionId")
                         .IsUnique()
@@ -16947,6 +16951,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.BoundedContexts.AgentMemory.Infrastructure.Entities.GroupMemoryEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.BoundedContexts.Authentication.Domain.Entities.TermsAcceptance", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
@@ -18002,6 +18014,11 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.LiveSessionDiaryEntryEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity", "LiveGameSession")
                         .WithMany("DiaryEntries")
                         .HasForeignKey("LiveGameSessionId")
@@ -18208,6 +18225,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("LiveGameSession");
+                });
+
+            modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.WhiteboardStateEntity", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("LastModifiedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameSessionEntity", b =>

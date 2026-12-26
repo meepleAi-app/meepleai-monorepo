@@ -1015,7 +1015,7 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
 
         _diaryEntries.Add(entry);
 
-        AddDomainEvent(new LiveSessionDiaryEntryAddedEvent(Id, entry.Id, entry.AuthorId, entry.Text, entry.CreatedAt));
+        AddDomainEvent(new LiveSessionDiaryEntryAddedEvent(Id, entry.Id, authorId, entry.Text, entry.CreatedAt));
     }
 
     // === State & Notes ===

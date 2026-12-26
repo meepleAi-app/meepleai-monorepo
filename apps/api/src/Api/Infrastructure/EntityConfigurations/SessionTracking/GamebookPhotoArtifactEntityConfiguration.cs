@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -58,6 +59,21 @@ internal class GamebookPhotoArtifactEntityConfiguration : IEntityTypeConfigurati
         builder.HasIndex(e => e.ExpiresAt)
             .HasDatabaseName("ix_gamebook_photo_artifacts_expires_at_active")
             .HasFilter("status <> 99");
+
+        // #5515, gruppo I: CASCADE — la foto è di una campagna: se ne va con lei, e la campagna con l'account del
+        // proprietario. Il file su storage (s3_key) la cascata non lo vede: lo cancella, dopo il commit, la cancellazione
+        // dell'account (DeleteDepartingUserGamebookPhotoFilesCommand).
+        builder.HasOne<GamebookCampaignSession>()
+            .WithMany()
+            .HasForeignKey(e => e.CampaignId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515, gruppo I: CASCADE — la foto è la pagina di un libro: se ne va con lui. Un libro personale se ne va con
+        // l'account del proprietario, anche dalle campagne degli altri; il file, come sopra.
+        builder.HasOne<GameBook>()
+            .WithMany()
+            .HasForeignKey(e => e.GameBookId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private static IReadOnlyList<GamebookSegment> DeserializeSegments(string json)

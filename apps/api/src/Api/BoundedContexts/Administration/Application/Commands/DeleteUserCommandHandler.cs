@@ -2,6 +2,7 @@ using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
@@ -80,6 +81,11 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
         // #5515: i suoi token Slack, letti adesso perché la riga dell'utente porta via i collegamenti. La revoca aspetta il
         // commit della transazione [AtomicAudit], e non parte se la cancellazione fallisce.
         await _mediator.Send(new RevokeDepartingUserSlackTokensCommand(userId), cancellationToken).ConfigureAwait(false);
+
+        // #5515: i file su storage delle foto dei suoi gamebook, lette adesso perché la riga dell'utente porta via campagne
+        // e libri personali, e con loro le foto. I file si cancellano dopo il commit della transazione [AtomicAudit].
+        await _mediator.Send(new DeleteDepartingUserGamebookPhotoFilesCommand(userId), cancellationToken)
+            .ConfigureAwait(false);
 
         // #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando non salva:
         // le scrive il SaveChangesAsync qui sotto, con la cancellazione della riga. Per questo viene per ultimo.

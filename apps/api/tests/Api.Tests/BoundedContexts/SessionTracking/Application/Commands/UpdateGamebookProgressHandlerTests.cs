@@ -1,9 +1,11 @@
+using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.SessionTracking.Application.Commands;
@@ -73,15 +75,42 @@ public sealed class UpdateGamebookProgressHandlerTests
         }
     }
 
-    private static (FakeCampaignRepo campaigns, FakeProgressRepo progress, UpdateGamebookProgressHandler handler, GamebookCampaignSession session) BuildSut()
+    private static (FakeCampaignRepo campaigns, FakeProgressRepo progress, UpdateGamebookProgressHandler handler, GamebookCampaignSession session) BuildSut(
+        Mock<IGameBookRepository>? books = null)
     {
         var campaigns = new FakeCampaignRepo();
         var progress = new FakeProgressRepo();
-        var handler = new UpdateGamebookProgressHandler(campaigns, progress);
+        var handler = new UpdateGamebookProgressHandler(campaigns, progress, (books ?? EveryBookExists()).Object);
         var userId = Guid.NewGuid();
         var session = GamebookCampaignSession.Create(GameRef.Shared(Guid.NewGuid()), userId, "Test Campaign");
         campaigns.Store.Add(session);
         return (campaigns, progress, handler, session);
+    }
+
+    private static Mock<IGameBookRepository> EveryBookExists()
+    {
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        return books;
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheBookDoesNotExist_ThrowsNotFound_AndSavesNothing()
+    {
+        // #5515, gruppo I: il progresso ha una chiave verso game_books. Un libro inventato dal client farebbe fallire
+        // il salvataggio con 23503 (500): va rifiutato prima, con un 404.
+        var bookId = Guid.NewGuid();
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(bookId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (campaigns, progress, handler, session) = BuildSut(books);
+
+        var act = async () => await handler.Handle(
+            new UpdateGamebookProgressCommand(session.Id, session.OwnerUserId, bookId, 10), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Contain(bookId.ToString());
+        progress.Store.Should().BeEmpty("no progress row is staged for a book that does not exist");
+        campaigns.SaveChangesCount.Should().Be(0);
+        books.Verify(b => b.ExistsAsync(bookId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

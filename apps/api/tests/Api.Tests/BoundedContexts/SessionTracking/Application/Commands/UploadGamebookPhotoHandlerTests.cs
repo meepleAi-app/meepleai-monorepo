@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
@@ -6,6 +7,7 @@ using Api.BoundedContexts.SessionTracking.Infrastructure.Services;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.SessionTracking.Application.Commands;
@@ -65,13 +67,21 @@ public sealed class UploadGamebookPhotoHandlerTests
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static (UploadGamebookPhotoCommandHandler handler, FakeCampaignRepo campaignRepo, FakeArtifactRepo artifactRepo, FakeStorage storage)
-        BuildSut()
+        BuildSut(Mock<IGameBookRepository>? books = null)
     {
         var campaignRepo = new FakeCampaignRepo();
         var artifactRepo = new FakeArtifactRepo();
         var storage = new FakeStorage();
-        var handler = new UploadGamebookPhotoCommandHandler(campaignRepo, artifactRepo, storage);
+        var handler = new UploadGamebookPhotoCommandHandler(
+            campaignRepo, artifactRepo, storage, (books ?? EveryBookExists()).Object);
         return (handler, campaignRepo, artifactRepo, storage);
+    }
+
+    private static Mock<IGameBookRepository> EveryBookExists()
+    {
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        return books;
     }
 
     private static GamebookCampaignSession BuildCampaign(Guid ownerId) =>
@@ -109,6 +119,29 @@ public sealed class UploadGamebookPhotoHandlerTests
         dto.CampaignId.Should().Be(campaign.Id);
         dto.Status.Should().Be("Uploaded");
         dto.Segments.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheBookDoesNotExist_ThrowsNotFound_BeforeUploadingTheFile()
+    {
+        // #5515, gruppo I: la foto ha una chiave verso game_books. Un libro inventato dal client farebbe fallire il
+        // salvataggio con 23503 (500), dopo il caricamento: il file resterebbe su storage senza una riga.
+        var bookId = Guid.NewGuid();
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(bookId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var (handler, campaignRepo, artifactRepo, storage) = BuildSut(books);
+        var ownerId = Guid.NewGuid();
+        var campaign = BuildCampaign(ownerId);
+        campaignRepo.Store.Add(campaign);
+
+        Func<Task> act = () => handler.Handle(
+            new UploadGamebookPhotoCommand(campaign.Id, bookId, ownerId, new MemoryStream(new byte[] { 0xFF, 0xD8 }), "image/jpeg"),
+            CancellationToken.None);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Contain(bookId.ToString());
+        storage.Uploads.Should().BeEmpty("the file is not uploaded for a book that does not exist");
+        artifactRepo.Store.Should().BeEmpty();
+        books.Verify(b => b.ExistsAsync(bookId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

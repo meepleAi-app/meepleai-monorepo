@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
@@ -73,9 +74,9 @@ internal sealed class DeleteOwnAccountCommandHandler
         await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(command.UserId), cancellationToken)
             .ConfigureAwait(false);
 
-        // 5-7. #5515: in una transazione, perché la revoca dei token Slack aspetti il commit della cancellazione. Fino a
-        //      qui ogni passo ha fatto commit da solo; questi tre si salvano insieme alla fine (ExecuteInTransactionAsync
-        //      chiama SaveChanges e fa commit).
+        // 5-8. #5515: in una transazione, perché la revoca dei token Slack e la cancellazione dei file delle foto dei
+        //      gamebook aspettino il commit della cancellazione. Fino a qui ogni passo ha fatto commit da solo; questi
+        //      quattro si salvano insieme alla fine (ExecuteInTransactionAsync chiama SaveChanges e fa commit).
         await _unitOfWork.ExecuteInTransactionAsync(
             async ct =>
             {
@@ -83,13 +84,18 @@ internal sealed class DeleteOwnAccountCommandHandler
                 //    collegamenti; la revoca parte dopo il commit, e non parte se la cancellazione fallisce.
                 await _mediator.Send(new RevokeDepartingUserSlackTokensCommand(command.UserId), ct).ConfigureAwait(false);
 
-                // 6. #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando
+                // 6. #5515: le chiavi su storage delle foto dei suoi gamebook si leggono adesso, perché la riga dell'utente
+                //    porta via campagne e libri personali, e con loro le foto; i file si cancellano dopo il commit.
+                await _mediator.Send(new DeleteDepartingUserGamebookPhotoFilesCommand(command.UserId), ct)
+                    .ConfigureAwait(false);
+
+                // 7. #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando
                 //    non salva: le scrive il salvataggio della transazione, con la cancellazione della riga. Per questo
                 //    viene per ultimo.
                 await _mediator.Send(new ReleaseDepartingReviewerReviewsCommand(command.UserId), ct)
                     .ConfigureAwait(false);
 
-                // 7. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+                // 8. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
                 //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other
                 //    users keep (the games they played, the comments on the rules) stays with the author set to null, and
                 //    so does the trail of the admin tools (prompts, configuration, catalog jobs).

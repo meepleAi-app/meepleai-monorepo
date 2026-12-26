@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.BoundedContexts.SessionTracking.Application.Services;
@@ -282,7 +283,8 @@ public sealed class TranslateGamebookSegmentQueryHandlerTests
         ILlmService? llm = null,
         ICampaignOwnershipGuard? ownershipGuard = null,
         IHybridCacheService? cache = null,
-        ITierEnforcementService? tierService = null) =>
+        ITierEnforcementService? tierService = null,
+        IGameBookRepository? books = null) =>
         new(
             campaignRepo,
             artifactRepo,
@@ -293,9 +295,63 @@ public sealed class TranslateGamebookSegmentQueryHandlerTests
             ownershipGuard ?? new AlwaysOwnedGuard(),
             cache ?? new FakeHybridCache(),
             NullLogger<TranslateGamebookSegmentQueryHandler>.Instance,
-            tierService ?? new Mock<ITierEnforcementService>().Object);
+            tierService ?? new Mock<ITierEnforcementService>().Object,
+            books ?? EveryBookExists().Object);
+
+    private static Mock<IGameBookRepository> EveryBookExists()
+    {
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        return books;
+    }
 
     // ── Tests ─────────────────────────────────────────────────────────────────
+
+    // #5515, gruppo I: la traduzione avanza il progresso del libro, che ha una chiave verso game_books. Un libro
+    // inventato dal client farebbe fallire il salvataggio con 23503 a traduzione già pagata e già mandata: va rifiutato
+    // prima della chiamata al modello, e prima del primo chunk (l'endpoint risponde allora 404).
+    [Fact]
+    public async Task Handle_WhenTheBookDoesNotExist_ThrowsNotFound_BeforeCallingTheModel()
+    {
+        var campaignRepo = new FakeCampaignRepo();
+        var artifactRepo = new FakeArtifactRepo();
+        var paragraphRepo = new FakeParagraphRepo();
+        var progressRepo = new FakeProgressRepo();
+        var ownerId = Guid.NewGuid();
+        var campaign = GamebookCampaignSession.Create(GameRef.Shared(Guid.NewGuid()), ownerId, "Book Campaign");
+        campaignRepo.Store.Add(campaign);
+        var photoBookId = Guid.NewGuid();
+        var artifact = GamebookPhotoArtifact.Create(campaign.Id, photoBookId, $"gamebook-photos/{campaign.Id}/photo-book");
+        artifact.RecordSegments(
+            new[] { GamebookSegment.Create(47, "The Hive awakens.", null) }, "The Hive awakens.");
+        artifactRepo.Store.Add(artifact);
+
+        var inventedBookId = Guid.NewGuid();
+        var books = new Mock<IGameBookRepository>(MockBehavior.Strict);
+        books.Setup(b => b.ExistsAsync(inventedBookId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var llm = new Mock<ILlmService>(MockBehavior.Strict);
+        var handler = BuildHandler(
+            campaignRepo, artifactRepo, paragraphRepo, new FakeGlossaryRepo(), progressRepo,
+            llm: llm.Object, books: books.Object);
+        var query = new TranslateGamebookSegmentQuery(campaign.Id, artifact.Id, 47, ownerId, inventedBookId);
+
+        var chunks = new List<TranslateChunk>();
+        var act = async () =>
+        {
+            await foreach (var chunk in handler.Handle(query, CancellationToken.None))
+            {
+                chunks.Add(chunk);
+            }
+        };
+
+        (await act.Should().ThrowAsync<Api.Middleware.Exceptions.NotFoundException>())
+            .Which.Message.Should().Contain(inventedBookId.ToString());
+        chunks.Should().BeEmpty("nothing is sent before the refusal, so the endpoint can still answer 404");
+        llm.VerifyNoOtherCalls();
+        paragraphRepo.Store.Should().BeEmpty();
+        progressRepo.Store.Should().BeEmpty();
+        books.Verify(b => b.ExistsAsync(inventedBookId, It.IsAny<CancellationToken>()), Times.Once);
+    }
 
     // #2750 (C14): a successful paragraph translation counts toward the monthly quota;
     // a failed one does not.

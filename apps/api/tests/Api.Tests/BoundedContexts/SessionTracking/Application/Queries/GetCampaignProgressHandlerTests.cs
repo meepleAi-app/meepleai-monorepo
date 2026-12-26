@@ -75,6 +75,8 @@ public sealed class GetCampaignProgressHandlerTests
             return Task.FromResult<IReadOnlyList<GameBook>>(
                 Store.Where(b => set.Contains(b.Id)).ToList());
         }
+
+        public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => Task.FromResult(Store.Any(b => b.Id == id));
     }
 
     private static (FakeCampaignRepo c, FakeProgressRepo p, FakeGameBookRepo b, GetCampaignProgressHandler h, GamebookCampaignSession session) BuildSut()

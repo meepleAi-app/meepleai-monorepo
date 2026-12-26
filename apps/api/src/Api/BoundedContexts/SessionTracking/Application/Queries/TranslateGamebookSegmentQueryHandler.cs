@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Application.Services;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
@@ -36,6 +37,7 @@ internal sealed class TranslateGamebookSegmentQueryHandler
     private readonly IHybridCacheService _cache;
     private readonly ILogger<TranslateGamebookSegmentQueryHandler> _logger;
     private readonly ITierEnforcementService _tierService;
+    private readonly IGameBookRepository _books;
 
     public TranslateGamebookSegmentQueryHandler(
         IGamebookCampaignSessionRepository campaigns,
@@ -47,7 +49,8 @@ internal sealed class TranslateGamebookSegmentQueryHandler
         ICampaignOwnershipGuard ownershipGuard,
         IHybridCacheService cache,
         ILogger<TranslateGamebookSegmentQueryHandler> logger,
-        ITierEnforcementService tierService)
+        ITierEnforcementService tierService,
+        IGameBookRepository books)
     {
         ArgumentNullException.ThrowIfNull(campaigns);
         ArgumentNullException.ThrowIfNull(photos);
@@ -59,6 +62,7 @@ internal sealed class TranslateGamebookSegmentQueryHandler
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(tierService);
+        ArgumentNullException.ThrowIfNull(books);
         _campaigns = campaigns;
         _photos = photos;
         _paragraphs = paragraphs;
@@ -69,6 +73,7 @@ internal sealed class TranslateGamebookSegmentQueryHandler
         _cache = cache;
         _logger = logger;
         _tierService = tierService;
+        _books = books;
     }
 
     public async IAsyncEnumerable<TranslateChunk> Handle(
@@ -99,6 +104,12 @@ internal sealed class TranslateGamebookSegmentQueryHandler
 
             var campaign = await _campaigns.GetByIdAsync(query.CampaignId, cancellationToken).ConfigureAwait(false)
                 ?? throw new NotFoundException($"Campaign {query.CampaignId} not found");
+
+            // #5515, gruppo I: il libro arriva dal client, e il progresso che la traduzione avanza ha una chiave verso
+            // game_books. Prima della chiamata al modello: dopo, un id che non è un libro farebbe fallire il salvataggio
+            // con 23503, a traduzione già pagata e già mandata. Qui, prima del primo chunk, l'endpoint risponde 404.
+            if (!await _books.ExistsAsync(query.GameBookId, cancellationToken).ConfigureAwait(false))
+                throw new NotFoundException("GameBook", query.GameBookId.ToString());
 
             // #1559 DEC-13: cache-first lookup with repo fallback (graceful degrade).
             // Cache is populated by SegmentGamebookPhotoCommandHandler immediately after OCR; on

@@ -36,10 +36,10 @@ public class DeleteGamebookCampaignHandler : IRequestHandler<DeleteGamebookCampa
         if (session.OwnerUserId != cmd.CallerUserId)
             throw new ForbiddenException("Only owner can delete campaign");
 
-        // Issue #1394: SessionBookProgress rows have no FK cascade to the campaign,
-        // so we must explicitly purge orphans before the unit-of-work flush. The
-        // shared DbContext means SaveChangesAsync persists both the soft-delete
-        // and the orphan removal atomically.
+        // Issue #1394: the campaign is only soft-deleted, so the CASCADE foreign key from
+        // SessionBookProgress to it (#5515) never fires here: we must explicitly purge the
+        // progress rows before the unit-of-work flush. The shared DbContext means
+        // SaveChangesAsync persists both the soft-delete and the removal atomically.
         await _progress.DeleteByCampaignAsync(session.Id, cancellationToken).ConfigureAwait(false);
 
         session.SoftDelete(cmd.CallerUserId);

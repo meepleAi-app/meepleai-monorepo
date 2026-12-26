@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
@@ -12,15 +13,18 @@ internal sealed class UploadGamebookPhotoCommandHandler : IRequestHandler<Upload
     private readonly IGamebookCampaignSessionRepository _campaigns;
     private readonly IGamebookPhotoArtifactRepository _photos;
     private readonly IGamebookPhotoStorage _storage;
+    private readonly IGameBookRepository _books;
 
     public UploadGamebookPhotoCommandHandler(
         IGamebookCampaignSessionRepository campaigns,
         IGamebookPhotoArtifactRepository photos,
-        IGamebookPhotoStorage storage)
+        IGamebookPhotoStorage storage,
+        IGameBookRepository books)
     {
         _campaigns = campaigns ?? throw new ArgumentNullException(nameof(campaigns));
         _photos = photos ?? throw new ArgumentNullException(nameof(photos));
         _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+        _books = books ?? throw new ArgumentNullException(nameof(books));
     }
 
     public async Task<GamebookPhotoArtifactDto> Handle(UploadGamebookPhotoCommand cmd, CancellationToken cancellationToken)
@@ -30,6 +34,11 @@ internal sealed class UploadGamebookPhotoCommandHandler : IRequestHandler<Upload
 
         if (campaign.OwnerUserId != cmd.CallerUserId)
             throw new ForbiddenException("Caller is not the campaign owner");
+
+        // #5515, gruppo I: il libro arriva dal client, e la foto ha una chiave verso game_books. Prima del caricamento:
+        // dopo, un id che non è un libro farebbe fallire il salvataggio con 23503 e lascerebbe il file su storage.
+        if (!await _books.ExistsAsync(cmd.GameBookId, cancellationToken).ConfigureAwait(false))
+            throw new NotFoundException("GameBook", cmd.GameBookId.ToString());
 
         // Pre-compute a photoId for use as the storage path component
         var photoId = Guid.NewGuid();

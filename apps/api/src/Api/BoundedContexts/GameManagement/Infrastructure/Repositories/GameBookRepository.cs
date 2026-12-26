@@ -71,4 +71,13 @@ internal class GameBookRepository : IGameBookRepository
             .ToListAsync(ct)
             .ConfigureAwait(false);
     }
+
+    public async Task<bool> ExistsAsync(Guid id, CancellationToken ct)
+    {
+        // #5515: the foreign key sees every row, the ones deleted logically too.
+        return await _db.GameBooks
+            .IgnoreQueryFilters()
+            .AnyAsync(b => b.Id == id, ct)
+            .ConfigureAwait(false);
+    }
 }

@@ -4,6 +4,7 @@ using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.Middleware.Exceptions;
@@ -88,6 +89,10 @@ public class DeleteOwnAccountCommandHandlerTests
             .Callback(() => order.Add("slack"))
             .ReturnsAsync(0);
         _mockMediator
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserGamebookPhotoFilesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("gamebook"))
+            .ReturnsAsync(0);
+        _mockMediator
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("pdfs"))
             .ReturnsAsync(new DepartingUserPdfs([], []));
@@ -128,7 +133,13 @@ public class DeleteOwnAccountCommandHandlerTests
             m => m.Send(
                 It.Is<RevokeDepartingUserSlackTokensCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("pdfs", "photos", "begin", "slack", "reviews", "user", "save", "commit");
+        // #5515, gruppo I: le chiavi delle foto dei gamebook si leggono nella stessa transazione, prima della riga che le
+        // porta via per cascata; IAfterCommitWork aspetta il suo commit per cancellare i file.
+        _mockMediator.Verify(
+            m => m.Send(
+                It.Is<DeleteDepartingUserGamebookPhotoFilesCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("pdfs", "photos", "begin", "slack", "gamebook", "reviews", "user", "save", "commit");
     }
 
     [Fact]

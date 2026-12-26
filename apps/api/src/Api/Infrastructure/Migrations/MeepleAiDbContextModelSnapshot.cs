@@ -2861,6 +2861,8 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_gamebook_photo_artifacts_expires_at_active")
                         .HasFilter("status <> 99");
 
+                    b.HasIndex("GameBookId");
+
                     b.ToTable("gamebook_photo_artifacts", "session_tracking");
                 });
 
@@ -2899,6 +2901,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("notes_json");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GameBookId");
 
                     b.HasIndex("CampaignSessionId", "GameBookId")
                         .IsUnique()
@@ -17334,6 +17338,36 @@ namespace Api.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UpdatedBy")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.GamebookPhotoArtifact", b =>
+                {
+                    b.HasOne("Api.BoundedContexts.SessionTracking.Domain.Entities.GamebookCampaignSession", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.BoundedContexts.GameManagement.Domain.Entities.GameBook", null)
+                        .WithMany()
+                        .HasForeignKey("GameBookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.SessionBookProgress", b =>
+                {
+                    b.HasOne("Api.BoundedContexts.SessionTracking.Domain.Entities.GamebookCampaignSession", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.BoundedContexts.GameManagement.Domain.Entities.GameBook", null)
+                        .WithMany()
+                        .HasForeignKey("GameBookId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.TranslatedParagraph", b =>

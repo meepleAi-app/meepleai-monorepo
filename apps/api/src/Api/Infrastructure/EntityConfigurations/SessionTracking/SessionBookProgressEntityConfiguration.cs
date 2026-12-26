@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -28,5 +29,20 @@ internal class SessionBookProgressEntityConfiguration : IEntityTypeConfiguration
         builder.HasIndex(e => new { e.CampaignSessionId, e.GameBookId })
                .IsUnique()
                .HasDatabaseName("ux_session_book_progress_campaign_book");
+
+        // #5515, gruppo I: CASCADE — il progresso è di una campagna: se ne va con lei. La campagna se ne va con
+        // l'account del proprietario (gamebook_campaign_sessions.owner_user_id è CASCADE); cancellata dall'utente, lo è
+        // solo logicamente, e i suoi progressi li toglie DeleteGamebookCampaignHandler.
+        builder.HasOne<GamebookCampaignSession>()
+            .WithMany()
+            .HasForeignKey(e => e.CampaignSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515, gruppo I: CASCADE — il progresso è su un libro: se ne va con lui. Un libro personale se ne va con
+        // l'account del proprietario (game_books.owner_user_id è CASCADE), anche dalle campagne degli altri.
+        builder.HasOne<GameBook>()
+            .WithMany()
+            .HasForeignKey(e => e.GameBookId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

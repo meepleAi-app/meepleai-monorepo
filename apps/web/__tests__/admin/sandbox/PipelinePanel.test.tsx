@@ -86,9 +86,9 @@ describe('PipelineOverview', () => {
     render(<PipelineOverview steps={makeCompletedSteps()} />);
 
     const uploadNode = screen.getByTestId('step-node-upload');
-    expect(uploadNode.className).toContain('bg-emerald-500');
+    expect(uploadNode.className).toContain('bg-emerald-700');
     const readyNode = screen.getByTestId('step-node-ready');
-    expect(readyNode.className).toContain('bg-emerald-500');
+    expect(readyNode.className).toContain('bg-emerald-700');
   });
 
   it('in_progress step shows amber with pulse', () => {
@@ -96,7 +96,7 @@ describe('PipelineOverview', () => {
     render(<PipelineOverview steps={steps} />);
 
     const extractionNode = screen.getByTestId('step-node-extraction');
-    expect(extractionNode.className).toContain('bg-amber-500');
+    expect(extractionNode.className).toContain('bg-amber-700');
     expect(extractionNode.className).toContain('animate-pulse');
   });
 

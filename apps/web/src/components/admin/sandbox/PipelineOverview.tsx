@@ -24,9 +24,9 @@ const STEP_CONFIG: Record<PipelineStep, { icon: LucideIcon; label: string }> = {
 const STEP_ORDER: PipelineStep[] = ['upload', 'extraction', 'chunking', 'embedding', 'ready'];
 
 const STATUS_CLASSES: Record<StepStatus, string> = {
-  completed: 'bg-emerald-700 text-white border-emerald-500',
-  in_progress: 'bg-amber-700 text-white border-amber-500 animate-pulse',
-  failed: 'bg-red-700 text-white border-red-500',
+  completed: 'bg-emerald-700 text-white border-emerald-700',
+  in_progress: 'bg-amber-700 text-white border-amber-700 animate-pulse',
+  failed: 'bg-red-700 text-white border-red-700',
   pending: 'bg-gray-100 text-gray-400 border-gray-300',
 };
 

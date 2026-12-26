@@ -644,16 +644,6 @@ export const COMPONENT_REGISTRY: ComponentEntry[] = [
     },
   },
   {
-    id: 'offline-banner',
-    name: 'OfflineBanner',
-    importPath: '@/components/ui/feedback/offline-banner',
-    category: 'Feedback',
-    areas: ['shared'],
-    tier: 'interactive',
-    description: 'Banner shown when the app detects network connectivity loss.',
-    tags: ['offline', 'banner', 'network'],
-  },
-  {
     id: 'offline-faq-badge',
     name: 'OfflineFaqBadge',
     importPath: '@/components/ui/feedback/offline-faq-badge',

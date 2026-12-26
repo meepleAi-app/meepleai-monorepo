@@ -5,7 +5,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-import { OfflineIndicator } from '../OfflineIndicator';
+import { EnglishIntl } from '@/test-utils/intl-wrapper';
+
 import { InstallPrompt } from '../InstallPrompt';
 import { UpdatePrompt } from '../UpdatePrompt';
 import { PWAProvider } from '../PWAProvider';
@@ -30,77 +31,7 @@ vi.mock('framer-motion', async () => {
   };
 });
 
-describe('OfflineIndicator', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('shows offline banner when not online', () => {
-    mockUsePWA.mockReturnValue({
-      isOnline: false,
-      syncState: { pendingCount: 0, status: 'idle' },
-      actions: { sync: vi.fn() },
-    });
-
-    render(<OfflineIndicator />);
-
-    expect(screen.getByText('You are offline')).toBeInTheDocument();
-  });
-
-  it('shows pending actions count when offline', () => {
-    mockUsePWA.mockReturnValue({
-      isOnline: false,
-      syncState: { pendingCount: 3, status: 'idle' },
-      actions: { sync: vi.fn() },
-    });
-
-    render(<OfflineIndicator />);
-
-    expect(screen.getByText('3 actions pending')).toBeInTheDocument();
-  });
-
-  it('shows syncing state', () => {
-    mockUsePWA.mockReturnValue({
-      isOnline: true,
-      syncState: { pendingCount: 2, status: 'syncing' },
-      actions: { sync: vi.fn() },
-    });
-
-    render(<OfflineIndicator />);
-
-    expect(screen.getByText('Syncing...')).toBeInTheDocument();
-  });
-
-  it('shows sync button when online with pending actions', async () => {
-    const syncFn = vi.fn().mockResolvedValue({});
-    mockUsePWA.mockReturnValue({
-      isOnline: true,
-      syncState: { pendingCount: 2, status: 'idle' },
-      actions: { sync: syncFn },
-    });
-
-    render(<OfflineIndicator />);
-
-    const syncButton = screen.getByText('Sync');
-    fireEvent.click(syncButton);
-
-    await waitFor(() => {
-      expect(syncFn).toHaveBeenCalled();
-    });
-  });
-
-  it('does not show banner when online and no pending', () => {
-    mockUsePWA.mockReturnValue({
-      isOnline: true,
-      syncState: { pendingCount: 0, status: 'idle' },
-      actions: { sync: vi.fn() },
-    });
-
-    render(<OfflineIndicator />);
-
-    expect(screen.queryByText('You are offline')).not.toBeInTheDocument();
-  });
-});
+// OfflineIndicator: its own file, OfflineIndicator.test.tsx (#5443).
 
 describe('InstallPrompt', () => {
   beforeEach(() => {
@@ -243,7 +174,8 @@ describe('PWAProvider', () => {
     render(
       <PWAProvider>
         <div data-testid="child">Child Content</div>
-      </PWAProvider>
+      </PWAProvider>,
+      { wrapper: EnglishIntl }
     );
 
     expect(screen.getByTestId('child')).toBeInTheDocument();
@@ -262,7 +194,8 @@ describe('PWAProvider', () => {
     render(
       <PWAProvider showOfflineIndicator={false}>
         <div>Content</div>
-      </PWAProvider>
+      </PWAProvider>,
+      { wrapper: EnglishIntl }
     );
 
     expect(screen.queryByText('You are offline')).not.toBeInTheDocument();
@@ -281,7 +214,8 @@ describe('PWAProvider', () => {
     render(
       <PWAProvider showInstallPrompt={false}>
         <div>Content</div>
-      </PWAProvider>
+      </PWAProvider>,
+      { wrapper: EnglishIntl }
     );
 
     // With showDelay, banner won't show immediately anyway

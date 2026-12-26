@@ -142,9 +142,9 @@ export const COMPOSITIONS: ComponentComposition[] = [
   {
     id: 'feedback-ui',
     name: 'Feedback UI',
-    description: 'Alert, Progress, Skeleton, OfflineBanner',
+    description: 'Alert, Progress, Skeleton',
     area: 'shared',
-    componentIds: ['alert', 'progress', 'skeleton', 'offline-banner'],
+    componentIds: ['alert', 'progress', 'skeleton'],
     render: () =>
       import('@/components/admin/ui-library/scenes/FeedbackUiScene') as Promise<{
         default: React.ComponentType;

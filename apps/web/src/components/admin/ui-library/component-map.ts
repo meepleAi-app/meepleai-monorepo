@@ -153,7 +153,6 @@ import { AlertDialog } from '@/components/ui/feedback/alert-dialog';
 import { ConfidenceBadge as FeedbackConfidenceBadge } from '@/components/ui/feedback/ConfidenceBadge';
 import { ConfirmDialog } from '@/components/ui/feedback/confirm-dialog';
 import { ImpersonationBanner } from '@/components/ui/feedback/impersonation-banner';
-import { OfflineBanner } from '@/components/ui/feedback/offline-banner';
 import { OfflineFaqBadge } from '@/components/ui/feedback/offline-faq-badge';
 import { Progress } from '@/components/ui/feedback/progress';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
@@ -290,7 +289,6 @@ export const COMPONENT_MAP: Record<string, AnyComponent> = {
   'feedback-confidence-badge': FeedbackConfidenceBadge,
   'confirm-dialog': ConfirmDialog,
   'impersonation-banner': ImpersonationBanner,
-  'offline-banner': OfflineBanner,
   'offline-faq-badge': OfflineFaqBadge,
   progress: Progress,
   skeleton: Skeleton,

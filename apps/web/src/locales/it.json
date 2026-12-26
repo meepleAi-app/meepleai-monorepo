@@ -5622,5 +5622,21 @@
         }
       }
     }
+  },
+  "pwa": {
+    "offlineIndicator": {
+      "offline": "Sei offline",
+      "willSync": "Le modifiche si sincronizzeranno al ritorno della connessione",
+      "pendingCount": "{count, plural, one {# azione in attesa} other {# azioni in attesa}}",
+      "syncing": "Sincronizzazione in corso…",
+      "remainingCount": "{count, plural, one {# azione rimasta} other {# azioni rimaste}}",
+      "failed": "Sincronizzazione non riuscita",
+      "failedDetail": "Alcune azioni non sono state sincronizzate",
+      "waiting": "Da sincronizzare",
+      "waitingCount": "{count, plural, one {# azione in attesa} other {# azioni in attesa}}",
+      "synced": "Sincronizzato",
+      "syncedDetail": "Tutte le modifiche sono salvate",
+      "sync": "Sincronizza"
+    }
   }
 }

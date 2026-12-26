@@ -13,7 +13,7 @@
  *   const { isOnline, connectionQuality, isReconnecting } = useNetworkStatus();
  *
  *   if (!isOnline) {
- *     return <OfflineBanner />;
+ *     return <p role="status">Sei offline</p>;
  *   }
  *
  *   return <Content />;

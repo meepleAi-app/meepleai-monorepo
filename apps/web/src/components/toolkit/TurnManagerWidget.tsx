@@ -162,7 +162,7 @@ export function TurnManagerWidget({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-5 w-5 opacity-50 hover:opacity-100"
+                className="h-5 w-5 text-current hover:bg-primary-foreground/10"
                 onClick={() => removePlayer(player.id)}
                 aria-label={`Remove ${player.name}`}
               >

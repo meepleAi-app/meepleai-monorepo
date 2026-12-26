@@ -52,7 +52,9 @@ export function Counter() {
     <div className="space-y-3" data-testid="counter">
       {/* Counter list */}
       {counters.length === 0 && (
-        <p className="py-4 text-center text-sm text-muted-foreground">Nessun contatore. Aggiungine uno!</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">
+          Nessun contatore. Aggiungine uno!
+        </p>
       )}
 
       {counters.map(counter => (
@@ -107,7 +109,7 @@ export function Counter() {
             size="sm"
             onClick={() => remove(counter.id)}
             aria-label={`Remove ${counter.label}`}
-            className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
+            className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive-text"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>

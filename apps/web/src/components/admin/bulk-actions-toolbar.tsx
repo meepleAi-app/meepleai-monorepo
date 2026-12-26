@@ -62,7 +62,12 @@ export function BulkActionsToolbar({
           Delete
         </Button>
 
-        <Button size="sm" variant="ghost" onClick={onClearSelection}>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onClearSelection}
+          className="text-current hover:bg-primary-foreground/10"
+        >
           Clear
         </Button>
       </div>

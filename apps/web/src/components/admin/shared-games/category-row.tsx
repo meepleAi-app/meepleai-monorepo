@@ -42,7 +42,9 @@ export function CategoryRow({ name, emoji, gameCount, color, onEdit, onDelete }:
             className="w-6 h-6 rounded-full border-2 border-border dark:border-zinc-600"
             style={{ backgroundColor: color }}
           />
-          <span className="text-xs font-mono text-muted-foreground dark:text-muted-foreground">{color}</span>
+          <span className="text-xs font-mono text-muted-foreground dark:text-muted-foreground">
+            {color}
+          </span>
         </div>
       </td>
 
@@ -57,7 +59,7 @@ export function CategoryRow({ name, emoji, gameCount, color, onEdit, onDelete }:
             variant="ghost"
             size="sm"
             onClick={onDelete}
-            className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+            className="h-8 w-8 p-0 text-destructive-text hover:bg-destructive/10"
           >
             <Trash2Icon className="h-4 w-4" />
             <span className="sr-only">Delete {name}</span>

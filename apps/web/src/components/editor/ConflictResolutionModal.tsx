@@ -164,7 +164,7 @@ export function ConflictResolutionModal({
             variant="outline"
             onClick={() => onResolve('remote')}
             disabled={isResolving}
-            className="border-green-300 text-green-700 hover:bg-green-50"
+            className="border-green-300 text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-green-950"
           >
             Usa Versione Remota
           </Button>
@@ -172,7 +172,7 @@ export function ConflictResolutionModal({
             variant="outline"
             onClick={() => onResolve('merge')}
             disabled={isResolving}
-            className="border-purple-300 text-purple-700 hover:bg-purple-50"
+            className="border-purple-300 text-purple-800 hover:bg-purple-50 dark:text-purple-300 dark:hover:bg-purple-950"
           >
             Unisci Versioni
           </Button>

@@ -847,7 +847,7 @@ export default function MechanicAnalysesPage() {
                     setLifecycleError(null);
                   }}
                   disabled={!canSuppress}
-                  className="border-rose-300 text-rose-700 hover:bg-rose-50"
+                  className="border-rose-300 text-rose-800 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950"
                 >
                   <ShieldAlertIcon className="mr-1 h-4 w-4" />
                   Suppress (T5)

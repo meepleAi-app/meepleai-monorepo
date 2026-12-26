@@ -70,7 +70,7 @@ export function ScoreProposalCard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 text-green-600 hover:bg-green-50 hover:text-green-700"
+                className="h-8 w-8 p-0 text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-green-950"
                 onClick={onConfirm}
                 aria-label="Confirm score proposal"
                 data-testid="confirm-score-button"
@@ -80,7 +80,7 @@ export function ScoreProposalCard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+                className="h-8 w-8 p-0 text-red-800 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950"
                 onClick={onReject}
                 aria-label="Reject score proposal"
                 data-testid="reject-score-button"

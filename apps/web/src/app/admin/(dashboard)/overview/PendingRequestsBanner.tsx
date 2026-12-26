@@ -123,7 +123,7 @@ export function PendingRequestsBanner({ requests, totalCount }: PendingRequestsB
                   variant="outline"
                   disabled={isProcessing}
                   aria-label={`Rifiuta ${request.email}`}
-                  className="border-red-300 text-red-600 hover:bg-red-50 h-7 px-3 text-xs"
+                  className="border-red-300 text-red-800 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950 h-7 px-3 text-xs"
                   onClick={() => rejectMutation.mutate(request.id)}
                 >
                   {isProcessing ? (

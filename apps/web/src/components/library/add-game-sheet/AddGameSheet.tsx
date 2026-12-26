@@ -150,7 +150,7 @@ export function AddGameSheet({
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-slate-200"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
               onClick={handleClose}
             >
               <X className="h-4 w-4" />

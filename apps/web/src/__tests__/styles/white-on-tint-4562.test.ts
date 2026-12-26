@@ -27,108 +27,40 @@
  * - i colori di entità e i token di tema: li copre `on-entity-ink-4562.test.ts`.
  */
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { classScopes, sourceFiles, utilityOf, type ClassScope } from '@/test-utils/class-scopes';
 import {
-  classScopes,
-  modifiersOf,
-  sourceFiles,
-  utilityOf,
-  type ClassScope,
-} from '@/test-utils/class-scopes';
-import { AA_NORMAL_TEXT, contrastRatio, parseCssColor } from '@/test-utils/wcag';
+  STATES,
+  fixedPaint,
+  isBackground,
+  isOpacity,
+  isTextColour,
+  over,
+  winner,
+} from '@/test-utils/class-states';
+import { AA_NORMAL_TEXT, contrastRatio } from '@/test-utils/wcag';
 
 const SRC = path.resolve(__dirname, '../..');
 
-/** La palette di Tailwind, `ambra-500` → `oklch(…)`, dal `theme.css` installato. */
-const PALETTE: ReadonlyMap<string, string> = new Map(
-  [
-    ...fs
-      .readFileSync(createRequire(__filename).resolve('tailwindcss/theme.css'), 'utf8')
-      .matchAll(/--color-([a-z]+-\d{2,3}):\s*(oklch\([^)]*\))\s*;/g),
-  ].map(m => [m[1]!, m[2]!])
-);
-
 const WHITE = '#ffffff';
 
-type Rgb = readonly [number, number, number];
-const toHex = (rgb: Rgb): string =>
-  `#${rgb
-    .map(c =>
-      Math.round(Math.min(1, Math.max(0, c)) * 255)
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`;
 /** `colour` con opacità `alpha` sopra il bianco. */
-const overWhite = (colour: string, alpha: number): string =>
-  toHex(parseCssColor(colour).map(c => c * alpha + (1 - alpha)) as unknown as Rgb);
+const overWhite = (colour: string, alpha: number): string => over(colour, alpha, WHITE);
 
-/** Il colore di una classe di fondo, o `undefined` se non è una tinta della palette né un colore arbitrario. */
+/**
+ * Il colore di una classe di fondo, o `undefined` se non è una tinta della palette né un colore arbitrario. Il
+ * bianco e il nero restano fuori: un `bg-white/20` sotto il testo bianco sta su un genitore colorato, che qui non si
+ * vede.
+ */
 function fillColour(utility: string): string | undefined {
-  const tint = /^bg-([a-z]+-\d{2,3})(?:\/(\d+))?$/.exec(utility);
-  if (tint) {
-    const colour = PALETTE.get(tint[1]!);
-    if (!colour) return undefined;
-    return tint[2] ? overWhite(colour, Number(tint[2]) / 100) : colour;
-  }
-  const hsl = /^bg-\[hsl\((\d+(?:\.\d+)?)[,_ ]+(\d+(?:\.\d+)?)%[,_ ]+(\d+(?:\.\d+)?)%\)\]$/.exec(
-    utility
-  );
-  if (hsl) return `hsl(${hsl[1]}, ${hsl[2]}%, ${hsl[3]}%)`;
-  const hex = /^bg-\[(#[\da-f]{6})\]$/i.exec(utility);
-  if (hex) return hex[1]!;
-  return undefined;
+  if (/^bg-(?:white|black)(?:\/\d+)?$/.test(utility)) return undefined;
+  const paint = fixedPaint(utility, 'bg-');
+  return paint && overWhite(paint.colour, paint.alpha);
 }
 
-/** Le utility `text-*` che non sono un colore. */
-const TEXT_NOT_COLOUR =
-  /^text-(?:xs|sm|base|lg|[2-9]?xl|\[\d[^\]]*\]|left|center|right|start|end|justify|ellipsis|clip|wrap|nowrap|balance|pretty)$/;
-
-const RESPONSIVE = new Set(['sm', 'md', 'lg', 'xl', '2xl']);
-
-/** I modificatori di stato di una classe, o `undefined` se ne ha uno che il test non modella. */
-function stateOf(className: string): ReadonlySet<string> | undefined {
-  const state = new Set<string>();
-  for (const modifier of modifiersOf(className)) {
-    if (RESPONSIVE.has(modifier)) continue;
-    if (modifier === 'hover' || modifier === 'group-hover') state.add('hover');
-    else if (modifier === 'dark') state.add('dark');
-    else return undefined;
-  }
-  return state;
-}
-
-const STATES = [
-  { name: 'riposo', mods: new Set<string>() },
-  { name: 'hover', mods: new Set(['hover']) },
-  { name: 'scuro', mods: new Set(['dark']) },
-  { name: 'scuro, hover', mods: new Set(['dark', 'hover']) },
-] as const;
-
-/** Fra le classi che valgono nello stato, quella con più modificatori; a pari merito, l'ultima. */
-function winner(
-  classes: readonly string[],
-  mods: ReadonlySet<string>,
-  accept: (utility: string) => boolean
-): string | undefined {
-  let best: { cls: string; weight: number } | undefined;
-  for (const cls of classes) {
-    if (!accept(utilityOf(cls))) continue;
-    const state = stateOf(cls);
-    if (!state || ![...state].every(m => mods.has(m))) continue;
-    if (!best || state.size >= best.weight) best = { cls, weight: state.size };
-  }
-  return best?.cls;
-}
-
-const isTextColour = (u: string): boolean => u.startsWith('text-') && !TEXT_NOT_COLOUR.test(u);
-const isBackground = (u: string): boolean => u.startsWith('bg-');
-/** L'opacità che l'elemento prende in uno stato (`opacity-90`, `hover:opacity-90`). */
-const isOpacity = (u: string): boolean => /^opacity-\d+$/.test(u);
 /** Un filtro che schiarisce (`brightness-110`). */
 const LIGHTENING_FILTER = /^brightness-(\d+)$/;
 

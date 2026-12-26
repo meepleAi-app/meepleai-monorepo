@@ -216,7 +216,7 @@ export const BulkActionBar: React.FC<BulkActionBarProps> = ({
       className={cn(
         'flex items-center justify-between gap-4 p-4 rounded-lg',
         variant === 'floating'
-          ? 'border-2 border-orange-500 bg-white'
+          ? 'border-2 border-orange-500 bg-card'
           : 'border bg-muted/50 border-border',
         'transition-all duration-200',
         'animate-in slide-in-from-top-2 fade-in-0',

@@ -149,7 +149,7 @@ export function ScoreTrackerWidget({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-5 w-5 opacity-40 hover:opacity-100"
+                    className="h-5 w-5 opacity-70 hover:opacity-100"
                     onClick={() => removePlayer(entry.playerId)}
                     aria-label={`Remove ${entry.playerName}`}
                   >

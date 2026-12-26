@@ -371,7 +371,7 @@ export function KBSettings() {
               <Button
                 variant="outline"
                 size="sm"
-                className="self-start gap-1.5 border-entity-event/55 text-entity-event hover:bg-entity-event/8"
+                className="self-start gap-1.5 border-entity-event/55 text-entity-event-text hover:bg-entity-event/8"
                 onClick={() => setShowClearConfirm(true)}
                 disabled={clearCacheMutation.isPending}
               >

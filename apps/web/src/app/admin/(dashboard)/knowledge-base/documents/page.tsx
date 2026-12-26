@@ -209,7 +209,7 @@ export default function DocumentsLibraryPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-2 text-amber-700 dark:text-amber-400"
+                className="gap-2 text-amber-800 dark:text-amber-300"
               >
                 <RotateCcwIcon className="h-3.5 w-3.5" />
                 Purge Stale
@@ -237,7 +237,7 @@ export default function DocumentsLibraryPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-2 text-amber-700 dark:text-amber-400"
+                className="gap-2 text-amber-800 dark:text-amber-300"
               >
                 <TrashIcon className="h-3.5 w-3.5" />
                 Cleanup Orphans

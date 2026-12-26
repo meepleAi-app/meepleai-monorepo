@@ -624,7 +624,7 @@ describe('BulkActionBar', () => {
       const container = screen.getByTestId('bulk-action-bar');
       expect(container).toHaveClass('border-2');
       expect(container).toHaveClass('border-orange-500');
-      expect(container).toHaveClass('bg-white');
+      expect(container).toHaveClass('bg-card');
       expect(container).not.toHaveClass('bg-muted/50');
     });
 

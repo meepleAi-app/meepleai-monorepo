@@ -165,7 +165,7 @@ export function ResourceManagerWidget({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 opacity-40 hover:opacity-100"
+                  className="h-7 w-7 opacity-70 hover:opacity-100"
                   onClick={() => removeResource(resource.id)}
                   aria-label={`Remove ${resource.name}`}
                 >

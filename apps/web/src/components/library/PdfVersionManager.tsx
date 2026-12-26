@@ -310,7 +310,7 @@ export function PdfVersionManager({ gameId, gameName }: PdfVersionManagerProps) 
                 setVersionLabel('');
                 setCategory('Rulebook');
               }}
-              className="border-border text-slate-300 hover:bg-card"
+              className="border-border hover:bg-card"
             >
               Annulla
             </Button>
@@ -385,7 +385,7 @@ export function PdfVersionManager({ gameId, gameName }: PdfVersionManagerProps) 
                         className={cn(
                           'h-7 rounded-full px-3 text-xs font-medium transition-colors',
                           pdf.isActiveForRag
-                            ? 'bg-teal-500/20 text-teal-300 hover:bg-teal-500/30'
+                            ? 'bg-teal-500/20 text-teal-800 dark:text-teal-300 hover:bg-teal-500/30'
                             : 'bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                         )}
                         aria-label={pdf.isActiveForRag ? 'Attivo' : 'Inattivo'}
@@ -418,7 +418,7 @@ export function PdfVersionManager({ gameId, gameName }: PdfVersionManagerProps) 
             <Button
               variant="outline"
               onClick={handleKeepBoth}
-              className="border-border text-slate-300 hover:bg-card"
+              className="border-border hover:bg-card"
               data-testid="keep-both-button"
             >
               Tieni entrambi

@@ -71,15 +71,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
     private static readonly IReadOnlyDictionary<string, string> AwaitingTreatment =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // ---- Dell'utente: se ne va con lui, dopo la regola sui destinatari che non sono più utenti (F2) ----
-            ["notification_queue_items.recipient_user_id"] =
-                "CASCADE: le notifiche in coda per l'utente. Prima il dispatcher deve saltare un destinatario che non " +
-                "è più un utente, e i job di consegna reggere una riga che sparisce a metà giro",
-            ["notifications.user_id"] =
-                "CASCADE: le notifiche dell'utente. Prima i repository delle notifiche devono saltare un destinatario " +
-                "che non è più un utente: SlackNotificationProcessorJob e i gestori degli eventi ne creano per id " +
-                "salvati altrove",
-
             // ---- Restano agli altri, con l'autore a NULL: la colonna diventa nullable ----
             ["game_night_events.organizer_id"] =
                 "SET NULL, diventa nullable: la serata resta ai partecipanti come le sue foto (decisione del " +

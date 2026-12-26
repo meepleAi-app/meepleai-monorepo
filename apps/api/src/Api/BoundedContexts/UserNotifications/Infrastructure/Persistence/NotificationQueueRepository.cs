@@ -29,23 +29,45 @@ internal class NotificationQueueRepository : RepositoryBase, INotificationQueueR
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public async Task AddAsync(NotificationQueueItem item, CancellationToken ct = default)
+    public Task AddAsync(NotificationQueueItem item, CancellationToken ct = default)
     {
-        CollectDomainEvents(item);
-        var entity = MapToPersistence(item);
-        await DbContext.Set<NotificationQueueEntity>().AddAsync(entity, ct).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(item);
+        return AddRangeAsync([item], ct);
     }
 
+    /// <remarks>
+    /// #5515: <c>recipient_user_id</c> ha una chiave <c>CASCADE</c> verso <c>users</c>. Una consegna a un destinatario
+    /// che non è un utente non si mette in coda, e si scrive nel log; una consegna al canale di un team Slack non ha
+    /// destinatario e passa. Il salvataggio lo fa chi chiama: se l'account se ne va dopo il controllo, lo gestisce lui
+    /// (il dispatcher salva queste righe con la notifica, in <see cref="NotificationRepository.AddAndCommitAsync"/>).
+    /// </remarks>
     public async Task AddRangeAsync(IEnumerable<NotificationQueueItem> items, CancellationToken ct = default)
     {
-        var entities = new List<NotificationQueueEntity>();
-        foreach (var item in items)
+        ArgumentNullException.ThrowIfNull(items);
+        var list = items.ToList();
+        var users = await NotificationRecipients
+            .WhichAreUsersAsync(DbContext, list.Where(i => i.RecipientUserId.HasValue).Select(i => i.RecipientUserId!.Value), ct)
+            .ConfigureAwait(false);
+
+        var entities = new List<NotificationQueueEntity>(list.Count);
+        foreach (var item in list)
         {
+            if (item.RecipientUserId is { } recipient && !users.Contains(recipient))
+            {
+                _logger.LogInformation(
+                    "{Channel} delivery of {Type} not queued: recipient {UserId} is not a user (#5515)",
+                    item.ChannelType.Value, item.NotificationType.Value, recipient);
+                continue;
+            }
+
             CollectDomainEvents(item);
             entities.Add(MapToPersistence(item));
         }
 
-        await DbContext.Set<NotificationQueueEntity>().AddRangeAsync(entities, ct).ConfigureAwait(false);
+        if (entities.Count > 0)
+        {
+            await DbContext.Set<NotificationQueueEntity>().AddRangeAsync(entities, ct).ConfigureAwait(false);
+        }
     }
 
     public void DiscardUnsavedAdditions()

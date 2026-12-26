@@ -10,6 +10,7 @@ using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Api.BoundedContexts.UserNotifications.Infrastructure.Persistence;
 
@@ -17,17 +18,36 @@ namespace Api.BoundedContexts.UserNotifications.Infrastructure.Persistence;
 /// EF Core implementation of Notification repository.
 /// Maps between domain Notification aggregate and NotificationEntity persistence model.
 /// </summary>
+/// <remarks>
+/// #5515: <c>notifications.user_id</c> ha una chiave <c>CASCADE</c> verso <c>users</c>. Le tre scritture saltano un
+/// destinatario che non è un utente, e lo scrivono nel log (<see cref="NotificationRecipients"/>). Le due che salvano
+/// trattano come saltato anche il destinatario cancellato fra il controllo e il salvataggio.
+/// </remarks>
 internal class NotificationRepository : RepositoryBase, INotificationRepository
 {
     private readonly IUserNotificationBroadcaster _broadcaster;
+    private readonly ILogger<NotificationRepository> _logger;
 
     public NotificationRepository(
         MeepleAiDbContext dbContext,
         IDomainEventCollector eventCollector,
-        IUserNotificationBroadcaster broadcaster)
+        IUserNotificationBroadcaster broadcaster,
+        ILogger<NotificationRepository> logger)
         : base(dbContext, eventCollector)
     {
         _broadcaster = broadcaster;
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsRecipientGoneAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        !await IsAUserAsync(userId, cancellationToken).ConfigureAwait(false);
+
+    private async Task<bool> IsAUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var users = await NotificationRecipients.WhichAreUsersAsync(DbContext, [userId], cancellationToken)
+            .ConfigureAwait(false);
+        return users.Contains(userId);
     }
 
     public async Task<Notification?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -92,6 +112,17 @@ internal class NotificationRepository : RepositoryBase, INotificationRepository
 
     public async Task AddAsync(Notification notification, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(notification);
+
+        // #5515: un destinatario che non è un utente non si mette nemmeno in attesa. Questo metodo non salva: se l'account
+        // se ne va dopo il controllo, la chiave fa fallire il salvataggio di chi chiama, come prima. Chi può, usa
+        // AddAndCommitAsync o AddBatchAndCommitAsync, che quel caso lo saltano.
+        if (!await IsAUserAsync(notification.UserId, cancellationToken).ConfigureAwait(false))
+        {
+            LogNotAUser(notification);
+            return;
+        }
+
         // Collect domain events BEFORE mapping to persistence entity
         CollectDomainEvents(notification);
 
@@ -131,35 +162,96 @@ internal class NotificationRepository : RepositoryBase, INotificationRepository
             return 0;
         }
 
+        // #5515: i destinatari che non sono utenti restano fuori dal lotto.
+        var users = await NotificationRecipients
+            .WhichAreUsersAsync(DbContext, list.Select(n => n.UserId), cancellationToken)
+            .ConfigureAwait(false);
+
+        var staged = new List<(Notification Notification, NotificationEntity Entity)>(list.Count);
         foreach (var n in list)
         {
+            if (!users.Contains(n.UserId))
+            {
+                LogNotAUser(n);
+                continue;
+            }
+
             CollectDomainEvents(n);
             var entity = MapToPersistence(n);
             await DbContext.Set<NotificationEntity>().AddAsync(entity, cancellationToken).ConfigureAwait(false);
+            staged.Add((n, entity));
         }
 
-        // Single SaveChangesAsync for the whole batch — preserves atomicity
+        if (staged.Count == 0)
+        {
+            return 0;
+        }
+
+        // One SaveChangesAsync for the whole batch — preserves atomicity
         // (all rows persist together or none do via Postgres transaction).
-        // Any DbUpdateException bubbles up unchanged; side-effects below
-        // are skipped, so no phantom broadcast / metric fires.
-        await DbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        // It is repeated only without the rows of a recipient deleted in the
+        // meantime (#5515). Any other DbUpdateException bubbles up unchanged;
+        // side-effects below are skipped, so no phantom broadcast / metric fires.
+        while (true)
+        {
+            try
+            {
+                await DbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                break;
+            }
+            catch (DbUpdateException ex) when (NotificationRecipients.IsRecipientGone(ex))
+            {
+                // #5515: l'account di un destinatario se n'è andato dopo il controllo, e la chiave ha rifiutato tutto il
+                // lotto. Si staccano le righe dei destinatari che non ci sono più e si salvano le altre. In una
+                // transazione di chi chiama il salvataggio fallito torna al suo savepoint, e la transazione resta usabile.
+                var stillUsers = await NotificationRecipients
+                    .WhichAreUsersAsync(DbContext, staged.Select(s => s.Notification.UserId), cancellationToken)
+                    .ConfigureAwait(false);
+                var gone = staged.Where(s => !stillUsers.Contains(s.Notification.UserId)).ToList();
+                if (gone.Count == 0)
+                {
+                    // Nessun destinatario del lotto manca: la chiave ha rifiutato una riga che non è di questo lotto.
+                    throw;
+                }
+
+                foreach (var (notification, entity) in gone)
+                {
+                    DbContext.Entry(entity).State = EntityState.Detached;
+                    LogGoneDuringTheSave(notification, ex);
+                }
+
+                staged.RemoveAll(s => !stillUsers.Contains(s.Notification.UserId));
+                if (staged.Count == 0)
+                {
+                    return 0;
+                }
+            }
+        }
 
         // POST-save side-effects (issue #2392): once persisted, fire the
         // metric counter and SSE frame for each row. Iteration order matches
         // the input list so callers can reason about per-row notification.
-        foreach (var n in list)
+        foreach (var (n, _) in staged)
         {
             MeepleAiMetrics.RecordNotificationCreated(n.Type.Value, n.Severity.Value);
             _broadcaster.Publish(n.UserId, MapToDto(n));
         }
 
-        return list.Count;
+        return staged.Count;
     }
 
     /// <inheritdoc />
     public async Task<bool> AddAndCommitAsync(Notification notification, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(notification);
+
+        // #5515: un destinatario che non è un utente si salta prima di salvare.
+        if (!await IsAUserAsync(notification.UserId, cancellationToken).ConfigureAwait(false))
+        {
+            LogNotAUser(notification);
+            return false;
+        }
+
         CollectDomainEvents(notification);
 
         var notificationEntity = MapToPersistence(notification);
@@ -177,6 +269,17 @@ internal class NotificationRepository : RepositoryBase, INotificationRepository
             // and signal the caller (dispatcher) to skip channel queue items —
             // the in-app row exists already, just under the other caller's CorrelationId.
             DbContext.Entry(notificationEntity).State = EntityState.Detached;
+            return false;
+        }
+        catch (DbUpdateException ex) when (NotificationRecipients.IsRecipientGone(ex))
+        {
+            // #5515: l'account del destinatario (o di quello di una consegna in coda nello stesso salvataggio, che il
+            // dispatcher scrive per lo stesso destinatario) se n'è andato dopo il controllo. La cascata avrebbe tolto la
+            // riga comunque: è un destinatario saltato, non un errore. Non si rilancia, quindi non riparte né un
+            // ritentativo dell'outbox né un gestore fratello dello stesso evento. Il dispatcher scarta le consegne in
+            // attesa, come per un false della deduplica.
+            DbContext.Entry(notificationEntity).State = EntityState.Detached;
+            LogGoneDuringTheSave(notification, ex);
             return false;
         }
         catch (Exception)
@@ -231,6 +334,17 @@ internal class NotificationRepository : RepositoryBase, INotificationRepository
             .AsNoTracking()
             .AnyAsync(n => n.UserId == userId && n.SourceEventId == sourceEventId, cancellationToken).ConfigureAwait(false);
     }
+
+    private void LogNotAUser(Notification notification) =>
+        _logger.LogInformation(
+            "Notification of type {Type} skipped: recipient {UserId} is not a user (#5515)",
+            notification.Type.Value, notification.UserId);
+
+    private void LogGoneDuringTheSave(Notification notification, DbUpdateException ex) =>
+        _logger.LogInformation(
+            ex,
+            "Notification of type {Type} skipped: recipient {UserId} was deleted while it was being saved (#5515)",
+            notification.Type.Value, notification.UserId);
 
     // Domain → Persistence mapping
     private static NotificationEntity MapToPersistence(Notification notification)

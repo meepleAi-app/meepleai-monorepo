@@ -74,6 +74,16 @@ internal class SlackConnectionRepository : RepositoryBase, ISlackConnectionRepos
         return entity != null ? MapToDomain(entity) : null;
     }
 
+    public async Task<IReadOnlyList<SlackConnection>> GetAllActiveByUserIdAsync(Guid userId, CancellationToken ct = default)
+    {
+        var entities = await DbContext.Set<SlackConnectionEntity>()
+            .AsNoTracking()
+            .Where(e => e.UserId == userId && e.IsActive)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        return entities.ConvertAll(MapToDomain);
+    }
+
     private const int BatchChunkSize = 500; // Conservative PostgreSQL IN clause limit
 
     public async Task<Dictionary<Guid, SlackConnection>> GetActiveByUserIdsAsync(

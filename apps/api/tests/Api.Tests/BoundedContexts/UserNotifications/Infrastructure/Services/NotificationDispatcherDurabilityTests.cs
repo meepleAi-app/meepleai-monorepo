@@ -5,6 +5,7 @@ using Api.BoundedContexts.UserNotifications.Infrastructure.Configuration;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Persistence;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
@@ -29,7 +30,8 @@ namespace Api.Tests.BoundedContexts.UserNotifications.Infrastructure.Services;
 /// fresh <c>EventId</c> (the dispatcher then created everything again, duplicating the in-app row); with a
 /// stable <c>EventId</c> the second delivery is skipped and the deliveries would be lost for good.
 ///
-/// <para>Real repositories on the InMemory provider; the collaborators that only read are doubles.</para>
+/// <para>Real repositories on the InMemory provider; the collaborators that only read are doubles. #5515: the
+/// repositories skip a recipient that is not a user, so every recipient here is a seeded user row.</para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "UserNotifications")]
@@ -39,7 +41,8 @@ public sealed class NotificationDispatcherDurabilityTests
     {
         var collector = Mock.Of<IDomainEventCollector>();
         return new NotificationDispatcher(
-            new NotificationRepository(db, collector, Mock.Of<IUserNotificationBroadcaster>()),
+            new NotificationRepository(
+                db, collector, Mock.Of<IUserNotificationBroadcaster>(), NullLogger<NotificationRepository>.Instance),
             new NotificationQueueRepository(db, collector, NullLogger<NotificationQueueRepository>.Instance),
             Mock.Of<INotificationPreferencesRepository>(),
             Mock.Of<ISlackConnectionRepository>(),
@@ -56,6 +59,20 @@ public sealed class NotificationDispatcherDurabilityTests
         SourceEventId = sourceEventId,
     };
 
+    private static Guid SeedUser(string databaseName)
+    {
+        using var db = TestDbContextFactory.CreateInMemoryDbContext(databaseName);
+        return SeedUser(db);
+    }
+
+    private static Guid SeedUser(MeepleAiDbContext db)
+    {
+        var userId = Guid.NewGuid();
+        db.Set<UserEntity>().Add(new UserEntity { Id = userId, Email = $"{userId:N}@example.com", DisplayName = "Reader" });
+        db.SaveChanges();
+        return userId;
+    }
+
     private static (int InApp, int Deliveries) Durable(string databaseName)
     {
         using var reader = TestDbContextFactory.CreateInMemoryDbContext(databaseName);
@@ -67,7 +84,7 @@ public sealed class NotificationDispatcherDurabilityTests
     {
         // Hybrid: the first delivery is inline and nothing saves after it; the second comes from the outbox.
         var database = Guid.NewGuid().ToString();
-        var userId = Guid.NewGuid();
+        var userId = SeedUser(database);
         var eventId = Guid.NewGuid();
 
         using (var inline = TestDbContextFactory.CreateInMemoryDbContext(database))
@@ -90,7 +107,7 @@ public sealed class NotificationDispatcherDurabilityTests
     {
         // OutboxOnly: the processor saves once more at the end of the batch, then a later attempt redelivers.
         var database = Guid.NewGuid().ToString();
-        var userId = Guid.NewGuid();
+        var userId = SeedUser(database);
         var eventId = Guid.NewGuid();
 
         using (var attempt = TestDbContextFactory.CreateInMemoryDbContext(database))
@@ -117,8 +134,9 @@ public sealed class NotificationDispatcherDurabilityTests
         // staged together with it, so they must be dropped with it: a later save of this context must not
         // create emails for a notification this caller never created.
         using var db = new RefusesTheFirstSaveDbContext(InMemoryOptions(), Mock.Of<IDomainEventCollector>(), LostTheRace());
+        var userId = SeedUser(db); // synchronous save: the refusal is only on SaveChangesAsync
 
-        await BuildDispatcher(db).DispatchAsync(Message(Guid.NewGuid(), Guid.NewGuid()));
+        await BuildDispatcher(db).DispatchAsync(Message(userId, Guid.NewGuid()));
 
         db.SavesAttempted.Should().Be(1, "the in-app insert was attempted and refused");
         db.QueueItemsStagedWhenRefused.Should().Be(1,
@@ -135,8 +153,9 @@ public sealed class NotificationDispatcherDurabilityTests
         // again there, fail again, and roll the whole batch back at every poll (same wedge as #4848).
         using var db = new RefusesTheFirstSaveDbContext(
             InMemoryOptions(), Mock.Of<IDomainEventCollector>(), new InvalidOperationException("the database went away"));
+        var userId = SeedUser(db); // synchronous save: the refusal is only on SaveChangesAsync
 
-        var act = async () => await BuildDispatcher(db).DispatchAsync(Message(Guid.NewGuid(), Guid.NewGuid()));
+        var act = async () => await BuildDispatcher(db).DispatchAsync(Message(userId, Guid.NewGuid()));
 
         await act.Should().ThrowAsync<InvalidOperationException>("the failure is the caller's to retry, not ours to swallow");
         db.QueueItemsStagedWhenRefused.Should().Be(1, "the delivery was staged together with the in-app row");

@@ -57,6 +57,7 @@ internal sealed class EmailNotificationProcessorJob : IJob
         var sentCount = 0;
         var failedCount = 0;
         var deadLetteredCount = 0;
+        var goneCount = 0;
 
         try
         {
@@ -97,7 +98,7 @@ internal sealed class EmailNotificationProcessorJob : IJob
                 {
                     item.MarkAsProcessing();
                     await _queueRepository.UpdateAsync(item, context.CancellationToken).ConfigureAwait(false);
-                    await _dbContext.SaveChangesAsync(context.CancellationToken).ConfigureAwait(false);
+                    await _dbContext.SaveOrForgetAsync(context.CancellationToken).ConfigureAwait(false);
 
                     string? address = null;
                     string? displayName = null;
@@ -132,11 +133,21 @@ internal sealed class EmailNotificationProcessorJob : IJob
 
                     item.MarkAsSent(DateTime.UtcNow);
                     await _queueRepository.UpdateAsync(item, context.CancellationToken).ConfigureAwait(false);
-                    await _dbContext.SaveChangesAsync(context.CancellationToken).ConfigureAwait(false);
+                    await _dbContext.SaveOrForgetAsync(context.CancellationToken).ConfigureAwait(false);
 
                     sentCount++;
                     _logger.LogInformation(
                         "Email notification {ItemId} sent successfully to user {UserId}",
+                        item.Id, item.RecipientUserId);
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    // #5515: la riga non c'è più, quindi l'aggiornamento ha toccato zero righe: l'ha tolta la cascata di un
+                    // account cancellato a metà giro (la pulizia della coda non tocca le consegne in attesa). Non c'è niente
+                    // da ritentare né da segnare fallito, e il giro va avanti: il salvataggio ha già svuotato il tracker.
+                    goneCount++;
+                    _logger.LogInformation(
+                        ex, "Email notification {ItemId} for user {UserId} left the queue during the run: skipped",
                         item.Id, item.RecipientUserId);
                 }
 #pragma warning disable CA1031 // best-effort delivery: a single item's failure must not abort the batch
@@ -152,10 +163,13 @@ internal sealed class EmailNotificationProcessorJob : IJob
             }
 
             _logger.LogInformation(
-                "Email notification processor completed: Sent={Sent}, Failed={Failed}, DeadLettered={DeadLettered}",
-                sentCount, failedCount, deadLetteredCount);
+                "Email notification processor completed: Sent={Sent}, Failed={Failed}, DeadLettered={DeadLettered}, Gone={Gone}",
+                sentCount, failedCount, deadLetteredCount, goneCount);
 
-            context.Result = new { Success = true, Sent = sentCount, Failed = failedCount, DeadLettered = deadLetteredCount };
+            context.Result = new
+            {
+                Success = true, Sent = sentCount, Failed = failedCount, DeadLettered = deadLetteredCount, Gone = goneCount,
+            };
         }
 #pragma warning disable CA1031 // top-level guard: a job must never surface an unhandled exception to Quartz
         catch (Exception ex)
@@ -177,7 +191,7 @@ internal sealed class EmailNotificationProcessorJob : IJob
         {
             item.MarkAsDeadLetter(reason);
             await _queueRepository.UpdateAsync(item, ct).ConfigureAwait(false);
-            await _dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            await _dbContext.SaveOrForgetAsync(ct).ConfigureAwait(false);
             _logger.LogWarning("Email notification {ItemId} dead-lettered: {Reason}", item.Id, reason);
         }
 #pragma warning disable CA1031
@@ -198,7 +212,7 @@ internal sealed class EmailNotificationProcessorJob : IJob
         {
             item.MarkAsFailed(errorMessage);
             await _queueRepository.UpdateAsync(item, ct).ConfigureAwait(false);
-            await _dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+            await _dbContext.SaveOrForgetAsync(ct).ConfigureAwait(false);
 
             if (item.Status.IsDeadLetter)
             {

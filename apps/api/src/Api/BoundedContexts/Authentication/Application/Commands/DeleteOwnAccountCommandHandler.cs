@@ -2,6 +2,7 @@ using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
+using Api.BoundedContexts.UserNotifications.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -72,18 +73,29 @@ internal sealed class DeleteOwnAccountCommandHandler
         await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(command.UserId), cancellationToken)
             .ConfigureAwait(false);
 
-        // 5. #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando non
-        //    salva: le scrive il SaveChangesAsync qui sotto, con la cancellazione della riga, nella stessa transazione.
-        //    Per questo viene per ultimo.
-        await _mediator.Send(new ReleaseDepartingReviewerReviewsCommand(command.UserId), cancellationToken)
-            .ConfigureAwait(false);
+        // 5-7. #5515: in una transazione, perché la revoca dei token Slack aspetti il commit della cancellazione. Fino a
+        //      qui ogni passo ha fatto commit da solo; questi tre si salvano insieme alla fine (ExecuteInTransactionAsync
+        //      chiama SaveChanges e fa commit).
+        await _unitOfWork.ExecuteInTransactionAsync(
+            async ct =>
+            {
+                // 5. #5515: i token Slack dell'utente si leggono adesso, perché la riga dell'utente porta via i suoi
+                //    collegamenti; la revoca parte dopo il commit, e non parte se la cancellazione fallisce.
+                await _mediator.Send(new RevokeDepartingUserSlackTokensCommand(command.UserId), ct).ConfigureAwait(false);
 
-        // 6. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
-        //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other users
-        //    keep (the games they played, the comments on the rules) stays with the author set to null, and so does the
-        //    trail of the admin tools (prompts, configuration, catalog jobs).
-        await _userRepository.DeleteAsync(user, cancellationToken).ConfigureAwait(false);
-        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                // 6. #5515 (D2): le richieste di condivisione che sta revisionando tornano allo stato di prima. Il comando
+                //    non salva: le scrive il salvataggio della transazione, con la cancellazione della riga. Per questo
+                //    viene per ultimo.
+                await _mediator.Send(new ReleaseDepartingReviewerReviewsCommand(command.UserId), ct)
+                    .ConfigureAwait(false);
+
+                // 7. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+                //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other
+                //    users keep (the games they played, the comments on the rules) stays with the author set to null, and
+                //    so does the trail of the admin tools (prompts, configuration, catalog jobs).
+                await _userRepository.DeleteAsync(user, ct).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
 
         _logger.LogWarning(
             "GDPR Art.17: User account fully deleted (self-service). UserId={UserId}, Sessions={Sessions}, LlmLogs={LlmLogs}, Memories={Memories}",

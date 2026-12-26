@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -58,5 +59,13 @@ internal class NotificationQueueEntityConfiguration : IEntityTypeConfiguration<N
             .IsUnique()
             .HasDatabaseName("UX_notification_queue_items_channel_recipient_source_event")
             .HasFilter("source_event_id IS NOT NULL");
+
+        // #5515: CASCADE — le consegne in coda per l'utente se ne vanno con l'account. Una consegna al canale di un team
+        // Slack non ha destinatario (NULL) e la chiave non la tocca. Un destinatario che non è un utente lo saltano prima
+        // il dispatcher e NotificationQueueRepository; i job di consegna reggono una riga che sparisce a metà giro.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.RecipientUserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

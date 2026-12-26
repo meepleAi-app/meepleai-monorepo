@@ -246,4 +246,20 @@ internal static class IntegrationServiceCollectionBuilder
         services.AddSingleton(redis.Object);
         return services;
     }
+
+    /// <summary>
+    /// #5515: what <c>RevokeDepartingUserSlackTokensCommand</c> needs to read the departing user's Slack connections. Both
+    /// deletion paths send it: a container built on <see cref="CreateBase"/> that deletes a user calls this too, or the
+    /// handler is not built and the deletion fails.
+    /// </summary>
+    /// <remarks>
+    /// The revocation itself (<c>ISlackTokenRevoker</c>) is resolved after the commit, and only when the user had an
+    /// active connection: these containers seed none, so it is not registered here.
+    /// </remarks>
+    public static IServiceCollection AddDepartingUserSlackRevocation(IServiceCollection services)
+    {
+        services.AddScoped<Api.BoundedContexts.UserNotifications.Domain.Repositories.ISlackConnectionRepository,
+            Api.BoundedContexts.UserNotifications.Infrastructure.Persistence.SlackConnectionRepository>();
+        return services;
+    }
 }

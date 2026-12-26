@@ -43,6 +43,20 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
 
     public async Task DispatchAsync(NotificationMessage message, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(message);
+
+        // #5515: notifications.user_id e notification_queue_items.recipient_user_id hanno una chiave CASCADE verso
+        // users, e i gestori che chiamano qui prendono il destinatario da un evento salvato prima: l'account può non
+        // esserci più. Lo si salta prima di leggere preferenze e collegamenti Slack, e prima di mettere in coda una
+        // consegna. Se se ne va dopo questo controllo, AddAndCommitAsync lo riconosce dal 23503 e risponde false.
+        if (await _notificationRepository.IsRecipientGoneAsync(message.RecipientUserId, ct).ConfigureAwait(false))
+        {
+            _logger.LogInformation(
+                "Skipping notification dispatch: recipient {UserId} is not a user, type={Type}, sourceEventId={SourceEventId} (#5515)",
+                message.RecipientUserId, message.Type, message.SourceEventId);
+            return;
+        }
+
         // Issue #1937 / CF-1: short-circuit if a Notification already exists for the same
         // (recipient, source domain event) pair. Guards against duplicate notifications when the
         // calling event handler is re-dispatched (rolled-back outer tx in #1535, MediatR transient
@@ -239,11 +253,13 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
         if (!committed)
         {
             // The refused save took the staged deliveries down with the in-app row; they must not be
-            // picked up by a later save of this context (the notification belongs to the other caller).
+            // picked up by a later save of this context. Either the notification belongs to a concurrent
+            // caller (race-window dedup), or the recipient's account went after the check above (#5515):
+            // the repository has logged which one.
             _notificationQueueRepository.DiscardUnsavedAdditions();
 
             _logger.LogInformation(
-                "Skipping channel dispatch for race-window dedup: user={UserId}, type={Type}, sourceEventId={SourceEventId} (concurrent caller already persisted the in-app row)",
+                "Skipping channel dispatch: in-app row not saved (race-window dedup or recipient deleted meanwhile), user={UserId}, type={Type}, sourceEventId={SourceEventId}",
                 message.RecipientUserId, message.Type, message.SourceEventId);
             return;
         }

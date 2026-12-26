@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -61,5 +62,13 @@ internal class NotificationEntityConfiguration : IEntityTypeConfiguration<Notifi
         // Unread count query optimization
         builder.HasIndex(e => new { e.UserId, e.IsRead })
             .HasDatabaseName("IX_notifications_user_id_is_read");
+
+        // #5515: CASCADE — le notifiche dell'utente se ne vanno con l'account. Un destinatario che non è un utente lo
+        // salta prima NotificationRepository (NotificationRecipients): molti scrittori prendono l'id da righe salvate
+        // altrove, e senza il controllo la chiave farebbe fallire il loro salvataggio.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

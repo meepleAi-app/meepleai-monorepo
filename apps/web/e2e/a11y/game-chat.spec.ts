@@ -104,16 +104,25 @@ async function expectManualPageRendered(page: Page): Promise<void> {
  * che nessun elemento sia ancora occupato (`aria-busy`) né un menu stia ancora uscendo: una pagina che si carica o si apre
  * non è lo stato da misurare, e un menu Radix chiuso resta nel DOM per la dissolvenza, con le voci a metà opacità (axe
  * ci misurerebbe un contrasto che nessuno vede).
+ *
+ * `disabledRules` spegne una regola per una sola scansione: solo con il perché accanto, e con la prova che la sostituisce
+ * (oggi solo `aria-hidden-focus` col menu «Stile» aperto, vedi `expectStyleMenuHighlightClean`).
  */
-async function expectNoViolations(page: Page, theme: Theme, label: string): Promise<void> {
+async function expectNoViolations(
+  page: Page,
+  theme: Theme,
+  label: string,
+  disabledRules: readonly string[] = []
+): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(page.locator('[role="menu"][data-state="closed"]')).toHaveCount(0);
 
-  const results = await new AxeBuilder({ page })
+  const builder = new AxeBuilder({ page })
     .withTags(WCAG_TAGS)
-    .exclude('#webpack-dev-server-client-overlay')
-    .analyze();
+    .exclude('#webpack-dev-server-client-overlay');
+  if (disabledRules.length > 0) builder.disableRules([...disabledRules]);
+  const results = await builder.analyze();
 
   if (results.violations.length > 0) {
     const summary = results.violations
@@ -130,6 +139,12 @@ async function expectNoViolations(page: Page, theme: Theme, label: string): Prom
  * colore suo, restava `muted-foreground` sull'accento (1,22:1 nel chiaro, 1,54:1 nello scuro). Axe parte solo quando
  * nessuna animazione o transizione gira più: la dissolvenza del menu e il `transition-colors` della voce, a metà, danno
  * colori che nessuno vede.
+ *
+ * Il menu di Radix è modale: aperto, mette `aria-hidden` sul resto della pagina e tiene il fuoco dentro di sé. Axe non vede
+ * la trappola e segnala `aria-hidden-focus` sui pulsanti della pagina dietro: quella regola tollera il contenuto nascosto
+ * solo con una finestra modale aperta (`role="dialog"`), non con un menu. Qui si spegne per queste due scansioni, e la
+ * sostituisce la prova di ciò che la regola protegge: col menu aperto, Tab e Maiusc+Tab non portano il fuoco dentro ciò
+ * che è nascosto.
  */
 async function expectStyleMenuHighlightClean(page: Page, theme: Theme): Promise<void> {
   await askAndWait(page, QUESTION);
@@ -142,15 +157,38 @@ async function expectStyleMenuHighlightClean(page: Page, theme: Theme): Promise<
   await items.nth(1).hover();
   await expect(items.nth(1)).toBeFocused();
   await expectAnimationsSettled(page);
-  await expectNoViolations(page, theme, 'menu «Stile», voce sotto il mouse');
+  await expectNoViolations(page, theme, 'menu «Stile», voce sotto il mouse', MODAL_MENU_RULES);
 
   await page.keyboard.press('ArrowDown');
   await expect(items.nth(2)).toBeFocused();
   await expectAnimationsSettled(page);
-  await expectNoViolations(page, theme, 'menu «Stile», voce raggiunta con le frecce');
+  await expectNoViolations(
+    page,
+    theme,
+    'menu «Stile», voce raggiunta con le frecce',
+    MODAL_MENU_RULES
+  );
+
+  await page.keyboard.press('Tab');
+  await expectFocusNotHidden(page);
+  await page.keyboard.press('Shift+Tab');
+  await expectFocusNotHidden(page);
 
   await page.keyboard.press('Escape');
   await expect(group).toHaveCount(0);
+}
+
+/** Le regole spente con un menu modale aperto, e solo lì: il perché sta in `expectStyleMenuHighlightClean`. */
+const MODAL_MENU_RULES = ['aria-hidden-focus'] as const;
+
+/** Il fuoco non sta dentro un contenitore nascosto ai lettori di schermo (`aria-hidden`). */
+async function expectFocusNotHidden(page: Page): Promise<void> {
+  const where = await page.evaluate(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) return 'body';
+    return active.closest('[aria-hidden="true"]') ? 'hidden' : 'visible';
+  });
+  expect(where).not.toBe('hidden');
 }
 
 /** Nessuna animazione né transizione CSS in corso: i colori sono quelli finali. */

@@ -75,19 +75,12 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
             ["game_night_events.organizer_id"] =
                 "SET NULL, diventa nullable: la serata resta ai partecipanti come le sue foto (decisione del " +
                 "2026-12-21); le azioni riservate all'organizzatore vanno riviste",
-            ["game_night_photos.UploadedByUserId"] =
-                "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21, la foto e il file restano",
             ["group_memories.creator_id"] =
                 "SET NULL, diventa nullable: il gruppo resta ai membri; la lettura passa da GroupMemory.Create, che " +
                 "rifiuta un creatore vuoto",
             ["live_session_diary_entries.author_id"] =
                 "SET NULL, diventa nullable: il diario della partita resta; il mapper rifà DiaryEntry, che rifiuta un " +
                 "autore vuoto",
-            ["play_record_photos.UploadedByUserId"] =
-                "SET NULL, diventa nullable: decisione dell'utente del 2026-12-21; i DTO hanno un Guid non nullable",
-            ["play_record_versions.CreatedByUserId"] = "SET NULL, diventa nullable: la versione della partita resta",
-            ["vision_snapshots.user_id"] =
-                "SET NULL, diventa nullable: la foto della partita resta, per analogia con la decisione sulle foto",
             ["whiteboard_states.last_modified_by"] = "SET NULL, diventa nullable: la lavagna della sessione resta",
 
             // ---- Tracce admin, anonime: la colonna diventa nullable, o un lettore va rivisto prima ----

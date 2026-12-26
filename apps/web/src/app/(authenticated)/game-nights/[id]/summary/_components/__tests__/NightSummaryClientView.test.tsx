@@ -4,25 +4,45 @@ import userEvent from '@testing-library/user-event';
 
 import { NightSummaryClientView } from '../NightSummaryClientView';
 
+import type { GameNightPhotoDto } from '@/lib/api/schemas/game-nights.schemas';
+
 const summaryMock = vi.fn();
 const generateMock = vi.fn();
 const archiveMock = vi.fn();
+const photosMock = vi.fn((): { data: GameNightPhotoDto[] } => ({ data: [] }));
+const currentUserMock = vi.fn((): { data: { id: string } | undefined } => ({
+  data: { id: 'org-1' },
+}));
 
 vi.mock('@/hooks/queries/useGameNights', () => ({
   useGameNightSummary: () => summaryMock(),
   useGenerateGameNightShareToken: () => ({ mutate: generateMock }),
   useSetGameNightArchived: () => ({ mutate: archiveMock }),
-  useGameNightPhotos: () => ({ data: [] }),
+  useGameNightPhotos: () => photosMock(),
   useDeleteGameNightPhoto: () => ({ mutate: vi.fn() }),
 }));
 
 vi.mock('@/hooks/queries/useCurrentUser', () => ({
-  useCurrentUser: () => ({ data: { id: 'org-1' } }),
+  useCurrentUser: () => currentUserMock(),
 }));
 
-// Stub the photo subsystem — its own tests cover it; keep this test on summary wiring.
+// Stub the photo subsystem — its own tests cover it; keep this test on summary wiring. The stub
+// shows, for each photo, what the page's `canDeletePhoto` answers.
 vi.mock('@/components/features/game-nights/photos/GameNightPhotoGallery', () => ({
-  GameNightPhotoGallery: () => <div data-testid="photo-gallery" />,
+  GameNightPhotoGallery: (props: {
+    photos: GameNightPhotoDto[];
+    canDeletePhoto?: (photo: GameNightPhotoDto) => boolean;
+  }) => (
+    <ul data-testid="photo-gallery">
+      {props.photos.map(p => (
+        <li
+          key={p.id}
+          data-testid={`photo-${p.id}`}
+          data-deletable={String(props.canDeletePhoto?.(p))}
+        />
+      ))}
+    </ul>
+  ),
 }));
 vi.mock('@/components/features/game-nights/photos/GameNightPhotoUploadDialog', () => ({
   GameNightPhotoUploadDialog: () => null,
@@ -97,6 +117,62 @@ const dto = {
 beforeEach(() => {
   vi.clearAllMocks();
   summaryMock.mockReturnValue({ data: dto, isLoading: false, isError: false });
+  photosMock.mockReturnValue({ data: [] });
+  currentUserMock.mockReturnValue({ data: { id: 'org-1' } });
+});
+
+const photo = (id: string, uploadedByUserId: string | null): GameNightPhotoDto => ({
+  id,
+  photoUrl: `https://storage.test/${id}.jpg`,
+  thumbnailUrl: null,
+  caption: null,
+  uploadedByUserId,
+  uploadedAt: '2026-08-01T22:00:00.000Z',
+});
+
+describe('NightSummaryClientView — who can delete a photo (#5515)', () => {
+  const VIEWER = '2b6f8c1d-3e4a-4b5c-8d9e-0f1a2b3c4d5e';
+  const OTHER = '3c7a9d2e-4f5b-4c6d-9e0f-1a2b3c4d5e6f';
+
+  beforeEach(() => {
+    photosMock.mockReturnValue({
+      data: [photo('mine', VIEWER), photo('theirs', OTHER), photo('orphan', null)],
+    });
+    currentUserMock.mockReturnValue({ data: { id: VIEWER } });
+  });
+
+  it('a participant deletes only their own photo, not one whose uploader deleted the account', () => {
+    summaryMock.mockReturnValue({
+      data: { ...dto, isViewerOrganizer: false },
+      isLoading: false,
+      isError: false,
+    });
+    render(<NightSummaryClientView nightId="gn-1" />);
+
+    expect(screen.getByTestId('photo-mine')).toHaveAttribute('data-deletable', 'true');
+    expect(screen.getByTestId('photo-theirs')).toHaveAttribute('data-deletable', 'false');
+    expect(screen.getByTestId('photo-orphan')).toHaveAttribute('data-deletable', 'false');
+  });
+
+  it('a viewer not yet known matches no photo, not even one without an uploader', () => {
+    summaryMock.mockReturnValue({
+      data: { ...dto, isViewerOrganizer: false },
+      isLoading: false,
+      isError: false,
+    });
+    currentUserMock.mockReturnValue({ data: undefined });
+    render(<NightSummaryClientView nightId="gn-1" />);
+
+    expect(screen.getByTestId('photo-orphan')).toHaveAttribute('data-deletable', 'false');
+    expect(screen.getByTestId('photo-mine')).toHaveAttribute('data-deletable', 'false');
+  });
+
+  it('the organizer can still remove a photo whose uploader deleted the account', () => {
+    render(<NightSummaryClientView nightId="gn-1" />);
+
+    expect(screen.getByTestId('photo-orphan')).toHaveAttribute('data-deletable', 'true');
+    expect(screen.getByTestId('photo-theirs')).toHaveAttribute('data-deletable', 'true');
+  });
 });
 
 describe('NightSummaryClientView', () => {

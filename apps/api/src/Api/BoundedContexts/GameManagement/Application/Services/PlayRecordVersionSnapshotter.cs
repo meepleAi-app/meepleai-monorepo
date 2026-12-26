@@ -48,7 +48,7 @@ internal static class PlayRecordVersionSnapshotter
             .GetNextVersionNumberAsync(record.Id, ct)
             .ConfigureAwait(false);
 
-        var version = new PlayRecordVersion(
+        var version = PlayRecordVersion.Snapshot(
             Guid.NewGuid(),
             record.Id,
             versionNumber,

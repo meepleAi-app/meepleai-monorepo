@@ -32,9 +32,13 @@ public class GetPlayRecordVersionsQueryHandlerTests
             new PlayRecordPermissionChecker(recordRepo.Object));
     }
 
-    private static PlayRecordVersion MakeVersion(int number, string? notes = null, string? location = null)
+    private static PlayRecordVersion MakeVersion(int number, string? notes = null, string? location = null) =>
+        MakeVersion(number, CreatorId, notes, location);
+
+    // The versions the handler reads come from the repository, which rebuilds them with Restore.
+    private static PlayRecordVersion MakeVersion(int number, Guid? author, string? notes = null, string? location = null)
     {
-        return new PlayRecordVersion(
+        return PlayRecordVersion.Restore(
             Guid.NewGuid(),
             RecordId,
             number,
@@ -42,7 +46,29 @@ public class GetPlayRecordVersionsQueryHandlerTests
             notes,
             location,
             new DateTime(2026, 6, number, 0, 0, 0, DateTimeKind.Utc),
-            CreatorId);
+            author);
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_AVersionWhoseAuthorIsGone_StaysInTheHistory_WithoutAnAuthor()
+    {
+        var versionRepo = new Mock<IPlayRecordVersionRepository>();
+        versionRepo
+            .Setup(v => v.GetRecentAsync(RecordId, 5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { MakeVersion(2, author: null, notes: "Prima"), MakeVersion(1) });
+
+        var recordRepo = new Mock<IPlayRecordRepository>();
+        recordRepo
+            .Setup(r => r.CanUserEditAsync(CreatorId, RecordId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var result = await CreateSut(versionRepo, recordRepo).Handle(
+            new GetPlayRecordVersionsQuery(RecordId, CreatorId),
+            CancellationToken.None);
+
+        result.Select(v => v.CreatedByUserId).Should().Equal(new Guid?[] { null, CreatorId });
+        result[0].Notes.Should().Be("Prima");
     }
 
     // -------------------------------------------------------------------------

@@ -18,7 +18,12 @@ internal sealed class PlayRecordVersion : SharedKernel.Domain.Entities.Entity<Gu
     public string? Notes { get; private set; }
     public string? Location { get; private set; }
     public DateTime CreatedAt { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>
+    /// Chi ha fatto la modifica. <see cref="Snapshot"/> lo vuole sempre; <c>null</c> arriva solo da
+    /// <see cref="Restore"/>, quando l'account non c'è più (#5515).
+    /// </summary>
+    public Guid? CreatedByUserId { get; private set; }
 
     /// <summary>EF Core parameterless constructor.</summary>
 #pragma warning disable CS8618
@@ -35,8 +40,8 @@ internal sealed class PlayRecordVersion : SharedKernel.Domain.Entities.Entity<Gu
     /// <param name="notes">Notes value at the time of the snapshot (nullable).</param>
     /// <param name="location">Location value at the time of the snapshot (nullable).</param>
     /// <param name="createdAt">UTC timestamp when the snapshot was created.</param>
-    /// <param name="createdByUserId">User who triggered the update that caused this snapshot.</param>
-    internal PlayRecordVersion(
+    /// <param name="createdByUserId">User who triggered the update that caused this snapshot (must not be empty).</param>
+    internal static PlayRecordVersion Snapshot(
         Guid id,
         Guid playRecordId,
         int versionNumber,
@@ -44,7 +49,38 @@ internal sealed class PlayRecordVersion : SharedKernel.Domain.Entities.Entity<Gu
         string? notes,
         string? location,
         DateTime createdAt,
-        Guid createdByUserId) : base(id)
+        Guid createdByUserId)
+    {
+        if (createdByUserId == Guid.Empty)
+            throw new ArgumentException("A new version needs who made the change.", nameof(createdByUserId));
+
+        return new PlayRecordVersion(id, playRecordId, versionNumber, sessionDate, notes, location, createdAt, createdByUserId);
+    }
+
+    /// <summary>
+    /// Rebuilds a version read from persistence. <paramref name="createdByUserId"/> is <c>null</c> when the account
+    /// of who made the change is gone (#5515): the version stays in the record's history.
+    /// </summary>
+    internal static PlayRecordVersion Restore(
+        Guid id,
+        Guid playRecordId,
+        int versionNumber,
+        DateTime sessionDate,
+        string? notes,
+        string? location,
+        DateTime createdAt,
+        Guid? createdByUserId) =>
+        new(id, playRecordId, versionNumber, sessionDate, notes, location, createdAt, createdByUserId);
+
+    private PlayRecordVersion(
+        Guid id,
+        Guid playRecordId,
+        int versionNumber,
+        DateTime sessionDate,
+        string? notes,
+        string? location,
+        DateTime createdAt,
+        Guid? createdByUserId) : base(id)
     {
         if (playRecordId == Guid.Empty)
             throw new ArgumentException("PlayRecordId cannot be empty.", nameof(playRecordId));

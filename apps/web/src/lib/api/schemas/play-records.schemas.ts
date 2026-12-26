@@ -58,7 +58,8 @@ export const PlayRecordPhotoSchema = z.object({
   thumbnailUrl: z.string().nullable(),
   ocrText: z.string().nullable(),
   caption: z.string().nullable(),
-  uploadedByUserId: z.string().uuid(),
+  // #5515: null when the uploader deleted the account; the photo stays with the record.
+  uploadedByUserId: z.string().uuid().nullable(),
   uploadedAt: z.string(),
 });
 export type PlayRecordPhoto = z.infer<typeof PlayRecordPhotoSchema>;
@@ -72,7 +73,8 @@ export const PlayRecordVersionSchema = z.object({
   notes: z.string().nullable(),
   location: z.string().nullable(),
   createdAt: z.string(),
-  createdByUserId: z.string().uuid(),
+  // #5515: null when the account of who made the change is gone; the version stays in the history.
+  createdByUserId: z.string().uuid().nullable(),
 });
 export type PlayRecordVersion = z.infer<typeof PlayRecordVersionSchema>;
 

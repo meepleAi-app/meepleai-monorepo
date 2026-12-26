@@ -13,7 +13,12 @@ public class VisionSnapshot
 
     public Guid Id { get; private set; }
     public Guid SessionId { get; private set; }
-    public Guid UserId { get; private set; }
+
+    /// <summary>
+    /// Chi ha scattato la foto. <see cref="Create"/> lo vuole sempre; <c>null</c> arriva solo dal database, quando
+    /// l'account non c'è più (#5515): EF lo legge direttamente, e lo snapshot resta alla sessione.
+    /// </summary>
+    public Guid? UserId { get; private set; }
     public int TurnNumber { get; private set; }
 
     [MaxLength(200)]

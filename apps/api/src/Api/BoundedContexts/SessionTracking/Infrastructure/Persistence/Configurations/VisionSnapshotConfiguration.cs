@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -26,8 +27,13 @@ internal sealed class VisionSnapshotConfiguration : IEntityTypeConfiguration<Vis
             .IsRequired();
 
         builder.Property(e => e.UserId)
-            .HasColumnName("user_id")
-            .IsRequired();
+            .HasColumnName("user_id");
+
+        // #5515: SET NULL — chi ha scattato la foto del tavolo; lo snapshot resta alla sessione e ai suoi partecipanti.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Property(e => e.TurnNumber)
             .HasColumnName("turn_number")

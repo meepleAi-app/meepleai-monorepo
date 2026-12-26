@@ -40,8 +40,9 @@ public class RestorePlayRecordVersionCommandHandlerTests
         return record;
     }
 
+    // The version the handler restores comes from the repository, which rebuilds it with Restore.
     private static PlayRecordVersion VersionOf(PlayRecord record, string? notes, string? location, DateTime? sessionDate = null) =>
-        new(
+        PlayRecordVersion.Restore(
             Guid.NewGuid(),
             record.Id,
             versionNumber: 1,

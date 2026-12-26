@@ -113,12 +113,22 @@ public sealed class GameNightPhotoUploadTests : IAsyncLifetime
         var organizer = Guid.NewGuid();
         var participant = Guid.NewGuid();
 
-        // #5515: game_night_rsvps.user_id has a key to users, so the participant is a user.
+        // #5515: game_night_rsvps.user_id has a key to users, so the participant is a user; and so is the organizer,
+        // because game_night_photos.UploadedByUserId has one too, and the organizer uploads photos here.
         _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
             Id = participant,
             Email = $"participant-{participant:N}@meepleai.test",
             DisplayName = "Participant",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizer,
+            Email = $"organizer-{organizer:N}@meepleai.test",
+            DisplayName = "Organizer",
             Role = "user",
             Tier = "free",
             CreatedAt = DateTime.UtcNow,

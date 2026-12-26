@@ -18,7 +18,10 @@ public class PlayRecordPhotoEntity
     public string? OcrText { get; set; }
     public double? OcrConfidence { get; set; }
     public string? Caption { get; set; }
-    public Guid UploadedByUserId { get; set; }
+    /// <summary>
+    /// Chi l'ha caricata. <c>null</c> quando il suo account non c'è più (#5515): la foto resta alla partita.
+    /// </summary>
+    public Guid? UploadedByUserId { get; set; }
     public DateTime UploadedAt { get; set; }
 
     // Navigation property

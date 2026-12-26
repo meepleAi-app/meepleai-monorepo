@@ -414,6 +414,14 @@ describe('#4562 fetta 3 — il rilevatore dei testi di un solo tema sui pulsanti
     expect(found(row('bg-white text-slate-200'))).toContain('riposo:text-current');
   });
 
+  it('eredita il testo da un antenato senza fondo, sopra il fondo di uno più fuori', () => {
+    const nested = (ink: string): string =>
+      `<div className="bg-red-700"><span className="${ink}">` +
+      `<Button variant="ghost" className="text-current hover:bg-transparent">x</Button></span></div>`;
+    expect(found(nested('text-white'))).toEqual([]);
+    expect(found(nested('text-red-800'))).toContain('riposo:text-current');
+  });
+
   it('non chiede contrasto a un pulsante inattivo o invisibile', () => {
     expect(
       found(`<Button variant="ghost" className="text-slate-200 cursor-not-allowed">x</Button>`)

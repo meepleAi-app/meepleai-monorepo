@@ -40,9 +40,14 @@ export function NightSummaryClientView({ nightId }: NightSummaryClientViewProps)
   const [uploadOpen, setUploadOpen] = useState(false);
 
   const isViewerOrganizer = summaryQuery.data?.isViewerOrganizer ?? false;
+  const viewerId = currentUser?.id;
+  // #5515: a photo whose uploader deleted the account has `uploadedByUserId: null`, and that is
+  // nobody's photo: only the organizer can still remove it, as the backend decides.
   const canDeletePhoto = useCallback(
-    (photo: GameNightPhotoDto) => isViewerOrganizer || photo.uploadedByUserId === currentUser?.id,
-    [isViewerOrganizer, currentUser?.id]
+    (photo: GameNightPhotoDto) =>
+      isViewerOrganizer ||
+      (photo.uploadedByUserId != null && viewerId != null && photo.uploadedByUserId === viewerId),
+    [isViewerOrganizer, viewerId]
   );
   const handleDeletePhoto = useCallback(
     (photoId: string) => deletePhoto.mutate(photoId),

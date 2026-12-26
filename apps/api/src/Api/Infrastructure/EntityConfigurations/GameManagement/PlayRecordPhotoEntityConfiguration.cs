@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,7 +25,6 @@ internal class PlayRecordPhotoEntityConfiguration : IEntityTypeConfiguration<Pla
         builder.Property(e => e.OcrText);
         builder.Property(e => e.OcrConfidence);
         builder.Property(e => e.Caption).HasMaxLength(500);
-        builder.Property(e => e.UploadedByUserId).IsRequired();
         builder.Property(e => e.UploadedAt).IsRequired();
 
         // FK to play_records (cascade-delete: photo orphans removed when record is deleted)
@@ -32,6 +32,12 @@ internal class PlayRecordPhotoEntityConfiguration : IEntityTypeConfiguration<Pla
             .WithMany(r => r.Photos)
             .HasForeignKey(e => e.PlayRecordId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — chi ha caricato la foto; la foto resta alla partita e agli altri giocatori, con il file.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UploadedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Unique index: same photo cannot be attached twice to the same record
         builder.HasIndex(e => new { e.PlayRecordId, e.Sha256Hash })

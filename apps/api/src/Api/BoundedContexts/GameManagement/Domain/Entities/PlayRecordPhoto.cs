@@ -18,7 +18,13 @@ internal sealed class PlayRecordPhoto : Entity<Guid>
     public string? OcrText { get; private set; }
     public double? OcrConfidence { get; private set; }
     public string? Caption { get; private set; }
-    public Guid UploadedByUserId { get; private set; }
+
+    /// <summary>
+    /// Chi l'ha caricata. <see cref="PlayRecord.AddPhoto"/> lo vuole sempre; <c>null</c> arriva solo da
+    /// <see cref="PlayRecord.RestorePhoto"/>, quando l'account non c'è più (#5515).
+    /// </summary>
+    public Guid? UploadedByUserId { get; private set; }
+
     public DateTime UploadedAt { get; private set; }
 
 #pragma warning disable CS8618
@@ -35,7 +41,7 @@ internal sealed class PlayRecordPhoto : Entity<Guid>
         string? ocrText,
         double? ocrConfidence,
         string? caption,
-        Guid uploadedByUserId,
+        Guid? uploadedByUserId,
         DateTime uploadedAt) : base(id)
     {
         if (playRecordId == Guid.Empty)

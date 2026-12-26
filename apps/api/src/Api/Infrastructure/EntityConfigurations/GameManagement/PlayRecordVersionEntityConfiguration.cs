@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -23,7 +24,6 @@ internal class PlayRecordVersionEntityConfiguration : IEntityTypeConfiguration<P
         builder.Property(e => e.Notes).HasMaxLength(2000);
         builder.Property(e => e.Location).HasMaxLength(255);
         builder.Property(e => e.CreatedAt).IsRequired();
-        builder.Property(e => e.CreatedByUserId).IsRequired();
 
         // FK to play_records (cascade-delete: version history removed when record is deleted)
         builder.HasOne(e => e.PlayRecord)
@@ -31,6 +31,12 @@ internal class PlayRecordVersionEntityConfiguration : IEntityTypeConfiguration<P
             .HasForeignKey(e => e.PlayRecordId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — chi ha fatto la modifica; la versione resta nella storia della partita.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Unique index: enforces (PlayRecordId, VersionNumber) uniqueness.
         builder.HasIndex(e => new { e.PlayRecordId, e.VersionNumber })

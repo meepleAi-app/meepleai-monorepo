@@ -364,7 +364,8 @@ export const GameNightPhotoDtoSchema = z.object({
   photoUrl: z.string(),
   thumbnailUrl: z.string().nullable(),
   caption: z.string().nullable(),
-  uploadedByUserId: z.string().uuid(),
+  // #5515: null when the uploader deleted the account; the photo stays with the night.
+  uploadedByUserId: z.string().uuid().nullable(),
   uploadedAt: z.string(),
 });
 export type GameNightPhotoDto = z.infer<typeof GameNightPhotoDtoSchema>;

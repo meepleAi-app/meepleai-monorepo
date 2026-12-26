@@ -314,11 +314,14 @@ internal sealed class PlayRecord : AggregateRoot<Guid>
     /// <summary>
     /// Attaches an uploaded photo. Max 10 per record (#2436 PR-B, ADR-067). Raises a domain event.
     /// </summary>
+    /// <remarks>Una foto nuova ha sempre chi l'ha caricata: l'autore <c>null</c> è solo di una foto riletta (#5515).</remarks>
     public void AddPhoto(
         Guid photoId, string blobUrl, string? thumbnailUrl, long fileSizeBytes,
         string sha256Hash, string? ocrText, double? ocrConfidence, string? caption,
         Guid uploadedByUserId, TimeProvider? timeProvider = null)
     {
+        if (uploadedByUserId == Guid.Empty)
+            throw new ArgumentException("A new photo needs who uploaded it", nameof(uploadedByUserId));
         if (_photos.Count >= 10)
             throw new DomainException("Cannot attach more than 10 photos to a play record");
 
@@ -333,10 +336,11 @@ internal sealed class PlayRecord : AggregateRoot<Guid>
     /// <summary>
     /// Repository-only reconstitution from persistence (no domain event).
     /// </summary>
+    /// <remarks><paramref name="uploadedByUserId"/> è <c>null</c> quando l'account di chi l'ha caricata non c'è più (#5515).</remarks>
     internal void RestorePhoto(
         Guid photoId, string blobUrl, string? thumbnailUrl, long fileSizeBytes,
         string sha256Hash, string? ocrText, double? ocrConfidence, string? caption,
-        Guid uploadedByUserId, DateTime uploadedAt)
+        Guid? uploadedByUserId, DateTime uploadedAt)
     {
         _photos.Add(new PlayRecordPhoto(photoId, Id, blobUrl, thumbnailUrl, fileSizeBytes,
             sha256Hash, ocrText, ocrConfidence, caption, uploadedByUserId, uploadedAt));

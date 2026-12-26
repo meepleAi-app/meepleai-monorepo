@@ -135,8 +135,8 @@ internal sealed class PlayRecordVersionRepository : RepositoryBase, IPlayRecordV
     private static PlayRecordVersion MapToDomain(PlayRecordVersionEntity entity)
     {
         // PlayRecordVersion is a simple Entity<Guid> with no domain events.
-        // Use the internal constructor directly — repositories share the same assembly.
-        return new PlayRecordVersion(
+        // #5515: Restore, not Snapshot — CreatedByUserId is NULL when that account is gone.
+        return PlayRecordVersion.Restore(
             entity.Id,
             entity.PlayRecordId,
             entity.VersionNumber,

@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { RecalcJobStatusDtoSchema } from '../admin-mechanic-extractor-validation.schemas';
 import { RuleSpecCommentSchema } from '../chat.schemas';
 import { ConfigurationHistoryDtoSchema } from '../config.schemas';
+import { GameNightPhotoDtoSchema } from '../game-nights.schemas';
 import { LiveSessionDtoSchema } from '../live-sessions.schemas';
-import { PlayRecordDtoSchema } from '../play-records.schemas';
+import {
+  PlayRecordDtoSchema,
+  PlayRecordPhotoSchema,
+  PlayRecordVersionSchema,
+} from '../play-records.schemas';
 import { SessionDtoSchema } from '../session-tracking.schemas';
 
 /**
@@ -21,6 +26,10 @@ describe.each([
   ['SessionDto.userId', SessionDtoSchema.shape.userId],
   ['ConfigurationHistoryDto.changedByUserId', ConfigurationHistoryDtoSchema.shape.changedByUserId],
   ['RecalcJobStatusDto.triggeredByUserId', RecalcJobStatusDtoSchema.shape.triggeredByUserId],
+  // #5515 2/3: the photos of nights and records, and the record's versions, stay with the others.
+  ['GameNightPhotoDto.uploadedByUserId', GameNightPhotoDtoSchema.shape.uploadedByUserId],
+  ['PlayRecordPhoto.uploadedByUserId', PlayRecordPhotoSchema.shape.uploadedByUserId],
+  ['PlayRecordVersion.createdByUserId', PlayRecordVersionSchema.shape.createdByUserId],
 ])('%s (#5369)', (_name, field) => {
   it('accepts null: the author deleted the account', () => {
     expect(field.safeParse(null).success).toBe(true);

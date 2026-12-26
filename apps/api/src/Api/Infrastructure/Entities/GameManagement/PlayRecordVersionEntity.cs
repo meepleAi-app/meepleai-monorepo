@@ -20,7 +20,10 @@ public class PlayRecordVersionEntity
 
     // Audit
     public DateTime CreatedAt { get; set; }
-    public Guid CreatedByUserId { get; set; }
+    /// <summary>
+    /// Chi ha fatto la modifica. <c>null</c> quando il suo account non c'è più (#5515): la versione resta alla partita.
+    /// </summary>
+    public Guid? CreatedByUserId { get; set; }
 
     // Navigation property
     public PlayRecordEntity? PlayRecord { get; set; }

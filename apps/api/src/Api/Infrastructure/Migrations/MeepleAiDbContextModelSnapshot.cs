@@ -3051,7 +3051,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");
 
@@ -3062,6 +3062,8 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("SessionId")
                         .HasDatabaseName("ix_vision_snapshots_session_id");
+
+                    b.HasIndex("UserId");
 
                     b.HasIndex("SessionId", "TurnNumber")
                         .HasDatabaseName("ix_vision_snapshots_session_turn");
@@ -5763,13 +5765,15 @@ namespace Api.Infrastructure.Migrations
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UploadedByUserId")
+                    b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("GameNightId")
                         .HasDatabaseName("IX_game_night_photos_GameNightId");
+
+                    b.HasIndex("UploadedByUserId");
 
                     b.HasIndex("GameNightId", "Sha256Hash")
                         .IsUnique()
@@ -6806,13 +6810,15 @@ namespace Api.Infrastructure.Migrations
                     b.Property<DateTime>("UploadedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UploadedByUserId")
+                    b.Property<Guid?>("UploadedByUserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
                     b.HasIndex("PlayRecordId")
                         .HasDatabaseName("IX_play_record_photos_PlayRecordId");
+
+                    b.HasIndex("UploadedByUserId");
 
                     b.HasIndex("PlayRecordId", "Sha256Hash")
                         .IsUnique()
@@ -6830,7 +6836,7 @@ namespace Api.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("CreatedByUserId")
+                    b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Location")
@@ -6851,6 +6857,8 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("PlayRecordId", "CreatedAt")
                         .HasDatabaseName("IX_play_record_versions_record_createdat");
@@ -17379,6 +17387,14 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.VisionSnapshot", b =>
+                {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Api.BoundedContexts.SessionTracking.Domain.Entities.VisionSnapshotImage", b =>
                 {
                     b.HasOne("Api.BoundedContexts.SessionTracking.Domain.Entities.VisionSnapshot", null)
@@ -17840,6 +17856,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("GameNightId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.GameNightPlaylistEntity", b =>
@@ -18048,11 +18069,21 @@ namespace Api.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("PlayRecord");
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.PlayRecordVersionEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.PlayRecordEntity", "PlayRecord")
                         .WithMany()
                         .HasForeignKey("PlayRecordId")

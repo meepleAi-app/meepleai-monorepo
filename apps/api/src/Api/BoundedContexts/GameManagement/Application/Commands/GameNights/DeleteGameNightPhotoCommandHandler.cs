@@ -48,7 +48,10 @@ internal sealed class DeleteGameNightPhotoCommandHandler : ICommandHandler<Delet
         var night = await _eventRepository.GetByIdAsync(command.GameNightId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("GameNight", command.GameNightId.ToString());
 
-        var canDelete = photo.UploadedByUserId == command.UserId || night.OrganizerId == command.UserId;
+        // #5515: a photo whose uploader's account is gone has no uploader, and that matches nobody; the organizer can
+        // still remove it.
+        var isUploader = photo.UploadedByUserId is { } uploader && uploader == command.UserId;
+        var canDelete = isUploader || night.OrganizerId == command.UserId;
         if (!canDelete)
             throw new ForbiddenException("Only the uploader or the organizer can delete this photo.");
 

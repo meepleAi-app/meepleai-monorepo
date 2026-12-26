@@ -37,6 +37,7 @@ public record PlayRecordDto(
 /// <summary>
 /// A photo attached to a play record, exposed for read (#2436 PR-C).
 /// <c>Url</c>/<c>ThumbnailUrl</c> are presigned download URLs (or raw paths on local storage).
+/// <c>UploadedByUserId</c> is <c>null</c> when the uploader's account is gone (#5515).
 /// </summary>
 public record PlayRecordPhotoDto(
     Guid Id,
@@ -44,6 +45,6 @@ public record PlayRecordPhotoDto(
     string? ThumbnailUrl,
     string? OcrText,
     string? Caption,
-    Guid UploadedByUserId,
+    Guid? UploadedByUserId,
     DateTime UploadedAt
 );

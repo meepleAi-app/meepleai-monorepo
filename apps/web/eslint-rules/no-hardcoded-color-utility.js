@@ -21,9 +21,13 @@
  *     class, arbitrary HSL/RGB, or a gradient). Rationale: the mockup
  *     convention `.e-bg { color: #fff }` puts white text on colored surfaces —
  *     that pattern is intentional and should not be flagged.
- *   - NOT `text-white` on an entity colour (`bg-entity-*`, `bg-[hsl(var(--c-<entity>))]`,
- *     #4562): there it is 1.79–3.26:1 in the dark theme, where the entity colours are light.
- *     The ink is `text-on-entity`: white in the light theme, the page background in the dark.
+ *   - NOT `text-white` on an entity colour (`bg-entity-*`, or an arbitrary fill of
+ *     `hsl(var(--c-<entity>))`, #4562): there it is 1.79–3.26:1 in the dark theme, where the
+ *     entity colours are light. The ink is `text-on-entity`: white in the light theme, the page
+ *     background in the dark.
+ *     Do not write the arbitrary class whole here with a placeholder in it: Tailwind scans this
+ *     file, turns it into a rule, and `<entity>` is not valid CSS, so the stylesheet stops
+ *     compiling.
  *
  * To suppress in unavoidable cases (e.g. legacy parity until cluster migration):
  *   // eslint-disable-next-line local/no-hardcoded-color-utility -- <reason>

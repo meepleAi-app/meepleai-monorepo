@@ -74,7 +74,7 @@ export function StatisticsView() {
               data-testid={`range-${p}`}
               className={
                 preset === p
-                  ? 'rounded-md bg-entity-game px-3 py-1.5 text-[11px] font-bold text-white'
+                  ? 'rounded-md bg-entity-game px-3 py-1.5 text-[11px] font-bold text-on-entity'
                   : 'rounded-md px-3 py-1.5 text-[11px] font-bold text-muted-foreground hover:text-foreground'
               }
             >

@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * DesktopDropFallback — SP6 Phase C.2.B v2 component (Issue #789).
  *
@@ -210,9 +209,9 @@ export function DesktopDropFallback({
         onClick={handleBrowseClick}
         aria-label={labels.ctaAria}
         className={clsx(
-          'rounded-lg border-none px-6 py-3 text-sm font-bold text-white',
+          'rounded-lg border-none px-6 py-3 text-sm font-bold text-on-entity',
           'cursor-pointer transition-opacity motion-reduce:transition-none',
-          'hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500'
+          'hover:ring-2 hover:ring-entity-game/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500'
         )}
         style={{ backgroundColor: 'var(--color-entity-game)' }}
       >

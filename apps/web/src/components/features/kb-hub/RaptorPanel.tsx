@@ -183,7 +183,7 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
               type="button"
               onClick={onRebuild}
               data-slot="kb-hub-raptor-rebuild-cta"
-              className="w-full rounded-md bg-[hsl(var(--c-warning-ink))] px-4 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-[hsl(var(--c-warning-ink)/0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-warning))] focus-visible:ring-offset-2"
+              className="w-full rounded-md bg-[hsl(var(--c-warning-ink))] px-4 py-2.5 text-sm font-bold text-on-entity shadow-md transition-colors hover:ring-2 hover:ring-[hsl(var(--c-warning-ink)/0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-warning))] focus-visible:ring-offset-2"
             >
               {labels.rebuildCta}
             </button>

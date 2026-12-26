@@ -94,7 +94,7 @@ export function KBRulesQuickGlance({
                 className={[
                   'rounded-pill px-2.5 py-0.5 border-0 cursor-pointer',
                   'font-mono text-[9.5px] font-extrabold uppercase tracking-wider',
-                  'bg-[hsl(var(--c-danger))] text-white',
+                  'bg-destructive text-destructive-foreground',
                 ].join(' ')}
               >
                 ↻ Riprova

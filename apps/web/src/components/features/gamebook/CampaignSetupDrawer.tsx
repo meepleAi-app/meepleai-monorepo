@@ -344,7 +344,7 @@ export function CampaignSetupDrawer({
                 type="button"
                 onClick={() => setStep((step + 1) as StepId)}
                 disabled={step === 1 ? !titleValid : false}
-                className="rounded-md bg-[hsl(var(--c-session))] px-5 py-2 text-sm font-bold text-white shadow-[0_4px_14px_hsl(var(--c-session)/0.35)] hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md bg-[hsl(var(--c-session))] px-5 py-2 text-sm font-bold text-on-entity shadow-[0_4px_14px_hsl(var(--c-session)/0.35)] hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                 data-testid="campaign-setup-next"
               >
                 Avanti →
@@ -354,7 +354,7 @@ export function CampaignSetupDrawer({
                 type="button"
                 onClick={() => mutation.mutate()}
                 disabled={mutation.isPending || !titleValid}
-                className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--c-session))] px-5 py-2 text-sm font-bold text-white shadow-[0_4px_14px_hsl(var(--c-session)/0.35)] hover:-translate-y-px disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--c-session))] px-5 py-2 text-sm font-bold text-on-entity shadow-[0_4px_14px_hsl(var(--c-session)/0.35)] hover:-translate-y-px disabled:opacity-50"
                 data-testid="campaign-setup-submit"
               >
                 {mutation.isPending ? 'Creazione…' : '📖 Inizia sessione'}

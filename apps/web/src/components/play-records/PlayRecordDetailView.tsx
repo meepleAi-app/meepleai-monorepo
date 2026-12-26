@@ -10,7 +10,7 @@
  * @see plan `docs/superpowers/plans/2026-05-29-play-records-reskin.md` Task 2
  * @see mockup `admin-mockups/design_files/sp4-play-records-detail.jsx`
  */
-/* eslint-disable local/no-hardcoded-color-utility -- text-white on ErrorState link uses colored bg via style prop, following .e-bg mockup pattern */
+
 'use client';
 
 import type { ReactElement } from 'react';
@@ -59,8 +59,7 @@ function ErrorState({ message }: { message: string }): ReactElement {
       <p className="mb-4 text-sm text-muted-foreground">{message}</p>
       <Link
         href="/play-records"
-        className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold text-white"
-        style={{ background: 'hsl(var(--c-danger))' }}
+        className="inline-flex items-center gap-1.5 rounded-md bg-destructive px-3 py-1.5 text-sm font-bold text-destructive-foreground"
       >
         ← Torna alle partite
       </Link>

@@ -8,7 +8,7 @@
  *
  * @see PlayRecordDetailView — thin wrapper that handles hooks + loading/error guards
  */
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / gradient covers intentionally use colored bg following .e-bg mockup pattern */
+
 'use client';
 
 import { useState, type ReactElement } from 'react';
@@ -383,7 +383,7 @@ export function PlayRecordDetailBody({
             </div>
             <Link
               href="/play-records/new"
-              className="shrink-0 rounded-md px-4 py-2 text-sm font-extrabold text-white shadow-md"
+              className="shrink-0 rounded-md px-4 py-2 text-sm font-extrabold text-on-entity shadow-md"
               style={{
                 background: entityHsl('session'),
                 boxShadow: `0 4px 14px ${entityHsl('session', 0.4)}`,

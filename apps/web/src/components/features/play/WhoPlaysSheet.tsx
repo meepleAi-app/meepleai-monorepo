@@ -685,7 +685,7 @@ function Initials({
         'flex shrink-0 items-center justify-center rounded-full font-extrabold',
         size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-xs',
         // The dark theme lightens the player's colour: white on it is 3.22:1, the dark background 5.42.
-        guest ? 'bg-muted text-foreground' : 'bg-entity-player text-white dark:text-background'
+        guest ? 'bg-muted text-foreground' : 'bg-entity-player text-on-entity'
       )}
     >
       {initials}

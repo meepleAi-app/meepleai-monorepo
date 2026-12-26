@@ -70,10 +70,7 @@ export interface ObjectivesScoringData {
 
 /** Discriminated union over all 4 scoring modes. */
 export type ScoringPanelData =
-  | PointsScoringData
-  | RankingScoringData
-  | BinaryWinScoringData
-  | ObjectivesScoringData;
+  PointsScoringData | RankingScoringData | BinaryWinScoringData | ObjectivesScoringData;
 
 export interface ScoringPanelRendererLabels {
   readonly points: {
@@ -233,7 +230,7 @@ function RankingPanel({
                 className={[
                   'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold',
                   isFirst
-                    ? 'bg-entity-session text-white'
+                    ? 'bg-entity-session text-on-entity'
                     : 'bg-entity-session/15 text-entity-session',
                 ].join(' ')}
               >
@@ -316,7 +313,7 @@ function BinaryWinPanel({
                 className={[
                   'inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold',
                   player.isWinner
-                    ? 'bg-entity-session text-white'
+                    ? 'bg-entity-session text-on-entity'
                     : 'border border-border bg-muted text-muted-foreground',
                 ].join(' ')}
                 aria-hidden="false"
@@ -420,7 +417,7 @@ function ObjectivesPanel({
                 className={[
                   'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-xs font-bold',
                   obj.done
-                    ? 'bg-entity-session text-white'
+                    ? 'bg-entity-session text-on-entity'
                     : 'border-2 border-border bg-transparent text-transparent',
                 ].join(' ')}
               >

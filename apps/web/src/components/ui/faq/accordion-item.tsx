@@ -78,7 +78,7 @@ export function AccordionItem({
             'inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full',
             'transition-[transform,background-color,color] duration-200 ease-out',
             isOpen
-              ? 'bg-[hsl(var(--c-game))] text-white rotate-180'
+              ? 'bg-[hsl(var(--c-game))] text-on-entity rotate-180'
               : 'bg-[var(--bg-muted)] text-[var(--text-sec)] rotate-0'
           )}
         >

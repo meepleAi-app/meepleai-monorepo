@@ -169,7 +169,7 @@ export function HeroSearch(props: HeroSearchProps): JSX.Element {
               aria-pressed={mode === modeValue}
               className={`px-4 py-2 rounded-md text-sm font-semibold transition-colors ${
                 mode === modeValue
-                  ? 'bg-entity-kb text-white'
+                  ? 'bg-entity-kb text-on-entity'
                   : 'bg-entity-kb/10 text-entity-kb-text border border-entity-kb/20 hover:bg-entity-kb/20'
               }`}
             >
@@ -187,7 +187,7 @@ export function HeroSearch(props: HeroSearchProps): JSX.Element {
           type="button"
           className={`px-6 py-2.5 rounded-md font-bold transition-colors ${
             canSubmit
-              ? 'bg-entity-kb text-white hover:bg-entity-kb/90 cursor-pointer'
+              ? 'bg-entity-kb text-on-entity hover:ring-2 hover:ring-entity-kb/40 cursor-pointer'
               : 'bg-muted text-muted-foreground opacity-50 cursor-not-allowed'
           }`}
           aria-label={labels.submit}

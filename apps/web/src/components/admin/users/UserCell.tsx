@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white on the entity-tinted gradient avatar; mockup .user-avatar pattern. */
 import React from 'react';
 
 export interface UserCellUser {
@@ -23,7 +22,7 @@ export function UserCell({ user }: UserCellProps) {
     <div className="flex items-center gap-2 min-w-0" data-testid="user-cell">
       <span
         data-testid="user-cell-avatar"
-        className="shrink-0 grid place-items-center w-7 h-7 rounded-full text-white text-[11px] font-bold"
+        className="shrink-0 grid place-items-center w-7 h-7 rounded-full text-on-entity text-[11px] font-bold"
         style={{
           background: 'linear-gradient(135deg, hsl(var(--c-player)), hsl(var(--c-chat)))',
         }}

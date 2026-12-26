@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or decorative inline gradient; mockup .e-bg pattern. Will be re-evaluated in DS-15 finalization audit. */
 'use client';
 
 /**
@@ -168,7 +167,7 @@ export function PlayPanel() {
         onClick={() => router.push('/sessions/new')}
         className="absolute bottom-20 right-4 lg:bottom-6 lg:right-6 z-40
                    w-14 h-14 rounded-full flex items-center justify-center
-                   text-white shadow-lg hover:shadow-xl
+                   text-on-entity shadow-lg hover:shadow-xl
                    transition-all duration-200 hover:scale-105 active:scale-95"
         style={{ backgroundColor: entityHsl('session') }}
         aria-label="Nuova Sessione"

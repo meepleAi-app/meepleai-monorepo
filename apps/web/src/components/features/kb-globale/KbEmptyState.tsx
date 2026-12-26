@@ -138,7 +138,7 @@ export function KbEmptyState({
             // Typography
             'font-semibold text-sm',
             // Styling: KB entity color (text-white allowed: same string as bg-entity-kb per DS-15)
-            'bg-entity-kb text-white hover:bg-entity-kb/90',
+            'bg-entity-kb text-on-entity hover:ring-2 hover:ring-entity-kb/40',
             // Border + Transitions
             'border border-entity-kb',
             'rounded-md',

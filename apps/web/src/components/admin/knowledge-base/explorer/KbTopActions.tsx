@@ -18,7 +18,7 @@ export function KbTopActions() {
       </div>
       <Link
         href="/admin/knowledge-base/upload"
-        className="inline-flex items-center gap-1.5 rounded-md bg-entity-kb px-3 py-1.5 text-sm font-semibold text-white shadow-sm hover:brightness-110"
+        className="inline-flex items-center gap-1.5 rounded-md bg-entity-kb px-3 py-1.5 text-sm font-semibold text-on-entity shadow-sm hover:ring-2 hover:ring-entity-kb/40"
       >
         + Upload PDF
       </Link>

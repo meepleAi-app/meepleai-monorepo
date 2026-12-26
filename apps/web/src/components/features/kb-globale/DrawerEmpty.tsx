@@ -29,7 +29,7 @@ export function DrawerEmpty({
       <button
         type="button"
         onClick={onCta}
-        className="px-4 py-2 rounded-md bg-entity-kb text-white dark:text-background text-sm font-medium cursor-pointer transition-shadow hover:ring-2 hover:ring-entity-kb/40"
+        className="px-4 py-2 rounded-md bg-entity-kb text-on-entity text-sm font-medium cursor-pointer transition-shadow hover:ring-2 hover:ring-entity-kb/40"
       >
         {labels.cta}
       </button>

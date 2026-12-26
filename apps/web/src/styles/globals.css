@@ -590,6 +590,9 @@
   --color-entity-toolkit-text: hsl(var(--c-toolkit-text));  /* darker variant for AA when used as text on light bg (#1094 Real-C-E gamebook ready pill) */
   --color-entity-tool:    hsl(var(--c-tool));
   --color-entity-tool-text: hsl(var(--c-tool-text));       /* #2955: AA text-on-tint */
+  /* #4562: l'inchiostro sui fondi pieni di entità, `text-on-entity`: bianco nel chiaro, il fondo
+     della pagina nello scuro (design-tokens-canonical.css). */
+  --color-on-entity: hsl(var(--c-on-entity));
 
   /* #5305 — la tinta del gioco: utility fisse (bg-tint, text-tint-fg, bg-tint-cta…) che leggono le
      variabili dello scope [data-tint] più vicino (design-tokens-canonical.css). `inline` perché

@@ -214,7 +214,7 @@ function CardCta({ vm, labels, onAction, rsvpDisabled }: CardCtaProps): React.JS
       <button
         type="button"
         onClick={() => onAction('edit')}
-        className="rounded-md bg-entity-event px-3 py-1.5 text-xs font-extrabold text-white"
+        className="rounded-md bg-entity-event px-3 py-1.5 text-xs font-extrabold text-on-entity"
       >
         {labels.edit}
       </button>

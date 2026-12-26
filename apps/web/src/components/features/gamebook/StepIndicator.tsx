@@ -80,14 +80,17 @@ function StepCircle({ stepNumber, state, label, ariaCurrent }: StepCircleProps):
           'flex h-8 w-8 items-center justify-center rounded-full border-2 text-sm font-bold tabular-nums',
           'transition-colors motion-reduce:transition-none',
           isDone || isActive
-            ? 'border-entity-game bg-entity-game text-white'
+            ? 'border-entity-game bg-entity-game text-on-entity'
             : 'border-border bg-transparent text-muted-foreground'
         )}
       >
         {isDone ? '✓' : stepNumber}
       </span>
       <span
-        className={clsx('text-xs font-semibold', isActive ? 'text-foreground' : 'text-muted-foreground')}
+        className={clsx(
+          'text-xs font-semibold',
+          isActive ? 'text-foreground' : 'text-muted-foreground'
+        )}
       >
         {label}
       </span>

@@ -267,9 +267,9 @@ export function JoinForm({
           'inline-flex w-full items-center justify-center gap-2',
           'px-3.5 py-2.5 rounded-md',
           'text-[14px] font-bold',
-          'border-0 bg-[hsl(var(--c-game))] text-white',
+          'border-0 bg-[hsl(var(--c-game))] text-on-entity',
           'transition-all duration-150 ease-out',
-          'hover:brightness-110',
+          'hover:ring-2 hover:ring-entity-game/40',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-game))] focus-visible:ring-offset-2',
           isSubmitting
             ? 'cursor-not-allowed opacity-65 shadow-none'

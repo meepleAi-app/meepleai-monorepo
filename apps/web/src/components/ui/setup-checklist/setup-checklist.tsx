@@ -45,7 +45,7 @@ export function SetupChecklist({
               aria-hidden="true"
               className={[
                 'inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-sm',
-                'text-[11px] font-extrabold leading-none text-white',
+                'text-[11px] font-extrabold leading-none text-on-entity',
                 item.done
                   ? 'bg-entity-toolkit border-0'
                   : 'border-[1.5px] border-border-strong bg-transparent',

@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * GamebookHero — SP6 Phase B Task 2 v2 component (Issue #788).
  *
@@ -86,9 +85,9 @@ export function GamebookHero({
           aria-label={labels.ctaAddManual}
           data-slot="gamebook-hero-cta"
           className={clsx(
-            'inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-semibold text-white shadow-sm sm:w-auto',
+            'inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-lg px-5 text-sm font-semibold text-on-entity shadow-sm sm:w-auto',
             'bg-entity-game transition-colors motion-reduce:transition-none',
-            'hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            'hover:ring-2 hover:ring-entity-game/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
           )}
         >
           <span aria-hidden="true">+</span>

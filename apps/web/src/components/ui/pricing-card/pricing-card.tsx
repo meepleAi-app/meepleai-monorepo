@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 primitive — see token-bridge-map.md for migration plan. */
 import type { CSSProperties, JSX } from 'react';
 
 import clsx from 'clsx';
@@ -109,10 +108,7 @@ export function PricingCard({
       style={rootStyle}
     >
       {highlighted && (
-        <span
-          className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold text-white"
-          style={{ backgroundColor: 'hsl(var(--c-game))' }}
-        >
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-entity-game text-xs font-semibold text-on-entity">
           Consigliato
         </span>
       )}

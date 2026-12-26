@@ -267,7 +267,7 @@ export default function VectorStorePage() {
             <Button
               onClick={() => void handleSearch()}
               disabled={searchLoading || !searchQuery.trim()}
-              className="gap-2 bg-entity-kb text-white hover:bg-entity-kb/90"
+              className="gap-2 bg-entity-kb text-on-entity hover:ring-2 hover:ring-entity-kb/40"
             >
               {searchLoading ? (
                 <RefreshCwIcon className="h-4 w-4 animate-spin" />

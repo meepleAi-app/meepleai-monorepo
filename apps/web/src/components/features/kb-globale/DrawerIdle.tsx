@@ -64,7 +64,7 @@ export function DrawerIdle({
         <button
           type="submit"
           aria-label={labels.sendLabel}
-          className="w-8 h-8 rounded-sm bg-entity-kb text-white dark:text-background text-sm cursor-pointer transition-shadow hover:ring-2 hover:ring-entity-kb/40"
+          className="w-8 h-8 rounded-sm bg-entity-kb text-on-entity text-sm cursor-pointer transition-shadow hover:ring-2 hover:ring-entity-kb/40"
         >
           ↑
         </button>

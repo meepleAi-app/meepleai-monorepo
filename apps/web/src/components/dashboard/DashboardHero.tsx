@@ -46,7 +46,7 @@ export function DashboardHero({ displayName }: DashboardHeroProps) {
       <div className="mt-5 flex gap-2">
         <Link
           href="/sessions/new"
-          className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--c-game))] px-5 py-2 text-xs font-bold text-white shadow-sm transition-transform hover:scale-[1.03]"
+          className="inline-flex items-center gap-1 rounded-full bg-[hsl(var(--c-game))] px-5 py-2 text-xs font-bold text-on-entity shadow-sm transition-transform hover:scale-[1.03]"
         >
           + Nuova sessione
         </Link>

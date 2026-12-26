@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 will introduce primitives encoding bg via className. */
 /**
  * PageThumb — SP6 Phase C.2.B v2 component (Issue #789).
  *
@@ -180,9 +179,9 @@ export function PageThumb({
           className={clsx(
             'absolute inset-x-0 bottom-0 flex items-center justify-center gap-1',
             'cursor-pointer border-none px-1 py-1',
-            'text-[9px] font-bold uppercase tracking-wider text-white',
+            'text-[9px] font-bold uppercase tracking-wider text-on-entity',
             'transition-opacity motion-reduce:transition-none',
-            'hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
+            'hover:ring-2 hover:ring-entity-event/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
           )}
           style={{ backgroundColor: 'var(--color-entity-event)' }}
         >

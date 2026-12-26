@@ -126,7 +126,7 @@ function SelectableGameCard({
             // in the DS-15 .e-bg exemption list for `text-white`.
             // #3010 FU3 — --c-success (base) with text-white is ~2.4:1 (fails
             // AA); swapped to --c-success-ink (dark) for ~6.12:1 white-on-ink.
-            className="absolute top-1.5 right-1.5 bg-[hsl(var(--c-success-ink))] text-white text-xs font-medium px-1.5 py-0.5 rounded"
+            className="absolute top-1.5 right-1.5 bg-[hsl(var(--c-success-ink))] text-on-entity text-xs font-medium px-1.5 py-0.5 rounded"
           >
             {labels.inLibraryBadge}
           </div>

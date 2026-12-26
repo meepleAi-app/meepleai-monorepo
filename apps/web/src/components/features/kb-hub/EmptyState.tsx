@@ -51,7 +51,7 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
         type="button"
         onClick={onUpload}
         data-slot="kb-hub-empty-upload-cta"
-        className="inline-flex items-center gap-2 rounded-md bg-entity-kb px-6 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+        className="inline-flex items-center gap-2 rounded-md bg-entity-kb px-6 py-3 text-sm font-bold text-on-entity shadow-md transition-colors hover:ring-2 hover:ring-entity-kb/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
       >
         <span aria-hidden="true">📤</span>
         {labels.ctaLabel}

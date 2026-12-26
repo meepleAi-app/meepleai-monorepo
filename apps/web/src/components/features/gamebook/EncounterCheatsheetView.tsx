@@ -182,8 +182,8 @@ function EntryState({
         aria-label={labels.entryCta}
         data-slot="encounter-entry-cta"
         className={clsx(
-          'flex items-center justify-between gap-3 rounded-lg bg-entity-event px-5 py-4 text-left text-white shadow-sm',
-          'font-bold transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none'
+          'flex items-center justify-between gap-3 rounded-lg bg-entity-event px-5 py-4 text-left text-on-entity shadow-sm',
+          'font-bold transition-colors hover:ring-2 hover:ring-entity-event/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none'
         )}
       >
         <span aria-hidden="true" className="text-2xl">
@@ -271,7 +271,7 @@ function ErrorState({
       <button
         type="button"
         onClick={onParse}
-        className="rounded-md bg-entity-event px-4 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md bg-entity-event px-4 py-2 text-sm font-semibold text-on-entity hover:ring-2 hover:ring-entity-event/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {labels.retry}
       </button>
@@ -423,7 +423,7 @@ function RenderedState({
         <button
           type="button"
           onClick={onResolve}
-          className="rounded-md bg-entity-event px-4 py-2 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md bg-entity-event px-4 py-2 text-sm font-semibold text-on-entity hover:ring-2 hover:ring-entity-event/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {labels.resolve}
         </button>

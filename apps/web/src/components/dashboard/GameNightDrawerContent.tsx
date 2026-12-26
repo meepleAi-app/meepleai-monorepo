@@ -41,9 +41,9 @@ const STATUS_LABEL: Record<GameNightDrawerContentProps['status'], string> = {
 
 const STATUS_ENTITY_COLOR: Record<GameNightDrawerContentProps['status'], string> = {
   Draft: 'bg-muted text-muted-foreground',
-  Published: 'bg-[hsl(var(--c-event))] text-white',
-  InProgress: 'bg-[hsl(var(--c-danger))] text-white',
-  Completed: 'bg-[hsl(var(--c-game))] text-white',
+  Published: 'bg-[hsl(var(--c-event))] text-on-entity',
+  InProgress: 'bg-destructive text-destructive-foreground',
+  Completed: 'bg-[hsl(var(--c-game))] text-on-entity',
   Cancelled: 'bg-muted text-muted-foreground',
 };
 

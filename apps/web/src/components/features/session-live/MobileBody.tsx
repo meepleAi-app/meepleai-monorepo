@@ -97,7 +97,7 @@ export function MobileBody({
         onClick={() => onSheetOpenChange(true)}
         className="absolute bottom-4 right-4 z-30 flex h-12 w-12
           items-center justify-center rounded-full border
-          border-entity-session bg-entity-session text-white shadow-lg
+          border-entity-session bg-entity-session text-on-entity shadow-lg
           transition-transform hover:scale-105 focus-visible:outline-none
           focus-visible:ring-2 focus-visible:ring-ring
           focus-visible:ring-offset-2 focus-visible:ring-offset-background"

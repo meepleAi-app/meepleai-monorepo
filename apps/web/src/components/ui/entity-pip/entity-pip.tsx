@@ -71,7 +71,7 @@ export function EntityPip({
   const baseClasses = clsx(
     'inline-flex items-center justify-center rounded-full font-medium',
     ENTITY_BG[entity],
-    hasCount ? `${pillSize} text-white tabular-nums` : dotSize,
+    hasCount ? `${pillSize} text-on-entity tabular-nums` : dotSize,
     active && 'ring-2 ring-offset-1',
     active && ENTITY_RING[entity],
     isEmpty && 'opacity-40 cursor-default',

@@ -39,7 +39,7 @@ const TABS = [
 
 const ACCENT_ACTIVE = 'font-extrabold text-entity-kb-text';
 const ACCENT_INDICATOR = 'bg-entity-kb';
-const ACCENT_COUNT_ACTIVE = 'bg-entity-kb text-white';
+const ACCENT_COUNT_ACTIVE = 'bg-entity-kb text-on-entity';
 
 export function KbChunkPreview({
   state,

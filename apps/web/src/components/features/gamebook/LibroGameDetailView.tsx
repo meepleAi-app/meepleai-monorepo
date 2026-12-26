@@ -329,7 +329,7 @@ function ChatTabPanel({ href }: { href: string }): ReactElement {
       </p>
       <Link
         href={href}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 text-sm font-semibold text-on-entity hover:ring-2 hover:ring-entity-agent/40"
       >
         <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
       </Link>

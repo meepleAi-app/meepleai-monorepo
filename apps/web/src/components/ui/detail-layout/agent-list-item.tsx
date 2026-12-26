@@ -1,4 +1,3 @@
-/* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 primitive — see token-bridge-map.md for migration plan. */
 /**
  * AgentListItem — published agent row for /shared-games/[id] V2.
  *
@@ -106,7 +105,7 @@ export function AgentListItem({
             href={tryHref}
             aria-label={labels.tryAriaLabel(name)}
             className={clsx(
-              'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white no-underline shadow-md',
+              'inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-on-entity no-underline shadow-md',
               'transition-[transform,box-shadow] duration-150',
               'hover:scale-[1.03] hover:shadow-lg',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2'
@@ -120,7 +119,7 @@ export function AgentListItem({
         ) : (
           <span
             aria-disabled="true"
-            className="inline-flex cursor-not-allowed items-center gap-1 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-white opacity-50"
+            className="inline-flex cursor-not-allowed items-center gap-1 rounded-full px-3.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-on-entity opacity-50"
             style={{ backgroundColor: entityHsl('agent') }}
           >
             {labels.tryLabel}

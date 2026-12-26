@@ -320,7 +320,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
               )
             }
             disabled={startNextGame.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-on-entity shadow-lg transition hover:ring-2 hover:ring-entity-session/40 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {startNextGame.isPending ? 'Avvio…' : `▶ Avvia: ${nextGame.gameTitle}`}
           </button>
@@ -336,7 +336,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
               setWinnerPickerOpen(true);
             }}
             disabled={completeGame.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-on-entity shadow-lg transition hover:ring-2 hover:ring-entity-session/40 disabled:cursor-not-allowed disabled:opacity-60"
           >
             🏁 Completa partita
           </button>
@@ -357,7 +357,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
             type="button"
             onClick={() => finalizeNight.mutate(nightId)}
             disabled={finalizeNight.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-event/40 bg-entity-event px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-event/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-event/40 bg-entity-event px-5 py-2.5 text-sm font-extrabold text-on-entity shadow-lg transition hover:ring-2 hover:ring-entity-event/40 disabled:cursor-not-allowed disabled:opacity-60"
           >
             🏁 Concludi serata
           </button>

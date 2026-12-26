@@ -174,7 +174,7 @@ export function PlayerStateEditor({
                     onClick={() => handleRemovePlayer(player.id)}
                     variant="ghost"
                     size="icon"
-                    className="text-red-500 hover:bg-red-50 hover:text-red-600"
+                    className="text-destructive-text hover:bg-destructive/10"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

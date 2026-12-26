@@ -172,7 +172,7 @@ export function PdfUploadZone({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-muted-foreground hover:text-slate-300"
+                className="h-6 w-6 text-muted-foreground hover:text-foreground"
                 onClick={e => {
                   e.stopPropagation();
                   handleClearFile();

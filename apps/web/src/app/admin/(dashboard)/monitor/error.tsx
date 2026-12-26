@@ -53,7 +53,7 @@ export default function MonitorError({ error, reset }: ErrorProps) {
           <Button
             asChild
             variant="outline"
-            className="border-[rgba(45,42,38,0.12)] font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
+            className="font-semibold text-muted-foreground hover:text-foreground"
           >
             <Link href="/admin/overview">
               <ArrowLeft className="mr-2 h-4 w-4" />

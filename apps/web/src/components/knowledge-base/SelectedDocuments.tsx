@@ -422,7 +422,7 @@ function DocumentItemContent({
           variant="ghost"
           size="icon"
           onClick={() => onRemove(document.id)}
-          className="flex-shrink-0 hover:bg-destructive/10 hover:text-destructive-text"
+          className="flex-shrink-0 hover:bg-destructive hover:text-destructive-foreground"
           aria-label={`Remove ${document.title}`}
         >
           <X className="h-4 w-4" />

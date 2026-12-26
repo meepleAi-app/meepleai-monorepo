@@ -86,7 +86,7 @@ export function GameNightCancelledBanner({
           type="button"
           variant="outline"
           onClick={onCreateNew}
-          className="w-full justify-center border-entity-event/40 text-entity-event hover:bg-entity-event/10 hover:text-entity-event"
+          className="w-full justify-center border-entity-event/40 text-entity-event-text hover:bg-entity-event/10"
         >
           <span aria-hidden="true" className="mr-1.5">
             📅

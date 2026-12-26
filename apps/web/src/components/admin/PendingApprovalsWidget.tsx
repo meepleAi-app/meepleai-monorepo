@@ -293,8 +293,8 @@ export function PendingApprovalsWidget({
                       onClick={() => handleApprove(game.id, game.title)}
                       disabled={isProcessing}
                       className={cn(
-                        'flex-1 border-green-200 text-green-700',
-                        'hover:bg-green-50 hover:border-green-300'
+                        'flex-1 border-green-200 text-green-800 dark:text-green-300',
+                        'hover:bg-green-50 hover:border-green-300 dark:hover:bg-green-950'
                       )}
                       data-testid={`approve-btn-${game.id}`}
                     >
@@ -308,8 +308,8 @@ export function PendingApprovalsWidget({
                       onClick={() => handleReject(game.id, game.title)}
                       disabled={isProcessing}
                       className={cn(
-                        'flex-1 border-red-200 text-red-700',
-                        'hover:bg-red-50 hover:border-red-300'
+                        'flex-1 border-red-200 text-red-800 dark:text-red-300',
+                        'hover:bg-red-50 hover:border-red-300 dark:hover:bg-red-950'
                       )}
                       data-testid={`reject-btn-${game.id}`}
                     >

@@ -131,7 +131,7 @@ export function SecretsPanel() {
             variant="outline"
             onClick={handleRestart}
             disabled={isRestarting}
-            className="border-amber-300 text-amber-900 hover:bg-amber-100"
+            className="border-amber-300 text-amber-900 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-950"
           >
             {isRestarting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />

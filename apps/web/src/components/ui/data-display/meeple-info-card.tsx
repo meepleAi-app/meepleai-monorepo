@@ -264,7 +264,7 @@ export function MeepleInfoCard({
                     variant="outline"
                     size="sm"
                     onClick={fetchDocuments}
-                    className="text-[#6B665C]"
+                    className="bg-transparent text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
                   >
                     <RefreshCw className="mr-1.5 h-4 w-4" />
                     Riprova
@@ -320,7 +320,7 @@ export function MeepleInfoCard({
                                 name: doc.fileName,
                               })
                             }
-                            className="text-[#6B665C] hover:text-[hsl(25,95%,38%)]"
+                            className="text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[hsl(25,95%,32%)]"
                             title="Anteprima PDF"
                           >
                             <FileText className="h-4 w-4" />
@@ -335,7 +335,7 @@ export function MeepleInfoCard({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-[#6B665C] hover:text-[hsl(25,95%,38%)]"
+                              className="text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[hsl(25,95%,32%)]"
                               title="Apri in nuova tab"
                             >
                               <ExternalLink className="h-4 w-4" />
@@ -383,7 +383,7 @@ export function MeepleInfoCard({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-[rgba(45,42,38,0.12)] font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
+                    className="border-[rgba(45,42,38,0.12)] bg-transparent font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
                   >
                     <Plus className="mr-1.5 h-4 w-4" />
                     Aggiungi
@@ -429,7 +429,7 @@ export function MeepleInfoCard({
                   {!readOnly && (
                     <Button
                       variant="outline"
-                      className="border-[hsl(262,83%,62%)] font-semibold text-[hsl(262,83%,62%)] hover:bg-[hsla(262,83%,62%,0.1)]"
+                      className="border-[hsl(262,83%,62%)] bg-transparent font-semibold text-[hsl(262,83%,56%)] hover:bg-[hsla(262,83%,62%,0.1)]"
                     >
                       <Plus className="mr-1.5 h-4 w-4" />
                       Aggiungi Link

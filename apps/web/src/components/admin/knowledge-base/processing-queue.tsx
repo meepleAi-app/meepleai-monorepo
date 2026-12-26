@@ -200,7 +200,7 @@ export function ProcessingQueue() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-2 text-xs text-red-600"
+                    className="h-6 px-2 text-xs text-destructive-text hover:bg-destructive/10"
                     disabled={isActioning}
                     onClick={() => handleAction(job.id, 'remove')}
                   >

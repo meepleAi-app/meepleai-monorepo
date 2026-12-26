@@ -695,7 +695,7 @@ function ToolListItem({
         onClick={onRemove}
         disabled={isSaving}
         aria-label={`Rimuovi ${label}`}
-        className="h-6 w-6 p-0 text-red-500 hover:text-red-700"
+        className="h-6 w-6 p-0 text-destructive-text hover:bg-destructive hover:text-destructive-foreground"
       >
         <Trash2 className="w-3 h-3" />
       </Button>

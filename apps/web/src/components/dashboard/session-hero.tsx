@@ -159,7 +159,7 @@ function EmptySessionHero({ lastSession }: { lastSession?: SessionSummaryDto }) 
           <Button
             variant="outline"
             size="sm"
-            className="font-bold gap-1.5 border-[hsl(25,40%,75%)] text-[hsl(25,70%,35%)] hover:bg-[hsl(25,95%,95%)]"
+            className="font-bold gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
             asChild
           >
             <Link href="/sessions">

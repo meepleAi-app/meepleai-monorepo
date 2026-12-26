@@ -73,7 +73,9 @@ export function Scoreboard() {
 
       {/* Table */}
       {players.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted-foreground">Nessun giocatore. Aggiungine uno!</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">
+          Nessun giocatore. Aggiungine uno!
+        </p>
       ) : (
         <div className="rounded-lg border border-border overflow-hidden">
           <table className="w-full text-sm">
@@ -135,7 +137,7 @@ export function Scoreboard() {
                       size="sm"
                       onClick={() => removePlayer(player.id)}
                       aria-label={`Remove ${player.name}`}
-                      className="h-6 w-6 p-0 text-muted-foreground hover:text-red-500"
+                      className="h-6 w-6 p-0 text-muted-foreground hover:bg-destructive hover:text-destructive-foreground"
                     >
                       <X className="h-3 w-3" />
                     </Button>

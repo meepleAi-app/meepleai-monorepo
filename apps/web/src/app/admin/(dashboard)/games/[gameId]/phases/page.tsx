@@ -194,7 +194,7 @@ export default function GamePhasesAdminPage({ params }: PhasesPageProps) {
           size="sm"
           onClick={handleSuggest}
           disabled={isSuggesting}
-          className="border-purple-500/40 text-purple-300 hover:bg-purple-500/10 shrink-0"
+          className="border-purple-500/40 text-purple-800 dark:text-purple-300 hover:bg-purple-500/10 shrink-0"
         >
           <Wand2 className={cn('h-4 w-4 mr-1.5', isSuggesting && 'animate-spin')} />
           {isSuggesting ? 'Generazione...' : 'Suggerisci'}

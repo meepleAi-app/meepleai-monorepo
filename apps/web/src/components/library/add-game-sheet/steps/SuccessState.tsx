@@ -193,7 +193,7 @@ export function SuccessState({
 
         <Button
           variant="ghost"
-          className="w-full gap-2 text-muted-foreground hover:text-slate-200"
+          className="w-full gap-2 text-muted-foreground hover:text-foreground"
           onClick={onAddAnother}
           data-testid="add-another-button"
         >

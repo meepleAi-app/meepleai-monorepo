@@ -204,7 +204,7 @@ export function EditorApprovalQueueItem({
               size="sm"
               variant="outline"
               onClick={() => onApprove(game.id)}
-              className="gap-1.5 border-green-200 text-green-700 hover:bg-green-50 hover:border-green-300"
+              className="gap-1.5 border-green-200 text-green-800 hover:bg-green-50 hover:border-green-300 dark:text-green-300 dark:hover:bg-green-950"
               data-testid={`${testId}-approve-button`}
             >
               <Check className="h-4 w-4" />
@@ -216,7 +216,7 @@ export function EditorApprovalQueueItem({
               size="sm"
               variant="outline"
               onClick={() => onReject(game.id)}
-              className="gap-1.5 border-red-200 text-red-700 hover:bg-red-50 hover:border-red-300"
+              className="gap-1.5 border-red-200 text-red-800 hover:bg-red-50 hover:border-red-300 dark:text-red-300 dark:hover:bg-red-950"
               data-testid={`${testId}-reject-button`}
             >
               <X className="h-4 w-4" />

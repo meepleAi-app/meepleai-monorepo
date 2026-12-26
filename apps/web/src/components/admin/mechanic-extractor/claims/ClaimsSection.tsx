@@ -704,7 +704,7 @@ function ClaimRow({
               size="sm"
               onClick={onApprove}
               disabled={!canApprove}
-              className="border-green-300 text-green-700 hover:bg-green-50"
+              className="border-green-300 text-green-800 hover:bg-green-50 dark:text-green-300 dark:hover:bg-green-950"
               data-testid={`claim-approve-${claim.id}`}
             >
               {isPending ? (
@@ -721,7 +721,7 @@ function ClaimRow({
               size="sm"
               onClick={onReject}
               disabled={!canReject}
-              className="border-rose-300 text-rose-700 hover:bg-rose-50"
+              className="border-rose-300 text-rose-800 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950"
               data-testid={`claim-reject-${claim.id}`}
             >
               <XIcon className="mr-1 h-3 w-3" />

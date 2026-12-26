@@ -76,7 +76,7 @@ export function SessionParticipantsList({
                   {p.displayName.charAt(0).toUpperCase()}
                 </div>
                 {isCurrent && (
-                  <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-white">
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-700 text-white">
                     <ArrowRight className="h-2.5 w-2.5" />
                   </span>
                 )}

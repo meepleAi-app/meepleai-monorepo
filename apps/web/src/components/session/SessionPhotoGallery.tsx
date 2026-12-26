@@ -67,10 +67,10 @@ export interface SessionPhotoGalleryProps {
 }
 
 const TYPE_BADGE_COLORS: Record<AttachmentType, string> = {
-  PlayerArea: 'bg-purple-500/80 text-white',
-  BoardState: 'bg-amber-500/80 text-white',
-  CharacterSheet: 'bg-blue-500/80 text-white',
-  ResourceInventory: 'bg-emerald-500/80 text-white',
+  PlayerArea: 'bg-purple-700 text-white',
+  BoardState: 'bg-amber-700 text-white',
+  CharacterSheet: 'bg-blue-700 text-white',
+  ResourceInventory: 'bg-emerald-700 text-white',
   Custom: 'bg-muted-foreground/80 text-white',
 };
 

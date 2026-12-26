@@ -113,7 +113,7 @@ function ToolButton({
         {tool.icon}
         {tool.badge != null && tool.badge > 0 && (
           <span
-            className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-[16px] h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold px-1 leading-none"
+            className="absolute -top-1.5 -right-1.5 flex items-center justify-center min-w-[16px] h-4 rounded-full bg-amber-700 text-white text-[10px] font-bold px-1 leading-none"
             data-testid={`tool-badge-${tool.id}`}
           >
             {tool.badge > 99 ? '99+' : tool.badge}
@@ -298,7 +298,7 @@ export function ToolRail({
                 {tool.icon}
                 {tool.badge != null && tool.badge > 0 && (
                   <span
-                    className="absolute -top-1 -right-1 flex items-center justify-center min-w-[14px] h-3.5 rounded-full bg-amber-500 text-white text-[9px] font-bold px-0.5 leading-none"
+                    className="absolute -top-1 -right-1 flex items-center justify-center min-w-[14px] h-3.5 rounded-full bg-amber-700 text-white text-[9px] font-bold px-0.5 leading-none"
                     data-testid={`tool-badge-${tool.id}`}
                   >
                     {tool.badge > 99 ? '99+' : tool.badge}

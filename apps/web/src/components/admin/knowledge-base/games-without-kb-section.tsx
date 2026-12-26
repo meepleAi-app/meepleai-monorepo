@@ -91,7 +91,7 @@ export function GamesWithoutKbSection({ onUploadClick }: GamesWithoutKbSectionPr
                 <button
                   type="button"
                   onClick={() => onUploadClick(game)}
-                  className="flex items-center justify-center gap-2 rounded-md bg-orange-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                  className="flex items-center justify-center gap-2 rounded-md bg-orange-700 px-3 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
                   aria-label={`Aggiungi PDF per ${game.title}`}
                 >
                   {game.failedPdfCount > 0 ? (

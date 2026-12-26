@@ -128,7 +128,7 @@ export function ResumeSessionPanel({ sessionId, onResume, className }: ResumeSes
       {/* Resume button */}
       <Button
         onClick={onResume}
-        className="w-full bg-amber-600 hover:bg-amber-700 text-white"
+        className="w-full bg-amber-700 hover:bg-amber-800 text-white"
         data-testid="resume-session-button"
       >
         <Play className="h-4 w-4 mr-2" aria-hidden="true" />

@@ -70,10 +70,7 @@ describe('SharedGameSearchFilters', () => {
   describe('Basic Rendering', () => {
     it('renders filter toggle button', async () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       expect(screen.getByRole('button', { name: /Filtri Avanzati/i })).toBeInTheDocument();
@@ -81,10 +78,7 @@ describe('SharedGameSearchFilters', () => {
 
     it('does not show filter panel by default', () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Sheet content should not be visible
@@ -93,10 +87,7 @@ describe('SharedGameSearchFilters', () => {
 
     it('opens AdvancedFilterPanel when button is clicked', async () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       const toggleButton = screen.getByRole('button', { name: /Filtri Avanzati/i });
@@ -125,10 +116,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Should show badge with count 2 (categories + players)
@@ -137,10 +125,7 @@ describe('SharedGameSearchFilters', () => {
 
     it('does not show count badge when no filters', () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Only the button should exist, no badge number
@@ -157,10 +142,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Should show badge with count 1 (complexity)
@@ -179,10 +161,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Should show badge with count 6
@@ -277,10 +256,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={filtersWithTime}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={filtersWithTime} onFiltersChange={mockOnFiltersChange} />
       );
 
       expect(screen.getByText('30-120 min')).toBeInTheDocument();
@@ -301,7 +277,7 @@ describe('SharedGameSearchFilters', () => {
 
       const badge = screen.getByText('Solo catalogo');
       expect(badge).toBeInTheDocument();
-      expect(badge.closest('.bg-orange-500')).toBeInTheDocument();
+      expect(badge.closest('.bg-orange-700')).toBeInTheDocument();
     });
   });
 
@@ -317,10 +293,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       expect(screen.getByText('Cancella tutti')).toBeInTheDocument();
@@ -328,10 +301,7 @@ describe('SharedGameSearchFilters', () => {
 
     it('does not show clear button when no filters', () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       expect(screen.queryByText('Cancella tutti')).not.toBeInTheDocument();
@@ -345,10 +315,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       const clearButton = screen.getByText('Cancella tutti');
@@ -485,10 +452,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={filtersWithTime}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={filtersWithTime} onFiltersChange={mockOnFiltersChange} />
       );
 
       const removeButton = screen.getByLabelText('Rimuovi filtro durata');
@@ -542,10 +506,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       const toggleButton = screen.getByRole('button', { name: /Filtri Avanzati/i });
@@ -559,15 +520,12 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Check for orange badge inside the button
       const badge = screen.getByText('1');
-      expect(badge).toHaveClass('bg-orange-500');
+      expect(badge).toHaveClass('bg-orange-700');
     });
   });
 
@@ -583,10 +541,7 @@ describe('SharedGameSearchFilters', () => {
       };
 
       render(
-        <SharedGameSearchFilters
-          filters={activeFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={activeFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Open panel
@@ -603,10 +558,7 @@ describe('SharedGameSearchFilters', () => {
 
     it('calls onFiltersChange when panel applies filters', async () => {
       render(
-        <SharedGameSearchFilters
-          filters={defaultFilters}
-          onFiltersChange={mockOnFiltersChange}
-        />
+        <SharedGameSearchFilters filters={defaultFilters} onFiltersChange={mockOnFiltersChange} />
       );
 
       // Open panel

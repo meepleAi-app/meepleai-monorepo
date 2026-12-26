@@ -145,15 +145,11 @@ export function EmptyState({
       </div>
 
       {/* Title */}
-      <h3 className={cn('text-lg font-semibold', 'text-foreground', 'mb-2')}>
-        {title}
-      </h3>
+      <h3 className={cn('text-lg font-semibold', 'text-foreground', 'mb-2')}>{title}</h3>
 
       {/* Description */}
       {description && (
-        <p className={cn('text-sm', 'text-muted-foreground', 'max-w-sm mb-4')}>
-          {description}
-        </p>
+        <p className={cn('text-sm', 'text-muted-foreground', 'max-w-sm mb-4')}>{description}</p>
       )}
 
       {/* Action Button */}
@@ -173,12 +169,7 @@ export function EmptyState({
                   'hover:bg-muted dark:hover:bg-card',
                   'focus:ring-slate-500',
                 ]
-              : [
-                  'bg-blue-600 dark:bg-blue-500',
-                  'text-white',
-                  'hover:bg-blue-700 dark:hover:bg-blue-600',
-                  'focus:ring-blue-500',
-                ]
+              : ['bg-blue-600', 'text-white', 'hover:bg-blue-700', 'focus:ring-blue-500']
           )}
         >
           {action.label}

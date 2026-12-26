@@ -19,7 +19,14 @@ export interface PdfStatusTimelineProps {
   className?: string;
 }
 
-const TIMELINE_STATES: PdfState[] = ['uploading', 'extracting', 'chunking', 'embedding', 'indexing', 'ready'];
+const TIMELINE_STATES: PdfState[] = [
+  'uploading',
+  'extracting',
+  'chunking',
+  'embedding',
+  'indexing',
+  'ready',
+];
 
 function formatTimestamp(timestamp?: string): string {
   if (!timestamp) return '--:--';
@@ -75,9 +82,10 @@ export function PdfStatusTimeline({
             <div
               className={cn(
                 'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-all',
-                isCompleted && 'border-green-500 bg-green-500 text-white',
+                isCompleted && 'border-green-500 bg-green-700 text-white',
                 isCurrent && 'border-blue-500 bg-blue-500/10 text-blue-600',
-                isPending && 'border-border bg-card text-muted-foreground dark:border-border dark:bg-card'
+                isPending &&
+                  'border-border bg-card text-muted-foreground dark:border-border dark:bg-card'
               )}
             >
               {isCompleted && <Check className="h-4 w-4" />}
@@ -97,9 +105,7 @@ export function PdfStatusTimeline({
               >
                 {getPdfStateLabel(state)}
               </p>
-              {isCurrent && (
-                <p className="text-xs text-muted-foreground mt-0.5">In progress...</p>
-              )}
+              {isCurrent && <p className="text-xs text-muted-foreground mt-0.5">In progress...</p>}
               {isCompleted && (
                 <p className="text-xs text-green-600/70 dark:text-green-400/70 mt-0.5">Completed</p>
               )}

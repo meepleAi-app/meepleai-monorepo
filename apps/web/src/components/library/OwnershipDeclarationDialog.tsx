@@ -157,7 +157,7 @@ export function OwnershipDeclarationDialog({
               void handleConfirm();
             }}
             disabled={!confirmed || isLoading}
-            className="bg-amber-600 text-white hover:bg-amber-700"
+            className="bg-amber-700 text-white hover:bg-amber-800"
           >
             {isLoading ? (
               <>

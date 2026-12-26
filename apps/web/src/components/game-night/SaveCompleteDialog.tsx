@@ -110,9 +110,7 @@ export function SaveCompleteDialog({
               Vuoi salvare lo stato della partita? Potrai riprendere in un secondo momento.
             </p>
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground">
-                Il salvataggio include:
-              </p>
+              <p className="text-xs font-medium text-muted-foreground">Il salvataggio include:</p>
               <ul className="text-xs space-y-1 ml-4 list-disc text-muted-foreground">
                 <li>Punteggi e stato del turno</li>
                 <li>Memoria dell&apos;agente AI</li>
@@ -189,7 +187,7 @@ export function SaveCompleteDialog({
               <Button
                 size="sm"
                 onClick={handleSave}
-                className="bg-amber-600 hover:bg-amber-700 text-white"
+                className="bg-amber-700 hover:bg-amber-800 text-white"
                 data-testid="save-complete-confirm"
               >
                 <Save className="h-4 w-4 mr-2" aria-hidden="true" />

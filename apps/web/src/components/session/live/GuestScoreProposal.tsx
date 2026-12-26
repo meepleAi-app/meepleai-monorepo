@@ -111,7 +111,7 @@ export function GuestScoreProposal({ guestName, onPropose }: GuestScoreProposalP
               type="submit"
               size="sm"
               disabled={isSubmitting || !delta}
-              className="bg-amber-500 hover:bg-amber-600 text-white"
+              className="bg-amber-700 hover:bg-amber-800 text-white"
             >
               {isSubmitting ? 'Invio...' : 'Proponi'}
             </Button>

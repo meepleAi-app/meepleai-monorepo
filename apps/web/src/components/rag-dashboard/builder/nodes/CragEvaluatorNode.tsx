@@ -51,7 +51,7 @@ function CragEvaluatorNodeComponent(props: BaseBlockNodeProps) {
           <div className="space-y-1">
             <div className="flex h-3 rounded overflow-hidden text-[9px]">
               <div
-                className="bg-red-400 flex items-center justify-center text-white"
+                className="bg-red-700 flex items-center justify-center text-white"
                 style={{ width: `${ambiguousThreshold[0] * 100}%` }}
               >
                 <XCircle className="h-2 w-2" />
@@ -63,7 +63,7 @@ function CragEvaluatorNodeComponent(props: BaseBlockNodeProps) {
                 <AlertTriangle className="h-2 w-2" />
               </div>
               <div
-                className="bg-green-400 flex items-center justify-center text-white"
+                className="bg-green-700 flex items-center justify-center text-white"
                 style={{ width: `${(1 - correctThreshold[0]) * 100}%` }}
               >
                 <CheckCircle2 className="h-2 w-2" />
@@ -84,7 +84,9 @@ function CragEvaluatorNodeComponent(props: BaseBlockNodeProps) {
             </div>
             <div className="flex items-center gap-1">
               <span className="text-yellow-600">?</span>
-              <span>{(ambiguousThreshold[0] * 100).toFixed(0)}-{(correctThreshold[0] * 100).toFixed(0)}%</span>
+              <span>
+                {(ambiguousThreshold[0] * 100).toFixed(0)}-{(correctThreshold[0] * 100).toFixed(0)}%
+              </span>
             </div>
           </div>
 

@@ -197,7 +197,7 @@ export function ReindexModal(props: ReindexModalProps): ReactElement {
           >
             <div
               aria-hidden="true"
-              className="mx-auto flex h-13 w-13 items-center justify-center rounded-full bg-emerald-500 text-2xl text-white"
+              className="mx-auto flex h-13 w-13 items-center justify-center rounded-full bg-emerald-700 text-2xl text-white"
               style={{ width: 52, height: 52 }}
             >
               ✓

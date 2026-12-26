@@ -26,9 +26,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { classScopes, sourceFiles, utilityOf, type ScopeKind } from '@/test-utils/class-scopes';
 import { AA_NORMAL_TEXT, contrastRatio } from '@/test-utils/wcag';
 
 const SRC = path.resolve(__dirname, '../..');
@@ -121,23 +121,6 @@ const STYLE_FILL = new RegExp(
   String.raw`hsl\(var\(--c-(?:${FILL_NAMES})\)\)|var\(--color-entity-(?:${ENTITIES.join('|')})\)|entityHsl\(\s*['"][a-z]+['"]\s*\)|entityHsl\(\s*[\w.]+\s*\)`
 );
 
-/** Le proprietà di `style` che dipingono il fondo: un colore di entità in un bordo non conta. */
-const BACKGROUND_PROPERTIES = new Set(['background', 'backgroundColor', 'backgroundImage']);
-
-/** Il testo dei valori di sfondo di un attributo `style={{ … }}`. */
-function backgroundText(attribute: ts.JsxAttribute, sf: ts.SourceFile): string {
-  const expression =
-    attribute.initializer && ts.isJsxExpression(attribute.initializer)
-      ? attribute.initializer.expression
-      : undefined;
-  if (!expression || !ts.isObjectLiteralExpression(expression)) return '';
-  return expression.properties
-    .filter(ts.isPropertyAssignment)
-    .filter(p => BACKGROUND_PROPERTIES.has(p.name.getText(sf).replace(/['"]/g, '')))
-    .map(p => p.initializer.getText(sf))
-    .join(' ');
-}
-
 /**
  * L'hover che sposta il fondo verso l'inchiostro: meno opacità al fondo o all'elemento intero, o un
  * filtro di luminosità. Nel chiaro schiariscono un fondo che porta il bianco (`game`, `agent`, `kb`,
@@ -147,7 +130,7 @@ function backgroundText(attribute: ts.JsxAttribute, sf: ts.SourceFile): string {
 const LIGHTENING_HOVER =
   /^(?:group-)?hover:(?:bg-entity-[a-z]+\/\d+|bg-\[hsl\(var\(--c-[a-z-]+\)\s*\/\s*[\d.]+\)\]|opacity-[1-9]?\d|brightness-(?!100$)\d+)$/;
 
-const utility = (cls: string): string => cls.slice(cls.lastIndexOf(':') + 1);
+const utility = utilityOf;
 const isWhiteInk = (cls: string): boolean => utility(cls) === 'text-white';
 const isOnEntityInk = (cls: string): boolean => utility(cls) === 'text-on-entity';
 const isFill = (cls: string): boolean => CLASS_FILL.test(utility(cls));
@@ -158,143 +141,34 @@ const isFill = (cls: string): boolean => CLASS_FILL.test(utility(cls));
  */
 const DANGER_FILL = /hsl\(var\(--c-danger\)\)/;
 
-/** Il testo statico di una stringa o di un template: le parti dinamiche diventano uno spazio. */
-function literalText(node: ts.Node): string | undefined {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (ts.isTemplateExpression(node)) {
-    return [node.head.text, ...node.templateSpans.map(span => span.literal.text)].join(' ');
-  }
-  return undefined;
-}
-
-/** Le classi di una stringa, e i rami dei ternari che la contengono. */
-interface Piece {
-  readonly classes: readonly string[];
-  readonly sides: ReadonlyMap<ts.ConditionalExpression, boolean>;
-}
-
-/** Le stringhe dentro `node`, lui compreso. */
-function piecesWithin(node: ts.Node): Piece[] {
-  const out: Piece[] = [];
-  const visit = (n: ts.Node, sides: ReadonlyMap<ts.ConditionalExpression, boolean>): void => {
-    const text = literalText(n);
-    if (text !== undefined) out.push({ classes: text.split(/\s+/).filter(Boolean), sides });
-    if (ts.isConditionalExpression(n)) {
-      visit(n.condition, sides);
-      visit(n.whenTrue, new Map(sides).set(n, true));
-      visit(n.whenFalse, new Map(sides).set(n, false));
-      return;
-    }
-    n.forEachChild(child => visit(child, sides));
-  };
-  visit(node, new Map());
-  return out;
-}
-
-/**
- * Le classi che possono stare insieme sullo stesso elemento: una per ogni scelta dei ternari.
- * I due rami di `a ? x : y` non si applicano mai insieme; `a && x` sì, con quello che c'è
- * intorno. Oltre dieci ternari in un ambito le stringhe si sommano tutte: si segnala di più,
- * mai di meno.
- */
-function worldsOf(pieces: readonly Piece[]): string[][] {
-  const conditionals = [...new Set(pieces.flatMap(p => [...p.sides.keys()]))];
-  if (conditionals.length > 10) return [pieces.flatMap(p => p.classes)];
-  const worlds: string[][] = [];
-  for (let mask = 0; mask < 1 << conditionals.length; mask++) {
-    const side = new Map(conditionals.map((c, i) => [c, (mask & (1 << i)) !== 0]));
-    worlds.push(
-      pieces
-        .filter(p => [...p.sides].every(([c, chosen]) => side.get(c) === chosen))
-        .flatMap(p => p.classes)
-    );
-  }
-  return worlds;
-}
-
-const CLASS_CALLS = new Set(['clsx', 'cn', 'cx', 'twMerge', 'classNames']);
-
 interface Finding {
   readonly file: string;
   readonly line: number;
-  readonly scope: 'stringa' | 'chiamata' | 'array' | 'tag';
+  readonly scope: ScopeKind;
   readonly rule: 'bianco' | 'hover' | 'pericolo';
 }
 
 /** Le violazioni di un sorgente. */
 function findIn(file: string, source: string): Finding[] {
-  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const findings: Finding[] = [];
-  const check = (
-    node: ts.Node,
-    scope: Finding['scope'],
-    pieces: readonly Piece[],
-    styleText = ''
-  ): void => {
+  return classScopes(file, source).flatMap(scope => {
     const rules = new Set<Finding['rule']>();
-    for (const classes of worldsOf(pieces)) {
-      if (!classes.some(isFill) && !STYLE_FILL.test(styleText)) continue;
+    for (const classes of scope.worlds) {
+      if (!classes.some(isFill) && !STYLE_FILL.test(scope.styleBackground)) continue;
       if (classes.some(isWhiteInk)) rules.add('bianco');
       if (classes.some(isOnEntityInk) && classes.some(c => LIGHTENING_HOVER.test(c))) {
         rules.add('hover');
       }
       const danger =
-        classes.some(c => isFill(c) && DANGER_FILL.test(c)) || DANGER_FILL.test(styleText);
+        classes.some(c => isFill(c) && DANGER_FILL.test(c)) ||
+        DANGER_FILL.test(scope.styleBackground);
       if (danger && classes.some(isOnEntityInk)) rules.add('pericolo');
     }
-    const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-    for (const rule of rules) findings.push({ file, line, scope, rule });
-  };
-  const visit = (node: ts.Node): void => {
-    const text = literalText(node);
-    if (text !== undefined) {
-      check(node, 'stringa', [{ classes: text.split(/\s+/).filter(Boolean), sides: new Map() }]);
-    }
-    if (ts.isCallExpression(node)) {
-      const callee = node.expression;
-      if (ts.isIdentifier(callee) && CLASS_CALLS.has(callee.text)) {
-        check(node, 'chiamata', node.arguments.flatMap(piecesWithin));
-      }
-      if (
-        ts.isPropertyAccessExpression(callee) &&
-        callee.name.text === 'join' &&
-        ts.isArrayLiteralExpression(callee.expression)
-      ) {
-        check(node, 'array', piecesWithin(callee.expression));
-      }
-    }
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
-      const named = (name: string): ts.JsxAttribute[] =>
-        attributes.filter(a => ts.isIdentifier(a.name) && a.name.text === name);
-      const pieces = named('className').flatMap(a =>
-        a.initializer ? piecesWithin(a.initializer) : []
-      );
-      const style = named('style')
-        .map(a => backgroundText(a, sf))
-        .join(' ');
-      check(node, 'tag', pieces, style);
-    }
-    node.forEachChild(visit);
-  };
-  visit(sf);
-  return findings;
+    return [...rules].map(rule => ({ file, line: scope.line, scope: scope.kind, rule }));
+  });
 }
 
 /** Un prefiltro sul testo: il parser gira solo sui file che nominano un colore di entità. */
 const MAY_PAINT_A_FILL = /bg-entity-|--c-|entityHsl|entity/i;
-
-function sourceFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return entry.name === '__tests__' || entry.name === 'node_modules' ? [] : sourceFiles(full);
-    }
-    return /\.tsx?$/.test(entry.name) && !/\.(?:test|spec|stories)\.|\.d\.ts$/.test(entry.name)
-      ? [full]
-      : [];
-  });
-}
 
 describe('#4562 — il rilevatore', () => {
   const findings = (snippet: string): string[] =>

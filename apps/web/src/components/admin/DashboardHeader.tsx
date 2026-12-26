@@ -234,7 +234,7 @@ export function DashboardHeader({
             <Bell className="h-5 w-5" aria-hidden="true" />
             {unreadCount > 0 && (
               <span
-                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white"
+                className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange-700 text-[10px] font-bold text-white"
                 aria-hidden="true"
                 data-testid="notification-badge"
               >

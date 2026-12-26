@@ -108,7 +108,7 @@ export function PendingRequestsBanner({ requests, totalCount }: PendingRequestsB
                   size="sm"
                   disabled={isProcessing}
                   aria-label={`Approva ${request.email}`}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white h-7 px-3 text-xs"
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white h-7 px-3 text-xs"
                   onClick={() => approveMutation.mutate(request.id)}
                 >
                   {isProcessing ? (

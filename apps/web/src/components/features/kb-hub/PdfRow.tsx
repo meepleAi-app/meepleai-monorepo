@@ -39,8 +39,8 @@ export interface PdfRowProps {
 }
 
 const STATUS_BG: Record<PdfStatus, string> = {
-  ready: 'bg-emerald-600 text-white',
-  indexing: 'bg-amber-500 text-white',
+  ready: 'bg-emerald-700 text-white',
+  indexing: 'bg-amber-700 text-white',
   stale: 'bg-slate-500 text-white',
   failed: 'bg-destructive text-white',
 };

@@ -337,7 +337,7 @@ function PipelineCanvasInner({ className }: PipelineCanvasInnerProps) {
         {/* Lock indicator */}
         {isLocked && (
           <Panel position="top-right">
-            <div className="bg-amber-500 text-white px-3 py-1.5 rounded-md shadow-lg flex items-center gap-2">
+            <div className="bg-amber-700 text-white px-3 py-1.5 rounded-md shadow-lg flex items-center gap-2">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"

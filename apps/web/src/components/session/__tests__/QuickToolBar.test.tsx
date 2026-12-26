@@ -23,11 +23,11 @@ describe('QuickToolBar', () => {
 
     const dadiBtn = screen.getByRole('button', { name: 'Dadi' });
     expect(dadiBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(dadiBtn.className).toContain('bg-amber-500');
+    expect(dadiBtn.className).toContain('bg-amber-700');
 
     const monetaBtn = screen.getByRole('button', { name: 'Moneta' });
     expect(monetaBtn).toHaveAttribute('aria-pressed', 'false');
-    expect(monetaBtn.className).not.toContain('bg-amber-500');
+    expect(monetaBtn.className).not.toContain('bg-amber-700');
   });
 
   it('calls onSelectTool with the correct ToolId when a button is clicked', async () => {

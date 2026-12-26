@@ -287,7 +287,7 @@ export function ProcessingMonitor({ gameId, gameTitle }: ProcessingMonitorProps)
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/admin/games/${gameId}/agent/test?title=${encodeURIComponent(gameTitle ?? '')}`}
-                className="inline-flex items-center gap-2 rounded-md bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 transition-colors"
+                className="inline-flex items-center gap-2 rounded-md bg-green-700 hover:bg-green-800 text-white text-sm font-medium px-4 py-2 transition-colors"
               >
                 <RocketIcon className="h-4 w-4" />
                 Test Agent

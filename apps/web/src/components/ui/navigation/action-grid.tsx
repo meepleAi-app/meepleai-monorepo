@@ -213,7 +213,7 @@ function ActionGridContent({
                   <Badge
                     className={cn(
                       'text-white text-xs px-1.5 py-0.5',
-                      gradient ? 'bg-orange-500' : badgeVariantStyles[variant]
+                      gradient ? 'bg-orange-700' : badgeVariantStyles[variant]
                     )}
                   >
                     {typeof badgeCount === 'number' && badgeCount > 99 ? '99+' : badgeCount}

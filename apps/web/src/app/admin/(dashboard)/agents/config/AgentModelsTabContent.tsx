@@ -272,7 +272,7 @@ export function AgentModelsTabContent() {
       {/* Actions row */}
       <div className="flex justify-end">
         <Button
-          className="bg-amber-500 hover:bg-amber-600 text-white gap-2"
+          className="bg-amber-700 hover:bg-amber-800 text-white gap-2"
           onClick={() => checkNow.mutate()}
           disabled={checkNow.isPending}
         >

@@ -765,7 +765,7 @@ export function WhiteboardTool({
             onClick={handleAddToken}
             disabled={!addTokenLabel.trim()}
             aria-label="Conferma aggiunta token"
-            className="px-3 py-1 rounded-lg bg-amber-600 text-white text-sm font-medium hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="px-3 py-1 rounded-lg bg-amber-700 text-white text-sm font-medium hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             Aggiungi
           </button>

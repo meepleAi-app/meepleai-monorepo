@@ -102,10 +102,7 @@ export function AddGameWizard() {
             >
               {t('collection.addGameTitle')}
             </h1>
-            <p
-              className="text-muted-foreground"
-              data-testid={WIZARD_TEST_IDS.subtitle}
-            >
+            <p className="text-muted-foreground" data-testid={WIZARD_TEST_IDS.subtitle}>
               {t('collection.addGameSubtitle')}
             </p>
           </div>
@@ -132,7 +129,7 @@ export function AddGameWizard() {
                         isActive
                           ? 'bg-blue-600 text-white'
                           : isCompleted
-                            ? 'bg-green-600 text-white'
+                            ? 'bg-green-700 text-white'
                             : 'bg-muted dark:bg-card text-muted-foreground'
                       }`}
                     >
@@ -206,9 +203,7 @@ export function AddGameWizard() {
         {/* Summary Card */}
         {(reviewSummary.gameName !== 'Unknown Game' || reviewSummary.hasPdf) && (
           <Card className="mt-6 p-4 bg-muted">
-            <h3 className="text-sm font-semibold text-foreground mb-2">
-              Summary
-            </h3>
+            <h3 className="text-sm font-semibold text-foreground mb-2">Summary</h3>
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-muted-foreground">Game:</span>{' '}

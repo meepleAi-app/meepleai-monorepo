@@ -141,7 +141,7 @@ export function CategoriesTable() {
             Drag to reorder, click to edit
           </p>
         </div>
-        <Button onClick={handleAddCategory} className="bg-amber-500 hover:bg-amber-600 text-white">
+        <Button onClick={handleAddCategory} className="bg-amber-700 hover:bg-amber-800 text-white">
           <PlusIcon className="h-4 w-4 mr-2" />
           Add Category
         </Button>

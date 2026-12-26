@@ -107,7 +107,7 @@ exports[`EmptyState > Snapshot tests > should match snapshot for error variant 1
     Please try again later
   </p>
   <button
-    class="mt-2 px-4 py-2 rounded-md font-medium text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 bg-blue-600 dark:bg-blue-500 text-white hover:bg-blue-700 dark:hover:bg-blue-600 focus:ring-blue-500"
+    class="mt-2 px-4 py-2 rounded-md font-medium text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500"
     type="button"
   >
     Retry
@@ -227,7 +227,7 @@ exports[`EmptyState > Snapshot tests > should match snapshot for noResults varia
     Try adjusting your search
   </p>
   <button
-    class="mt-2 px-4 py-2 rounded-md font-medium text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 bg-blue-600 dark:bg-blue-500 text-white hover:bg-blue-700 dark:hover:bg-blue-600 focus:ring-blue-500"
+    class="mt-2 px-4 py-2 rounded-md font-medium text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200 bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500"
     type="button"
   >
     Clear filters

@@ -109,7 +109,7 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
             Annulla
           </Button>
           <Button
-            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold"
+            className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-semibold"
             onClick={handleSave}
             disabled={isSaving || savedOk}
             data-testid="confirm-save"

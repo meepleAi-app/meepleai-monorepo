@@ -769,7 +769,7 @@ export default function InspectorPage() {
                 {/* Apply Button */}
                 <button
                   onClick={handleApplyFilters}
-                  className="w-full rounded-lg bg-amber-500 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-amber-600"
+                  className="w-full rounded-lg bg-amber-700 py-2.5 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-amber-800"
                 >
                   Apply Filters
                 </button>

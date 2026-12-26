@@ -344,7 +344,7 @@ export function AbTestEvaluationPageInner({ id }: { id: string }) {
               </p>
               <Button
                 size="lg"
-                className="bg-amber-500 hover:bg-amber-600 text-white px-8"
+                className="bg-amber-700 hover:bg-amber-800 text-white px-8"
                 disabled={!allScored || evaluateMutation.isPending}
                 onClick={() => evaluateMutation.mutate()}
               >

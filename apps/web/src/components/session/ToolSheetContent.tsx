@@ -43,7 +43,7 @@ function DadoTool() {
         onClick={roll}
         disabled={rolling}
         aria-label={value === null ? 'Lancia dado' : 'Rilancia dado'}
-        className="px-6 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold disabled:opacity-60"
+        className="px-6 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold disabled:opacity-60"
       >
         {value === null ? 'Lancia' : 'Rilancia'}
       </button>
@@ -87,7 +87,7 @@ function MonetaTool() {
         onClick={flip}
         disabled={flipping}
         aria-label={result === null ? 'Lancia moneta' : 'Rilancia moneta'}
-        className="px-6 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold disabled:opacity-60"
+        className="px-6 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold disabled:opacity-60"
       >
         {result === null ? 'Lancia' : 'Rilancia'}
       </button>
@@ -118,7 +118,7 @@ function ContatoreTool() {
           type="button"
           onClick={() => setCount(c => c + 1)}
           aria-label="Incrementa"
-          className="h-14 w-14 rounded-full bg-amber-600 text-3xl font-bold text-white flex items-center justify-center hover:bg-amber-700 active:scale-95"
+          className="h-14 w-14 rounded-full bg-amber-700 text-3xl font-bold text-white flex items-center justify-center hover:bg-amber-800 active:scale-95"
         >
           +
         </button>
@@ -178,7 +178,7 @@ function TimerTool() {
           type="button"
           onClick={() => setRunning(r => !r)}
           aria-label={running ? 'Pausa' : 'Avvia'}
-          className="px-6 py-2 rounded-xl bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700"
+          className="px-6 py-2 rounded-xl bg-amber-700 text-white text-sm font-semibold hover:bg-amber-800"
         >
           {running ? 'Pausa' : 'Avvia'}
         </button>

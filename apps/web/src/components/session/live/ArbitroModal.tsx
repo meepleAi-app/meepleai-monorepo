@@ -195,7 +195,7 @@ export function ArbitroModal({ sessionId, players, onVerdictReceived }: ArbitroM
 
             <Button
               type="submit"
-              className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+              className="w-full bg-amber-700 hover:bg-amber-800 text-white"
               disabled={!description.trim() || !raisedBy}
             >
               Chiedi all&apos;Arbitro

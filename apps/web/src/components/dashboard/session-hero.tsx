@@ -147,7 +147,7 @@ function EmptySessionHero({ lastSession }: { lastSession?: SessionSummaryDto }) 
       <div className="flex gap-2 shrink-0 flex-wrap justify-end">
         <Button
           size="sm"
-          className="font-bold gap-1.5 bg-[hsl(25,90%,45%)] hover:bg-[hsl(25,90%,40%)] text-white shadow-sm"
+          className="font-bold gap-1.5 bg-[hsl(25,90%,38%)] hover:bg-[hsl(25,90%,32%)] text-white shadow-sm"
           asChild
         >
           <Link href="/sessions/new">

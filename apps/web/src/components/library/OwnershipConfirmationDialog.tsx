@@ -132,7 +132,7 @@ export function OwnershipConfirmationDialog({
               <AlertDialogCancel>Pi&ugrave; tardi</AlertDialogCancel>
               <AlertDialogAction
                 onClick={handleAskQuestion}
-                className="bg-amber-600 text-white hover:bg-amber-700"
+                className="bg-amber-700 text-white hover:bg-amber-800"
                 data-testid="ownership-ask-question"
               >
                 <Zap className="mr-2 h-4 w-4" />

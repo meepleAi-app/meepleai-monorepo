@@ -112,7 +112,7 @@ export function AdminGameWizard() {
                   <div
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors ${
                       isActive
-                        ? 'bg-amber-500 text-white'
+                        ? 'bg-amber-700 text-white'
                         : isCompleted
                           ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
                           : 'bg-slate-100 dark:bg-zinc-800 text-muted-foreground'

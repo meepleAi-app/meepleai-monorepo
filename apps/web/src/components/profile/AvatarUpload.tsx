@@ -317,8 +317,8 @@ export function AvatarUpload({
         <button
           type="button"
           className={cn(
-            'absolute bottom-0 right-0 p-1.5 bg-purple-500 text-white rounded-full',
-            'hover:bg-purple-600 transition-colors shadow-md',
+            'absolute bottom-0 right-0 p-1.5 bg-purple-700 text-white rounded-full',
+            'hover:bg-purple-800 transition-colors shadow-md',
             'focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2',
             disabled && 'opacity-50 cursor-not-allowed'
           )}

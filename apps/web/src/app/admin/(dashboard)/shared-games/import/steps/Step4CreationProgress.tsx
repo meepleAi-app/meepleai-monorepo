@@ -121,7 +121,7 @@ export function Step4CreationProgress(): JSX.Element {
               <div
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium ${
                   isDone
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-green-700 text-white'
                     : isCurrent
                       ? 'bg-primary text-primary-foreground'
                       : isPending

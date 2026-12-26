@@ -91,7 +91,7 @@ const filterChips: FilterChip[] = [
     label: 'Nuovo',
     icon: <Sparkles className="h-3 w-3" />,
     color: 'bg-muted text-muted-foreground hover:bg-muted/80',
-    activeColor: 'bg-green-600 text-white',
+    activeColor: 'bg-green-700 text-white',
   },
   {
     id: 'InPrestito',
@@ -105,7 +105,7 @@ const filterChips: FilterChip[] = [
     label: 'Wishlist',
     icon: <Star className="h-3 w-3" />,
     color: 'bg-muted text-muted-foreground hover:bg-muted/80',
-    activeColor: 'bg-yellow-600 text-white',
+    activeColor: 'bg-yellow-700 text-white',
   },
   {
     id: 'Owned',

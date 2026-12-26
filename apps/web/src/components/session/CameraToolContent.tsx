@@ -63,7 +63,7 @@ export function CameraToolContent({
         <Button
           size="sm"
           onClick={() => setUploadOpen(true)}
-          className="bg-amber-600 hover:bg-amber-700 text-white"
+          className="bg-amber-700 hover:bg-amber-800 text-white"
           data-testid="upload-photo-button"
         >
           <Plus className="mr-1 h-4 w-4" aria-hidden="true" />

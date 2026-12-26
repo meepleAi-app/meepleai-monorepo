@@ -110,7 +110,7 @@ function FilterSection({
             {icon}
             {title}
             {activeCount > 0 && (
-              <Badge className="h-5 min-w-5 px-1.5 text-xs bg-orange-500 text-white border-0">
+              <Badge className="h-5 min-w-5 px-1.5 text-xs bg-orange-700 text-white border-0">
                 {activeCount}
               </Badge>
             )}
@@ -321,7 +321,7 @@ export function AdvancedFilterPanel({
             <SlidersHorizontal className="h-5 w-5" />
             Filtri Avanzati
             {totalActiveCount > 0 && (
-              <Badge className="bg-orange-500 text-white border-0">{totalActiveCount} attivi</Badge>
+              <Badge className="bg-orange-700 text-white border-0">{totalActiveCount} attivi</Badge>
             )}
           </SheetTitle>
           <SheetDescription>Personalizza la ricerca con filtri specifici</SheetDescription>
@@ -431,7 +431,7 @@ export function AdvancedFilterPanel({
                         }
                         className={cn(
                           draftFilters.categoryIds.includes(category.id) &&
-                            'border-orange-500 bg-orange-500 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
+                            'border-orange-500 bg-orange-700 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
                         )}
                       />
                       <span className="text-sm">{category.name}</span>
@@ -470,7 +470,7 @@ export function AdvancedFilterPanel({
                         }
                         className={cn(
                           draftFilters.mechanicIds.includes(mechanic.id) &&
-                            'border-orange-500 bg-orange-500 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
+                            'border-orange-500 bg-orange-700 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
                         )}
                       />
                       <span className="text-sm">{mechanic.name}</span>
@@ -503,7 +503,7 @@ export function AdvancedFilterPanel({
                     onCheckedChange={checked => handleCatalogOnlyChange(checked as boolean)}
                     className={cn(
                       draftFilters.catalogOnly &&
-                        'border-orange-500 bg-orange-500 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
+                        'border-orange-500 bg-orange-700 text-white data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500'
                     )}
                   />
                 </label>
@@ -525,7 +525,7 @@ export function AdvancedFilterPanel({
           </Button>
           <Button
             onClick={handleApply}
-            className="flex-1 sm:flex-none bg-orange-500 hover:bg-orange-600 text-white"
+            className="flex-1 sm:flex-none bg-orange-700 hover:bg-orange-800 text-white"
             disabled={loading}
           >
             <Check className="h-4 w-4 mr-2" />

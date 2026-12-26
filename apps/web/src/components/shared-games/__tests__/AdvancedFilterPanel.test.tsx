@@ -150,7 +150,7 @@ describe('AdvancedFilterPanel', () => {
 
       await waitFor(() => {
         const applyButton = screen.getByRole('button', { name: /Applica Filtri/i });
-        expect(applyButton).toHaveClass('bg-orange-500');
+        expect(applyButton).toHaveClass('bg-orange-700');
       });
     });
   });
@@ -279,7 +279,7 @@ describe('AdvancedFilterPanel', () => {
       await waitFor(() => {
         // Find the Giocatori section button and check for badge
         const playerSection = screen.getByRole('button', { name: /Giocatori/i });
-        expect(playerSection.querySelector('.bg-orange-500')).toBeInTheDocument();
+        expect(playerSection.querySelector('.bg-orange-700')).toBeInTheDocument();
       });
     });
 

@@ -47,7 +47,9 @@ export function FeaturedCard(props: MeepleCardProps) {
     >
       <AccentBorder entity={entity} />
       <div className="relative">
-        <Cover entity={entity} variant="featured" imageUrl={imageUrl} alt={title} gameId={id} />
+        {/* #5415, as #5410 in ListCard: the title is in the heading of this card, under the cover and inside the same
+            button. An alt text would repeat it in the accessible name («Catan Catan …»): the cover is decorative. */}
+        <Cover entity={entity} variant="featured" imageUrl={imageUrl} alt="" gameId={id} />
         {/* Top-left badge stack — see GridCard for rationale */}
         <div
           className="absolute left-2.5 top-2 z-10 flex flex-col items-start gap-1"

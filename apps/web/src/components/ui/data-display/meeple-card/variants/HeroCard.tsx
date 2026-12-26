@@ -61,9 +61,11 @@ export function HeroCard(props: MeepleCardProps) {
           </div>
         )
       ) : (
+        // #5415, as #5410 in ListCard: the title is in the heading of this card, over the cover and inside the same
+        // button. An alt text would repeat it in the accessible name («Catan Catan …»): the cover is decorative.
         <SafeImg
           src={imageUrl}
-          alt={title}
+          alt=""
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           onError={() => setImgFailed(true)}
         />

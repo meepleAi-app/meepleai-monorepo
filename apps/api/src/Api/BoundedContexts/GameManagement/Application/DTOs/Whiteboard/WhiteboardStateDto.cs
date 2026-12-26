@@ -9,12 +9,13 @@ internal sealed record WhiteboardStrokeDto(string Id, string DataJson);
 /// <summary>
 /// Response DTO for the full WhiteboardState.
 /// Issue #4971: WhiteboardState Entity + Endpoints + SSE.
+/// <c>LastModifiedBy</c> is <c>null</c> when that user's account is gone (#5515).
 /// </summary>
 internal sealed record WhiteboardStateDto(
     Guid Id,
     Guid SessionId,
     IReadOnlyList<WhiteboardStrokeDto> Strokes,
     string StructuredJson,
-    Guid LastModifiedBy,
+    Guid? LastModifiedBy,
     DateTime LastModifiedAt,
     DateTime CreatedAt);

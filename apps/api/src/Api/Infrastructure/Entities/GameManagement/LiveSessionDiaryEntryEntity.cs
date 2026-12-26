@@ -10,7 +10,10 @@ public class LiveSessionDiaryEntryEntity
 {
     public Guid Id { get; set; }
     public Guid LiveGameSessionId { get; set; }
-    public Guid AuthorId { get; set; }
+    /// <summary>
+    /// Chi ha scritto la voce. <c>null</c> quando il suo account non c'è più (#5515): la voce resta nel diario.
+    /// </summary>
+    public Guid? AuthorId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public string Text { get; set; } = default!;
 

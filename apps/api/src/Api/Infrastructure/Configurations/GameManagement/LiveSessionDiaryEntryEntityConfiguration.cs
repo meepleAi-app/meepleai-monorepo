@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -28,8 +29,7 @@ internal sealed class LiveSessionDiaryEntryEntityConfiguration : IEntityTypeConf
             .IsRequired();
 
         builder.Property(e => e.AuthorId)
-            .HasColumnName("author_id")
-            .IsRequired();
+            .HasColumnName("author_id");
 
         builder.Property(e => e.CreatedAt)
             .HasColumnName("created_at")
@@ -49,5 +49,11 @@ internal sealed class LiveSessionDiaryEntryEntityConfiguration : IEntityTypeConf
             .HasDatabaseName("ix_live_session_diary_entries_session_created_at");
 
         // FK cascade from LiveGameSession → configured in LiveGameSessionEntityConfiguration
+
+        // #5515: SET NULL — chi ha scritto la voce; la voce resta nel diario della sessione, per gli altri giocatori.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.AuthorId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

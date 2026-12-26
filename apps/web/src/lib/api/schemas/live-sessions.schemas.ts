@@ -437,9 +437,10 @@ export type UpdateNotesRequest = z.infer<typeof UpdateNotesRequestSchema>;
 // ── Diary (SP3 #2570 / write-path #2575) ──
 // Mirrors BE DiaryEntryDto (id, authorId, createdAt, text). Named distinctly to avoid collision
 // with the unrelated DiaryEntryDto types in session-flow/types.ts and gameNightSessionClient.ts.
+// #5515: `authorId` is null when the author deleted the account — the entry stays in the diary.
 export const LiveSessionDiaryEntryDtoSchema = z.object({
   id: z.string().uuid(),
-  authorId: z.string().uuid(),
+  authorId: z.string().uuid().nullable(),
   createdAt: z.string(),
   text: z.string(),
 });

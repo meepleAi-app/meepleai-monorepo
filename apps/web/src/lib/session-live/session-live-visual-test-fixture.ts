@@ -85,6 +85,8 @@ export interface LiveSessionFixtureLogEntry {
   readonly id: string;
   readonly type: 'score' | 'tool' | 'agent' | 'chat' | 'photo' | 'event';
   readonly authorName: string;
+  /** The author's account id, on diary entries (#5640); `null` when the account is gone (#5515). */
+  readonly authorId?: string | null;
   readonly content: string;
   readonly timestamp: string;
 }

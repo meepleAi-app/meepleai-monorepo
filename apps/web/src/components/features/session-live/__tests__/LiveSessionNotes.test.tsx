@@ -47,7 +47,7 @@ function renderNotes(overrides: Partial<LiveSessionNotesProps> = {}) {
   const props: LiveSessionNotesProps = {
     notes: [],
     viewerRole: 'Player',
-    viewerId: 'viewer-id',
+    viewerUserId: 'viewer-id',
     onAddNote,
     labels: LABELS,
     ...overrides,
@@ -89,6 +89,52 @@ describe('LiveSessionNotes — render shape', () => {
   it('renders author names', () => {
     renderNotes({ notes: NOTES });
     expect(screen.getByText('Alice')).toBeInTheDocument();
+  });
+});
+
+describe('LiveSessionNotes — own note (#5640, #5515)', () => {
+  it("marks as own the note written by the viewer's account, not one by the viewer's seat id", () => {
+    renderNotes({
+      viewerUserId: 'u-me',
+      notes: [
+        {
+          id: 'mine',
+          authorId: 'u-me',
+          authorName: 'Io',
+          content: 'mia',
+          timestamp: '2026-12-26T10:00:00Z',
+        },
+        // The seat id of the viewer is not the account id the backend writes on a diary entry.
+        {
+          id: 'seat',
+          authorId: 'p-me',
+          authorName: 'Posto',
+          content: 'posto',
+          timestamp: '2026-12-26T10:01:00Z',
+        },
+      ],
+    });
+
+    expect(screen.getByText('Io')).toHaveClass('text-foreground');
+    expect(screen.getByText('Posto')).toHaveClass('text-muted-foreground');
+  });
+
+  it("shows a note whose author deleted the account with its label, as nobody's", () => {
+    renderNotes({
+      viewerUserId: '',
+      notes: [
+        {
+          id: 'gone',
+          authorId: null,
+          authorName: 'Account eliminato',
+          content: 'Nota di chi se ne è andato',
+          timestamp: '2026-12-26T10:00:00Z',
+        },
+      ],
+    });
+
+    expect(screen.getByText('Nota di chi se ne è andato')).toBeInTheDocument();
+    expect(screen.getByText('Account eliminato')).toHaveClass('text-muted-foreground');
   });
 });
 

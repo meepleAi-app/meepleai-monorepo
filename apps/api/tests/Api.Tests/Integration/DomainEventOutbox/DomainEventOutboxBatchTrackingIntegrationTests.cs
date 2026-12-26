@@ -151,6 +151,16 @@ public sealed class DomainEventOutboxBatchTrackingIntegrationTests : IAsyncLifet
         var group = GroupMemory.Create(creatorId, "Giovedi");
         await using (var seed = _serviceProvider!.CreateAsyncScope())
         {
+            // #5515: group_memories.creator_id has a key to users.
+            seed.ServiceProvider.GetRequiredService<MeepleAiDbContext>().Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = creatorId,
+                Email = $"creator-{creatorId:N}@meepleai.test",
+                DisplayName = "Creator",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
             await seed.ServiceProvider.GetRequiredService<IGroupMemoryRepository>().AddAsync(group, Ct);
             await seed.ServiceProvider.GetRequiredService<MeepleAiDbContext>().SaveChangesAsync(Ct);
         }

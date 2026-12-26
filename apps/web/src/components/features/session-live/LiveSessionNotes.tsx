@@ -29,7 +29,8 @@ import type { ParticipantRole } from '@/lib/session-live/participant-role';
 
 export interface NoteEntry {
   readonly id: string;
-  readonly authorId: string;
+  /** The author's account id; `null` when the author deleted the account (#5515). */
+  readonly authorId: string | null;
   readonly authorName: string;
   readonly content: string;
   readonly timestamp: string;
@@ -49,7 +50,11 @@ export interface LiveSessionNotesLabels {
 export interface LiveSessionNotesProps {
   readonly notes: ReadonlyArray<NoteEntry>;
   readonly viewerRole: ParticipantRole;
-  readonly viewerId: string;
+  /**
+   * The viewer's account id: a note's `authorId` is an account id, not a seat id (#5640). Empty when there is no
+   * signed-in user.
+   */
+  readonly viewerUserId: string;
   readonly onAddNote: (content: string) => void;
   readonly labels: LiveSessionNotesLabels;
   readonly className?: string;
@@ -60,7 +65,7 @@ export interface LiveSessionNotesProps {
 export function LiveSessionNotes({
   notes,
   viewerRole,
-  viewerId,
+  viewerUserId,
   onAddNote,
   labels,
   className,
@@ -94,7 +99,9 @@ export function LiveSessionNotes({
           <p className="py-4 text-center text-sm text-muted-foreground">{labels.emptyMessage}</p>
         ) : (
           notes.map(note => {
-            const isOwn = note.authorId === viewerId;
+            // #5640: account id against account id. A note whose author deleted the account (#5515) has
+            // authorId null, which no viewer's id equals.
+            const isOwn = note.authorId === viewerUserId;
             return (
               <article
                 key={note.id}

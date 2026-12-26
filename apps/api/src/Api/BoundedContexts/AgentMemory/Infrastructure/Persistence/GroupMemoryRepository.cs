@@ -107,12 +107,9 @@ internal sealed class GroupMemoryRepository : RepositoryBase, IGroupMemoryReposi
     /// </summary>
     private static GroupMemory MapToDomain(GroupMemoryEntity entity)
     {
-        var memory = GroupMemory.Create(entity.CreatorId, entity.Name);
-
-        // Restore Id and CreatedAt via reflection (factory generates new ones)
-        SetPrivateProperty(memory, nameof(GroupMemory.Id), entity.Id);
-        SetPrivateProperty(memory, nameof(GroupMemory.CreatedAt), entity.CreatedAt);
-        SetPrivateProperty(memory, nameof(GroupMemory.LastProcessedEventId), entity.LastProcessedEventId);
+        // #5515: Restore, not Create — the creator is null when their account is gone, and Create refuses it.
+        var memory = GroupMemory.Restore(
+            entity.Id, entity.CreatorId, entity.Name, entity.CreatedAt, entity.LastProcessedEventId);
         if (entity.ProcessedSessionIdsJson != null)
             memory.RestoreProcessedSessions(JsonSerializer.Deserialize<List<Guid>>(entity.ProcessedSessionIdsJson) ?? []);
 
@@ -226,15 +223,6 @@ internal sealed class GroupMemoryRepository : RepositoryBase, IGroupMemoryReposi
         }
 
         return entity;
-    }
-
-    private static void SetPrivateProperty(object obj, string propertyName, object? value)
-    {
-        var property = obj.GetType().GetProperty(propertyName);
-        if (property != null && property.CanWrite)
-        {
-            property.SetValue(obj, value);
-        }
     }
 
     /// <summary>DTO for JSON serialization of GroupMember.</summary>

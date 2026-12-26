@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -35,8 +36,7 @@ internal sealed class WhiteboardStateEntityConfiguration : IEntityTypeConfigurat
             .IsRequired();
 
         builder.Property(w => w.LastModifiedBy)
-            .HasColumnName("last_modified_by")
-            .IsRequired();
+            .HasColumnName("last_modified_by");
 
         builder.Property(w => w.LastModifiedAt)
             .HasColumnName("last_modified_at")
@@ -50,5 +50,11 @@ internal sealed class WhiteboardStateEntityConfiguration : IEntityTypeConfigurat
         builder.HasIndex(w => w.SessionId)
             .HasDatabaseName("ix_whiteboard_states_session_id")
             .IsUnique();
+
+        // #5515: SET NULL — chi ha toccato la lavagna per ultimo; la lavagna resta alla sessione e ai suoi giocatori.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(w => w.LastModifiedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

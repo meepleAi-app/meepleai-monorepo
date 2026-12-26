@@ -204,7 +204,11 @@ export type SessionEvent =
       type: 'session:diary';
       sessionId: string;
       entryId: string;
-      authorId: string;
+      /**
+       * The author's account id. `null` only on an entry hydrated from GET /diary whose author deleted the
+       * account (#5515); the SSE event is sent when the entry is written, so it always has one.
+       */
+      authorId: string | null;
       content: string;
       timestamp: string;
     }

@@ -70,6 +70,11 @@ export interface LiveLogEntry {
   readonly id: string;
   readonly type: 'score' | 'tool' | 'agent' | 'chat' | 'photo' | 'event';
   readonly authorName: string;
+  /**
+   * The author's account id, on diary entries only (#5640): what the notes panel compares with the viewer's
+   * account. `null` when the author deleted the account (#5515).
+   */
+  readonly authorId?: string | null;
   readonly content: string;
   readonly timestamp: string;
   /**
@@ -137,17 +142,33 @@ function toRole(raw: string | undefined): 'Spectator' | 'Player' | 'Host' {
 }
 
 /**
+ * #5515: shown as the author of a diary entry whose author deleted the account. The one place that says it:
+ * the timeline, the notes and the entries recomposed from SSE all read the name resolved here.
+ */
+export const DELETED_AUTHOR_LABEL = 'Account eliminato';
+
+/**
+ * Shown as the author of a diary entry whose id matches no seat: the label the live session already uses for a
+ * player with no name (`FirstPlayerTokenBranch`, `RoundRobinBranch`).
+ */
+export const UNKNOWN_AUTHOR_LABEL = 'Sconosciuto';
+
+/**
  * Resolves an author id (an auth-user id, e.g. diary `authorId` from GetUserId()) to a player
  * display name. Matches on `userId` first (the correct key for the live API), then falls back to
- * the player `id` (covers fixtures/tests where the two coincide), then to the raw id for guests or
- * system authors not present in the roster. #2575.
+ * the player `id` (covers fixtures/tests where the two coincide), then to
+ * {@link UNKNOWN_AUTHOR_LABEL} for an author not present in the roster. #2575.
  *
- * Uses `|| id` (not `?? id`) because toBaseState can produce an empty `name` — a blank author
- * label is worse than showing the id.
+ * Uses `||` (not `??`) because toBaseState can produce an empty `name` — a blank author label is
+ * worse than «Sconosciuto». It used to show the raw id; the user chose the label on 2026-12-26.
+ *
+ * #5515: a `null` id — the author deleted the account — is {@link DELETED_AUTHOR_LABEL}, and is checked before
+ * the roster: a guest seat has `userId` null too, and matching it would sign the entry with that guest's name.
  */
-function resolveAuthorName(state: SessionLiveState, id: string): string {
+function resolveAuthorName(state: SessionLiveState, id: string | null): string {
+  if (id == null) return DELETED_AUTHOR_LABEL;
   const match = state.players.find(p => p.userId === id || p.id === id);
-  return match?.name || id;
+  return match?.name || UNKNOWN_AUTHOR_LABEL;
 }
 
 /** Convert initial DTO/fixture to base SessionLiveState. */
@@ -300,6 +321,7 @@ function applyDiary(
     // applyToolExecution (executedBy) intentionally still show raw ids — the issue scopes the
     // resolution to applyDiary; a future PR can route them through resolveAuthorName too.
     authorName: resolveAuthorName(state, event.authorId),
+    authorId: event.authorId,
     content: event.content,
     timestamp: event.timestamp,
   };

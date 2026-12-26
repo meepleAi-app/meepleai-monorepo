@@ -8,7 +8,10 @@ public class GroupMemoryEntity
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
-    public Guid CreatorId { get; set; }
+    /// <summary>
+    /// Chi ha creato il gruppo. <c>null</c> quando il suo account non c'è più (#5515): il gruppo resta ai membri.
+    /// </summary>
+    public Guid? CreatorId { get; set; }
     public string? MembersJson { get; set; }  // JSONB
     public string? PreferencesJson { get; set; }  // JSONB
     public string? StatsJson { get; set; }  // JSONB

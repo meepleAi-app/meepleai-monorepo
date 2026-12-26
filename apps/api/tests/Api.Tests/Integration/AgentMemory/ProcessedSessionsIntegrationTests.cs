@@ -99,6 +99,26 @@ public sealed class ProcessedSessionsIntegrationTests : IAsyncLifetime
             scores: []);
     }
 
+    /// <summary>
+    /// #5515: <c>group_memories.creator_id</c> has a key to <c>users</c>, so the creator of a seeded group is a user.
+    /// </summary>
+    private async Task<Guid> SeedUserAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var db = _fixture.CreateDbContext(_connectionString);
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"creator-{id:N}@meepleai.test",
+            DisplayName = "Creator",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync(Ct);
+        return id;
+    }
+
     private static LiveSessionCompletedEvent Rebuilt(LiveSessionCompletedEvent original) =>
         JsonSerializer.Deserialize<LiveSessionCompletedEvent>(
             JsonSerializer.Serialize(original, DomainEventJsonOptions.Default), DomainEventJsonOptions.Default)!;
@@ -124,7 +144,7 @@ public sealed class ProcessedSessionsIntegrationTests : IAsyncLifetime
     public async Task GroupMemory_ProcessedSessions_RoundTripThroughPostgres()
     {
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = await SeedUserAsync();
         var group = GroupMemory.Create(userId, "Giovedi");
         group.MarkProcessed(Guid.NewGuid(), sessionId);
         var untouched = GroupMemory.Create(userId, "Venerdi");
@@ -149,7 +169,7 @@ public sealed class ProcessedSessionsIntegrationTests : IAsyncLifetime
     public async Task Handler_ARedeliveryAfterAnotherSessionOfTheSameGroup_CountsTheSessionOnce()
     {
         var gameId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = await SeedUserAsync();
         var seededGroup = GroupMemory.Create(userId, "Giovedi");
         var groupId = seededGroup.Id;
         await using (var seed = _fixture.CreateDbContext(_connectionString))

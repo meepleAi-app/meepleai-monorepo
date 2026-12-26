@@ -219,7 +219,12 @@ vi.mock('@/hooks/mutations/useAddDiaryEntry', () => ({
 }));
 
 // ─── useLiveSessionDiary mock (#2575: historical hydration query) ────────────
-let diaryQueryData: Array<{ id: string; authorId: string; createdAt: string; text: string }> = [];
+let diaryQueryData: Array<{
+  id: string;
+  authorId: string | null;
+  createdAt: string;
+  text: string;
+}> = [];
 
 vi.mock('@/hooks/queries/useLiveSessionDiary', () => ({
   useLiveSessionDiary: () => ({ data: diaryQueryData }),
@@ -2138,6 +2143,135 @@ describe('SessionLiveView — diary write response-ack (SP5-a finding #16)', () 
       expect.stringContaining('Impossibile salvare la nota'),
       expect.anything()
     );
+  });
+});
+
+// ─── #5515 / #5640 — the notes of the diary, with an author who is gone ─────────
+//
+// The diary read from GET /diary can carry an entry whose author deleted the account (`authorId` null),
+// and one whose author is in no seat. The user's decision of 2026-12-26: the first says «Account eliminato»,
+// the second «Sconosciuto» — and the guest seat of the session, whose `userId` is null too, signs neither.
+// The viewer's own note is told apart by the account id the backend writes on the entry (#5640: it used to
+// compare a display name with a seat id).
+
+describe('SessionLiveView — diary notes whose author is gone (#5515, #5640)', () => {
+  const HOST_USER_ID = '22222222-2222-2222-2222-222222222222';
+
+  const DTO = {
+    id: 'session-abc-123',
+    sessionCode: 'GONE',
+    gameId: 'game-00000001',
+    gameName: 'Test Game',
+    gameSlug: 'test-game',
+    createdByUserId: HOST_USER_ID,
+    status: 'InProgress',
+    visibility: 'Private',
+    groupId: null,
+    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    startedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    pausedAt: null,
+    completedAt: null,
+    updatedAt: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    lastSavedAt: null,
+    currentTurnIndex: 0,
+    currentTurnPlayerId: null,
+    agentMode: 'Active',
+    notes: null,
+    players: [
+      {
+        id: 'player-001',
+        displayName: 'Marco',
+        userId: HOST_USER_ID,
+        color: 'blue',
+        role: 'Host',
+        totalScore: 0,
+        isActive: true,
+      },
+      {
+        id: 'player-002',
+        displayName: 'Ospite',
+        userId: null,
+        color: 'red',
+        role: 'Player',
+        totalScore: 0,
+        isActive: true,
+      },
+    ],
+    teams: [],
+    roundScores: [],
+    scoringConfig: { enabledDimensions: [], dimensionUnits: {} },
+  } as unknown as import('@/lib/api/schemas/live-sessions.schemas').LiveSessionDto;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.keys(searchParamsMap).forEach(k => delete searchParamsMap[k]);
+    searchParamsMap['tab'] = 'notes';
+    mockParamsId = 'session-abc-123';
+    IS_VISUAL_TEST_BUILD_MOCK = false;
+    useSessionLiveStreamMock.mockReturnValue({ ...mockLiveStreamResult });
+    useCurrentUserMock.mockReturnValue({ data: { id: HOST_USER_ID } });
+    useLiveSessionMock.mockReturnValue({
+      data: DTO,
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+      error: null,
+    });
+    completeIsPending = false;
+    resolveStatusMock = 'idle';
+    resolvePlayRecordIdMock = null;
+    getHistoryMock.mockResolvedValue({
+      records: [],
+      totalCount: 0,
+      page: 1,
+      pageSize: 1,
+      totalPages: 0,
+    });
+    diaryQueryData = [
+      {
+        id: 'entry-own',
+        authorId: HOST_USER_ID,
+        createdAt: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+        text: 'Nota del padrone di casa',
+      },
+      {
+        id: 'entry-gone',
+        authorId: null,
+        createdAt: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+        text: 'Nota di chi se ne è andato',
+      },
+      {
+        id: 'entry-stranger',
+        authorId: '33333333-3333-3333-3333-333333333333',
+        createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        text: 'Nota di uno che non siede al tavolo',
+      },
+    ];
+  });
+
+  afterEach(() => {
+    diaryQueryData = [];
+  });
+
+  function authorOf(panel: Element | null, entryId: string): Element | null | undefined {
+    return panel?.querySelector(`[data-note-id="${entryId}"] header span`);
+  }
+
+  it('says «Account eliminato» for an author who deleted the account, «Sconosciuto» for one with no seat', () => {
+    const { container } = renderWithIntl(<SessionLiveView />);
+    const panel = container.querySelector('[data-slot="live-session-notes"]');
+    expect(panel).not.toBeNull();
+
+    expect(panel?.querySelector('[data-note-id="entry-gone"]')).toHaveTextContent(
+      'Nota di chi se ne è andato'
+    );
+    expect(authorOf(panel, 'entry-gone')).toHaveTextContent(/^Account eliminato$/);
+    expect(authorOf(panel, 'entry-stranger')).toHaveTextContent(/^Sconosciuto$/);
+    // Neither is the viewer's: only the host's own note is marked as own.
+    expect(authorOf(panel, 'entry-gone')).toHaveClass('text-muted-foreground');
+    expect(authorOf(panel, 'entry-stranger')).toHaveClass('text-muted-foreground');
+    expect(authorOf(panel, 'entry-own')).toHaveTextContent(/^Marco$/);
+    expect(authorOf(panel, 'entry-own')).toHaveClass('text-foreground');
   });
 });
 

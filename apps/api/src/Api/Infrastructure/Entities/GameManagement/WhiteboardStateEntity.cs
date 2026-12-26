@@ -15,7 +15,11 @@ public class WhiteboardStateEntity
     /// <summary>Opaque JSON for the structured layer.</summary>
     public string StructuredJson { get; set; } = "{}";
 
-    public Guid LastModifiedBy { get; set; }
+    /// <summary>
+    /// Chi ha toccato la lavagna per ultimo. <c>null</c> quando il suo account non c'è più (#5515): la lavagna resta
+    /// alla sessione.
+    /// </summary>
+    public Guid? LastModifiedBy { get; set; }
     public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

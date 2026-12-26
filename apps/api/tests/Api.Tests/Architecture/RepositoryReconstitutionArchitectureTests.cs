@@ -83,9 +83,6 @@ public sealed class RepositoryReconstitutionArchitectureTests
         ["Api.BoundedContexts.AgentMemory.Infrastructure.Persistence.GameMemoryRepository → HouseRule.Restore"] =
             "Genera un id solo se la regola salvata nel JSON non ne ha uno (righe precedenti a #1464, migrazione " +
             "pigra voluta); un id salvato lo conserva.",
-        ["Api.BoundedContexts.AgentMemory.Infrastructure.Persistence.GroupMemoryRepository → GroupMemory.Create"] =
-            "Id, CreatedAt e LastProcessedEventId tornano via reflection, il JoinedAt dei membri subito dopo " +
-            "AddMember; nessun evento.",
         ["Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.AgentTestResultRepository → AgentTestResult.Create"] =
             "Id ed ExecutedAt tornano via reflection; nessun evento; UpdateAsync non ha chiamanti in produzione.",
         ["Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.DecisoreMoveFeedbackRepository → DecisoreMoveFeedback.Create"] =

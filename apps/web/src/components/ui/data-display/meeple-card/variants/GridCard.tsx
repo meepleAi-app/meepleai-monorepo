@@ -65,11 +65,13 @@ export function GridCard(props: MeepleCardProps) {
     <>
       <AccentBorder entity={entity} />
       <div className="relative">
+        {/* #5415, as #5410 in ListCard: the title is in the heading of this card, next to the cover and inside the same
+            link or button. An alt text would repeat it in the accessible name («Catan Catan …»): the cover is decorative. */}
         <Cover
           entity={entity}
           variant="grid"
           imageUrl={imageUrl}
-          alt={title}
+          alt=""
           gameId={id}
           coverEmoji={coverEmoji}
           coverFocal={coverFocal}

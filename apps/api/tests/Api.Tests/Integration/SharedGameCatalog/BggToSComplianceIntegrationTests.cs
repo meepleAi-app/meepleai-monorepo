@@ -99,11 +99,19 @@ public sealed class BggToSComplianceIntegrationTests : IAsyncLifetime
                 Designers: Array.Empty<string>(),
                 Publishers: Array.Empty<string>()));
 
+        var gamesBefore = await ctx.SharedGames.CountAsync();
+
         // Nessun admin: il seed scrive i giochi del sistema, cioè senza autore (#5515). Un id inventato
         // non è un utente, e la chiave verso users lo rifiuterebbe.
         await GameSeeder.SeedAsync(
             ctx, bggMock.Object, Guid.Empty, manifest,
             NullLogger.Instance, CancellationToken.None);
+
+        // Il seed salta con un warning il gioco che non riesce a scrivere. Senza questo controllo il test
+        // passerebbe anche con zero giochi scritti: con l'id di sistema inventato andava così, perché ogni
+        // inserimento dava 23503 e il conteggio qui sotto restava 0 per niente (#5515).
+        (await ctx.SharedGames.CountAsync()).Should().BeGreaterThan(gamesBefore,
+            $"profile {profile}: the seeder must actually write the manifest's games, or the URL check below proves nothing");
 
         // SQL-level assertion: no BGG host substring landed in either cover column.
         var pollutedCount = await ctx.SharedGames.CountAsync(g =>

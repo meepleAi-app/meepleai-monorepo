@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
+using Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
@@ -77,6 +78,11 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
 
         // #5515: i suoi lotti di foto; i file, dopo il commit.
         await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(userId), cancellationToken).ConfigureAwait(false);
+
+        // #5515 (D1): le sue partite live in corso si chiudono con i punteggi fin lì, le sue serate in corso si
+        // concludono, quelle ancora da fare si annullano e gli invitati lo sanno. Dalle vie di sistema, nella transazione
+        // [AtomicAudit]: se la cancellazione fallisce nessuna serata cambia, e in OutboxOnly nessun avviso parte.
+        await _mediator.Send(new CloseDepartingOrganizerGameNightsCommand(userId), cancellationToken).ConfigureAwait(false);
 
         // #5515: i suoi token Slack, letti adesso perché la riga dell'utente porta via i collegamenti. La revoca aspetta il
         // commit della transazione [AtomicAudit], e non parte se la cancellazione fallisce.

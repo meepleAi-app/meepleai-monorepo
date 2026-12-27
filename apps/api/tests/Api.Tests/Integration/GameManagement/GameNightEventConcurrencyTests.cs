@@ -62,11 +62,23 @@ public sealed class GameNightEventConcurrencyTests : IAsyncLifetime
 
     private async Task<Guid> SeedEventAsync(string status = "Published")
     {
+        // #5515: game_night_events.organizer_id has a key to users, so the organizer is a user.
+        var organizerId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizerId,
+            Email = $"organizer-{organizerId:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+
         var eventId = Guid.NewGuid();
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = Guid.NewGuid(),
+            OrganizerId = organizerId,
             Title = "Original Title",
             ScheduledAt = DateTimeOffset.UtcNow.AddDays(3),
             GameIdsJson = "[]",

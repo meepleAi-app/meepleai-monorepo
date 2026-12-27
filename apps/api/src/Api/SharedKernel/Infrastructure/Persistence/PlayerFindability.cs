@@ -96,8 +96,10 @@ internal static class PlayerFindability
     /// </summary>
     private static IQueryable<Seat> NightSeats(MeepleAiDbContext db)
     {
+        // #5515: a night whose organizer deleted their account seats no organizer.
         var organizers = db.GameNightEvents
-            .Select(n => new Seat { TableId = n.Id, UserId = n.OrganizerId });
+            .Where(n => n.OrganizerId != null)
+            .Select(n => new Seat { TableId = n.Id, UserId = n.OrganizerId!.Value });
 
         var accepted = db.GameNightRsvps
             .Where(r => r.Status == AcceptedRsvp)

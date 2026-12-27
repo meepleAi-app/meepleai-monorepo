@@ -16,7 +16,7 @@ internal static class GameNightMapperHelper
     // .ViewerRsvpStatusAsync, which also knows the email guests); without it the RSVP row decides.
     public static GameNightDto MapToDto(
         GameNightEvent gameNight,
-        string organizerName,
+        string? organizerName,
         Guid? viewerId = null,
         GuestInvitationCounts guests = default,
         RsvpStatus? viewerRsvpStatus = null)

@@ -128,9 +128,10 @@ internal sealed class GameNightReminder24hGuestEmailHandler : INotificationHandl
                 return;
             }
 
-            var organizer = await _users
-                .GetByIdAsync(night.OrganizerId, cancellationToken)
-                .ConfigureAwait(false);
+            // #5515: a night without an organizer (a deleted account) has nobody to name.
+            var organizer = night.OrganizerId is { } organizerId
+                ? await _users.GetByIdAsync(organizerId, cancellationToken).ConfigureAwait(false)
+                : null;
             var organizerName = organizer?.DisplayName ?? FallbackOrganizerName;
             var locale = new GameNightEmailLocale(organizer?.Language, night.TimeZoneId);
 

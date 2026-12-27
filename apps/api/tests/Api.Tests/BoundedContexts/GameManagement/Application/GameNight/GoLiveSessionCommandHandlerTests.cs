@@ -66,7 +66,7 @@ public class GoLiveSessionCommandHandlerTests
             .Returns(Task.CompletedTask);
 
         // Act
-        var result = await _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None);
+        var result = await _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None);
 
         // Assert — the targeted draft is InProgress and the result carries the promoted state
         Assert.Equal(sessionId, result.SessionId);
@@ -146,7 +146,7 @@ public class GoLiveSessionCommandHandlerTests
 
         // Act & Assert
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
-            () => _handler.Handle(new GoLiveSessionCommand(secondSessionId, gameNight.OrganizerId), CancellationToken.None));
+            () => _handler.Handle(new GoLiveSessionCommand(secondSessionId, gameNight.OrganizerId!.Value), CancellationToken.None));
 
         _mockRepository.Verify(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockMediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()),
@@ -169,7 +169,7 @@ public class GoLiveSessionCommandHandlerTests
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(
-            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None));
+            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None));
 
         // A terminal link short-circuits: no promotion write, no live-mode dispatch.
         _mockRepository.Verify(r => r.UpdateAsync(
@@ -199,7 +199,7 @@ public class GoLiveSessionCommandHandlerTests
 
         // Act — must not throw
         var result = await _handler.Handle(
-            new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None);
+            new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None);
 
         // Assert — returns the already-promoted InProgress state
         Assert.Equal(sessionId, result.SessionId);
@@ -236,7 +236,7 @@ public class GoLiveSessionCommandHandlerTests
 
         // Act — must not throw
         var result = await _handler.Handle(
-            new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None);
+            new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None);
 
         // Assert — success no-op, InProgress result, OpenLive still dispatched (idempotency delegated).
         Assert.Equal(nameof(GameNightSessionStatus.InProgress), result.Status);
@@ -267,7 +267,7 @@ public class GoLiveSessionCommandHandlerTests
 
         // Act & Assert
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
-            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None));
+            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None));
 
         _mockMediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -298,7 +298,7 @@ public class GoLiveSessionCommandHandlerTests
                     constraintName: LiveGameSessionEntityConfiguration.TrackingSessionIdIndexName)));
 
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
-            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId), CancellationToken.None));
+            () => _handler.Handle(new GoLiveSessionCommand(sessionId, gameNight.OrganizerId!.Value), CancellationToken.None));
 
         _mockMediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);

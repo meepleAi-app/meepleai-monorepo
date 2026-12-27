@@ -9,11 +9,12 @@ namespace Api.BoundedContexts.GameManagement.Domain.Events;
 internal sealed class GameNightCancelledEvent : DomainEventBase
 {
     public Guid GameNightEventId { get; }
-    public Guid OrganizerId { get; }
+    /// <summary>#5515: null when the night has no organizer any more (a deleted account).</summary>
+    public Guid? OrganizerId { get; }
     public string Title { get; }
     public List<Guid> InvitedUserIds { get; }
 
-    public GameNightCancelledEvent(Guid gameNightEventId, Guid organizerId, string title, List<Guid> invitedUserIds)
+    public GameNightCancelledEvent(Guid gameNightEventId, Guid? organizerId, string title, List<Guid> invitedUserIds)
     {
         GameNightEventId = gameNightEventId;
         OrganizerId = organizerId;

@@ -262,4 +262,22 @@ internal static class IntegrationServiceCollectionBuilder
             Api.BoundedContexts.UserNotifications.Infrastructure.Persistence.SlackConnectionRepository>();
         return services;
     }
+
+    /// <summary>
+    /// #5515: what <c>CloseDepartingOrganizerGameNightsCommand</c> needs to find the departing user's live games and open
+    /// game nights. Both deletion paths send it: a container built on <see cref="CreateBase"/> that deletes a user calls
+    /// this too, or the handler is not built and the deletion fails.
+    /// </summary>
+    /// <remarks>
+    /// The commands it sends for each game and night are resolved only when the user has some: these containers seed
+    /// none, so what their handlers need is not registered here.
+    /// </remarks>
+    public static IServiceCollection AddDepartingOrganizerGameNightClosing(IServiceCollection services)
+    {
+        services.AddScoped<Api.BoundedContexts.GameManagement.Domain.Repositories.ILiveSessionRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.LiveSessionRepository>();
+        services.AddScoped<Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.IGameNightEventRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.GameNightEventRepository>();
+        return services;
+    }
 }

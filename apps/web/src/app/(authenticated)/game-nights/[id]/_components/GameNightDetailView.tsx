@@ -61,6 +61,7 @@ import type {
   GuestInvitationStatus,
   RsvpStatus,
 } from '@/lib/api/schemas/game-nights.schemas';
+import { DELETED_AUTHOR_LABEL } from '@/lib/constants/deleted-author';
 import { useGameNightSessions } from '@/lib/game-nights/hooks/useGameNightSessions';
 import type { RsvpResponse } from '@/lib/game-nights/rsvp-state-machine';
 import { cn } from '@/lib/utils';
@@ -342,7 +343,9 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
   const statusLabel = t(`gameNightDetail.status.${statusLabelKey[event.status]}`);
 
   const scheduledLine = dateFormatter.format(new Date(event.scheduledAt));
-  const organizedByLine = t('gameNightDetail.hero.organizedBy', { name: event.organizerName });
+  // #5515: a night whose organizer deleted the account has no name; the page says so where the name goes.
+  const organizerName = event.organizerName ?? DELETED_AUTHOR_LABEL;
+  const organizedByLine = t('gameNightDetail.hero.organizedBy', { name: organizerName });
 
   const metaLine = event.maxPlayers
     ? t('gameNightDetail.hero.capacity', {
@@ -407,7 +410,7 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
 
   const cancelledBannerLabels = {
     title: t('gameNightDetail.cancelled.title'),
-    meta: t('gameNightDetail.cancelled.meta', { organizer: event.organizerName }),
+    meta: t('gameNightDetail.cancelled.meta', { organizer: organizerName }),
     reasonLabel: t('gameNightDetail.cancelled.reasonLabel'),
     ctaLabel: t('gameNightDetail.cancelled.ctaLabel'),
   };
@@ -445,7 +448,7 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
         status={event.status}
         labels={heroLabels}
         organizerId={event.organizerId}
-        organizerName={event.organizerName}
+        organizerName={organizerName}
       />
 
       {/* Draft host: Edit + "Invia inviti" — the primary publish CTA is lifted

@@ -76,7 +76,7 @@ public class GoLiveSessionLiveGameBridgeTests
     {
         var sessionId = Guid.NewGuid();
         var night = NightWithDraft(sessionId, out var gameId);
-        var owner = night.OrganizerId;
+        var owner = night.OrganizerId!.Value;
         var guest = Guid.NewGuid();
         var liveSessionId = Guid.NewGuid();
 
@@ -117,7 +117,7 @@ public class GoLiveSessionLiveGameBridgeTests
     {
         var sessionId = Guid.NewGuid();
         var night = NightWithDraft(sessionId, out _);
-        var organizer = night.OrganizerId;
+        var organizer = night.OrganizerId!.Value;
         var planner = Guid.NewGuid();
         var liveSessionId = Guid.NewGuid();
 
@@ -161,7 +161,7 @@ public class GoLiveSessionLiveGameBridgeTests
             .Callback(() => calls.Add("open-live-mode"))
             .Returns(Task.CompletedTask);
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         calls.Should().Equal("live", "open-live-mode");
     }
@@ -180,7 +180,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(liveSessionId);
 
-        var result = await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        var result = await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         result.LiveSessionId.Should().Be(liveSessionId);
         _repository.Verify(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -201,11 +201,11 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<GetSessionDetailsForSystemQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(DetailsWith());
         _mediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Organizer(night.OrganizerId, "Marta"));
+            .ReturnsAsync(Organizer(night.OrganizerId!.Value, "Marta"));
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         _mediator.Verify(m => m.Send(
             It.Is<CreateLiveSessionCommand>(c =>
@@ -232,7 +232,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         _mediator.Verify(m => m.Send(
             It.Is<CreateLiveSessionCommand>(c => c.InitialPlayers != null && c.InitialPlayers.Count == 0),
@@ -255,11 +255,11 @@ public class GoLiveSessionLiveGameBridgeTests
             .ReturnsAsync(DetailsWith());
         _mediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Organizer(
-                night.OrganizerId, theNameIsTheEmail ? $"{night.OrganizerId:N}@example.com" : "  "));
+                night.OrganizerId!.Value, theNameIsTheEmail ? $"{night.OrganizerId:N}@example.com" : "  "));
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         _mediator.Verify(m => m.Send(
             It.Is<CreateLiveSessionCommand>(c =>
@@ -284,7 +284,7 @@ public class GoLiveSessionLiveGameBridgeTests
             .ThrowsAsync(new QuotaExceededException(
                 "SessionQuota", "Session limit reached (3 active sessions for free tier)."));
 
-        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         var thrown = await act.Should().ThrowAsync<ConflictException>();
         thrown.Which.Message.Should().Contain("free tier");
@@ -301,7 +301,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         _mediator.Verify(m => m.Send(
             It.Is<CreateLiveSessionCommand>(c => c.StartImmediately), It.IsAny<CancellationToken>()), Times.Once);
@@ -344,7 +344,7 @@ public class GoLiveSessionLiveGameBridgeTests
             .Callback(() => calls.Add(insideTransaction ? "open-live-mode:IN" : "open-live-mode:out"))
             .Returns(Task.CompletedTask);
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         calls.Should().Equal("promote:in", "live:in", "open-live-mode:out");
         _unitOfWork.Verify(
@@ -364,7 +364,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Guid.NewGuid());
 
-        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        await _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         _unitOfWork.Verify(
             u => u.ExecuteInTransactionAsync(
@@ -385,7 +385,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _mediator.Setup(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DbUpdateException("live insert failed"));
 
-        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         await act.Should().ThrowAsync<DbUpdateException>();
         _mediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -404,7 +404,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _repository.Setup(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("A second operation was started on this context"));
 
-        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
         thrown.Which.Should().NotBeOfType<ConflictException>();
@@ -423,7 +423,7 @@ public class GoLiveSessionLiveGameBridgeTests
         _repository.Setup(r => r.GetByLinkedSessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(night);
 
-        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId), CancellationToken.None);
+        var act = () => _handler.Handle(new GoLiveSessionCommand(sessionId, night.OrganizerId!.Value), CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
         _mediator.Verify(m => m.Send(It.IsAny<CreateLiveSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);

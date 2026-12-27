@@ -299,4 +299,78 @@ public sealed class CancelGameNightCommandHandlerTests
         _liveSessions.Verify(
             r => r.GetByTrackingSessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    // ── #5515: the system path, and a night without an organizer ─────────────────────────────────────────
+
+    /// <summary>A published night whose organizer deleted the account: the row came back with a null organizer.</summary>
+    private GameNightEvent GivenAPublishedNightWithoutAnOrganizer()
+    {
+        var night = GameNightEvent.Reconstitute(
+            Guid.NewGuid(), organizerId: null, "Friday Catan", Now.AddDays(2), description: null, location: null,
+            maxPlayers: null, gameIds: null, timeZoneId: null);
+        night.Publish([]);
+        _nights.Setup(r => r.GetByIdAsync(night.Id, It.IsAny<CancellationToken>())).ReturnsAsync(night);
+        GivenInvitations(night.Id);
+        return night;
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_BySystem_CancelsWithoutAskingWhoTheOrganizerIs()
+    {
+        var night = GivenAPublishedNight(Guid.NewGuid());
+        GivenInvitations(night.Id, Invitation(night.Id, "tok", GameNightInvitationStatus.Pending));
+
+        await CreateHandler().Handle(new CancelGameNightBySystemCommand(night.Id), CancellationToken.None);
+
+        night.Status.Should().Be(GameNightStatus.Cancelled);
+        night.DomainEvents.OfType<Api.BoundedContexts.GameManagement.Domain.Events.GameNightCancelledEvent>()
+            .Should().ContainSingle("the invitees are told as by the organizer's cancellation");
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        VerifyDropped("tok", Times.Once());
+    }
+
+    /// <summary>
+    /// The two directions of the organizer check on a night without an organizer: the caller's command refuses
+    /// everyone, the system's cancels. Without the first, a null organizer would be a night anyone may cancel.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_ByCaller_OnANightWithoutAnOrganizer_IsRefusedToEveryone()
+    {
+        var night = GivenAPublishedNightWithoutAnOrganizer();
+
+        var act = () => CreateHandler().Handle(new CancelGameNightCommand(night.Id, Guid.NewGuid()), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        night.Status.Should().Be(GameNightStatus.Published);
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_BySystem_OnANightWithoutAnOrganizer_Cancels()
+    {
+        var night = GivenAPublishedNightWithoutAnOrganizer();
+
+        await CreateHandler().Handle(new CancelGameNightBySystemCommand(night.Id), CancellationToken.None);
+
+        night.Status.Should().Be(GameNightStatus.Cancelled);
+    }
+
+    /// <summary>The system path keeps the rule of #4780: the account deletion closes the user's games first.</summary>
+    [Theory]
+    [Trait("Issue", "5515")]
+    [InlineData(LiveSessionStatus.InProgress)]
+    [InlineData(LiveSessionStatus.Paused)]
+    public async Task Handle_BySystem_AGameBeingPlayed_StillRefusesTheCancellation(LiveSessionStatus status)
+    {
+        var night = GivenANightWithASitting(Guid.NewGuid(), LiveGame(status));
+
+        var act = () => CreateHandler().Handle(new CancelGameNightBySystemCommand(night.Id), CancellationToken.None);
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.ErrorCode
+            .Should().Be(CancelGameNightCommandHandler.LiveGameInProgressCode);
+        night.Status.Should().Be(GameNightStatus.Published);
+    }
 }

@@ -45,7 +45,8 @@ export interface GameNightDetailHeroProps {
   readonly title: string;
   readonly status: GameNightStatus;
   readonly labels: GameNightDetailHeroLabels;
-  readonly organizerId: string;
+  /** #5515: null when the organizer deleted the account; the avatar takes a neutral hue. */
+  readonly organizerId: string | null;
   readonly organizerName: string;
   /**
    * Click handler for the location button — opens map / details in caller.
@@ -180,7 +181,7 @@ export function GameNightDetailHero({
           <GameNightAvatar
             initials={computeInitials(organizerName)}
             label={organizerName}
-            hue={deriveHueFromId(organizerId)}
+            hue={deriveHueFromId(organizerId ?? '')}
             size={28}
           />
           <div className="min-w-0 flex-1">

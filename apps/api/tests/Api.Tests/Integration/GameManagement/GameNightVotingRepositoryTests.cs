@@ -72,10 +72,21 @@ public sealed class GameNightVotingRepositoryTests : IAsyncLifetime
             Tier = "free",
             CreatedAt = DateTime.UtcNow,
         });
+        // #5515: and game_night_events.organizer_id too.
+        var organizer = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizer,
+            Email = $"organizer-{organizer:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = Guid.NewGuid(),
+            OrganizerId = organizer,
             Title = "Voting Night",
             ScheduledAt = DateTimeOffset.UtcNow.AddDays(2),
             GameIdsJson = JsonSerializer.Serialize(new List<Guid> { gameA, gameB }),

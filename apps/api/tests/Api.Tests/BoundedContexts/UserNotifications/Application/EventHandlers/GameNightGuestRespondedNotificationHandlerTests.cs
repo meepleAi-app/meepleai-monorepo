@@ -88,7 +88,7 @@ public sealed class GameNightGuestRespondedNotificationHandlerTests
         await _sut.Handle(EventFor(invitation, answer), TestContext.Current.CancellationToken);
 
         var message = Dispatched();
-        message.RecipientUserId.Should().Be(night.OrganizerId);
+        message.RecipientUserId.Should().Be(night.OrganizerId!.Value);
         message.Type.Should().Be(NotificationType.GameNightRsvpReceived);
         ((GenericPayload)message.Payload).Body.Should().Be($"Marco {word} your game night invitation");
         message.DeepLinkPath.Should().Contain(night.Id.ToString());
@@ -103,7 +103,7 @@ public sealed class GameNightGuestRespondedNotificationHandlerTests
 
         await _sut.Handle(evt, TestContext.Current.CancellationToken);
 
-        var expected = GameNightRsvpReceivedMessage.For(night.OrganizerId, night.Id, "Marco", RsvpStatus.Accepted, evt.EventId);
+        var expected = GameNightRsvpReceivedMessage.For(night.OrganizerId!.Value, night.Id, "Marco", RsvpStatus.Accepted, evt.EventId);
         Dispatched().Should().BeEquivalentTo(expected);
     }
 
@@ -186,5 +186,26 @@ public sealed class GameNightGuestRespondedNotificationHandlerTests
 
         _dispatcher.Verify(d => d.DispatchAsync(It.IsAny<NotificationMessage>(), It.IsAny<CancellationToken>()), Times.Never);
         _nights.Verify(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5515: the organizer deleted the account and the key cleared it. Nobody is told, and nothing throws: the guest's
+    /// answer is recorded all the same.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task ANightWithoutAnOrganizer_TellsNobody()
+    {
+        var night = GameNightEvent.Reconstitute(
+            Guid.NewGuid(), organizerId: null, "Friday Catan", UtcNow.AddDays(3), description: null, location: null,
+            maxPlayers: null, gameIds: null, timeZoneId: null);
+        _nights.Setup(r => r.GetByIdAsync(night.Id, It.IsAny<CancellationToken>())).ReturnsAsync(night);
+        var invitation = GivenAnInvitation(night, GameNightInvitationStatus.Accepted, responder: null, name: "Marco");
+
+        var act = () => _sut.Handle(EventFor(invitation, GameNightInvitationStatus.Accepted), TestContext.Current.CancellationToken);
+
+        await act.Should().NotThrowAsync();
+        _dispatcher.Verify(d => d.DispatchAsync(It.IsAny<NotificationMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _users.Verify(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

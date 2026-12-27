@@ -73,11 +73,20 @@ internal sealed class GameNightGuestRespondedNotificationHandler : INotification
                 return;
             }
 
+            // #5515: the night has no organizer any more (a deleted account): nobody to tell.
+            if (gameNight.OrganizerId is not { } organizerId)
+            {
+                _logger.LogInformation(
+                    "Guest answer on invitation {InvitationId}: game night {GameNightId} has no organizer, nobody to notify",
+                    notification.GameNightInvitationId, gameNight.Id);
+                return;
+            }
+
             var responderName = await ResolveResponderNameAsync(notification, cancellationToken).ConfigureAwait(false);
 
             await _dispatcher.DispatchAsync(
                 GameNightRsvpReceivedMessage.For(
-                    organizerId: gameNight.OrganizerId,
+                    organizerId: organizerId,
                     gameNightId: gameNight.Id,
                     responderName: responderName,
                     status: status,

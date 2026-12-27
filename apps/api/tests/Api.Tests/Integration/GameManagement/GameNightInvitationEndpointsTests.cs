@@ -124,6 +124,14 @@ public sealed partial class GameNightInvitationEndpointsTests
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
+        // #5515: organizer_id ha la chiave verso users. Un organizzatore inventato dal test diventa un utente vero; uno
+        // che ha già una sessione resta com'è.
+        if (!await dbContext.Users.AnyAsync(u => u.Id == organizerId))
+        {
+            await TestSessionHelper.CreateUserSessionAsync(dbContext, organizerId);
+            dbContext.ChangeTracker.Clear();
+        }
+
         var eventId = Guid.NewGuid();
         dbContext.GameNightEvents.Add(new GameNightEventEntity
         {

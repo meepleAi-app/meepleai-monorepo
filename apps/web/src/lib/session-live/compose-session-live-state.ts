@@ -40,6 +40,7 @@
  */
 
 import type { Citation } from '@/lib/api/schemas/streaming.schemas';
+import { DELETED_AUTHOR_LABEL } from '@/lib/constants/deleted-author';
 
 import type { SessionEvent } from './sse-events';
 
@@ -140,12 +141,6 @@ function toRole(raw: string | undefined): 'Spectator' | 'Player' | 'Host' {
   if (raw === 'Host') return 'Host';
   return 'Player';
 }
-
-/**
- * #5515: shown as the author of a diary entry whose author deleted the account. The one place that says it:
- * the timeline, the notes and the entries recomposed from SSE all read the name resolved here.
- */
-export const DELETED_AUTHOR_LABEL = 'Account eliminato';
 
 /**
  * Shown as the author of a diary entry whose id matches no seat: the label the live session already uses for a

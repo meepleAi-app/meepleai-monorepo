@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { GamebookCampaignSpineSchema } from '../../gamebook-campaigns';
 import { RecalcJobStatusDtoSchema } from '../admin-mechanic-extractor-validation.schemas';
 import { RuleSpecCommentSchema } from '../chat.schemas';
 import { ConfigurationHistoryDtoSchema } from '../config.schemas';
-import { GameNightPhotoDtoSchema } from '../game-nights.schemas';
+import { GameNightDtoSchema, GameNightPhotoDtoSchema } from '../game-nights.schemas';
 import { EvaluationDetailDtoSchema } from '../kb-quality.schemas';
 import { LiveSessionDiaryEntryDtoSchema, LiveSessionDtoSchema } from '../live-sessions.schemas';
 import {
@@ -48,6 +49,9 @@ describe.each([
   // #5515 2/3: the catalog game stays, without whoever created or proposed it. The system (the seed, the BGG import
   // of an admin who is gone) also writes null.
   ['SharedGameDetail.createdBy', SharedGameDetailSchema.shape.createdBy],
+  // #5515 G: the night stays, without the organizer who deleted the account; the page says «Account eliminato».
+  ['GameNightDto.organizerId', GameNightDtoSchema.shape.organizerId],
+  ['GamebookCampaignSpine.organizerId', GamebookCampaignSpineSchema.shape.organizerId],
 ])('%s (#5369)', (_name, field) => {
   it('accepts null: the author deleted the account', () => {
     expect(field.safeParse(null).success).toBe(true);
@@ -116,5 +120,21 @@ describe('PlaygroundTestScenario.createdBy (#5515)', () => {
 
   it.each([undefined, 42])('refuses %s', value => {
     expect(field.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('GameNightDto.organizerName (#5515)', () => {
+  const field = GameNightDtoSchema.shape.organizerName;
+
+  it('accepts null: the organizer deleted the account', () => {
+    expect(field.safeParse(null).success).toBe(true);
+  });
+
+  it('accepts the name of an organizer who still has an account', () => {
+    expect(field.safeParse('Marco').success).toBe(true);
+  });
+
+  it('refuses a missing name', () => {
+    expect(field.safeParse(undefined).success).toBe(false);
   });
 });

@@ -16,9 +16,10 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 /// disabled forever).
 ///
 /// <para>Sent by the «Termina partita» endpoint right AFTER <see cref="LiveSessions.CompleteLiveSessionCommand"/>
-/// committed. It is deliberately a command and not a domain-event handler: the night completion opens
-/// its own transaction (<c>ExecuteInTransactionAsync</c>), which cannot run inside the transaction the
-/// outbox processor holds open while it dispatches events. It is best-effort by design — the live game
+/// committed, and by the deletion of the account that created the live game (#5515,
+/// <c>CloseDepartingOrganizerGameNightsCommand</c>), inside the deletion's transaction. It is deliberately a command and
+/// not a domain-event handler: the night completion opens its own transaction (<c>ExecuteInTransactionAsync</c>) when
+/// none is open, and the outbox processor dispatches events inside one it holds open. It is best-effort by design — the live game
 /// is already completed and its PlayRecord already queued, so a failure here is logged and the
 /// organizer's own «Completa partita» on the night view remains the way to close the link.</para>
 ///
@@ -79,10 +80,11 @@ internal sealed class CompleteNightLinkForLiveSessionCommandHandler
             gameNightId = gameNight.Id;
             var (winnerId, finalRanks) = await ResolveOutcomeAsync(live, trackingSessionId, cancellationToken).ConfigureAwait(false);
 
-            // The organizer is the caller the night's own completion authorizes; this is a system
-            // follow-up of an action the live game's participant already took.
+            // A system follow-up of an action the live game's participant already took (or of the deletion of its
+            // creator's account). #5515: the system command, not the organizer's: it used to pass the organizer as
+            // the caller, and a night whose organizer deleted their account has none.
             await _mediator.Send(
-                new CompleteGameNightSessionCommand(gameNight.Id, winnerId, gameNight.OrganizerId, finalRanks),
+                new CompleteGameNightSessionBySystemCommand(gameNight.Id, winnerId, finalRanks),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

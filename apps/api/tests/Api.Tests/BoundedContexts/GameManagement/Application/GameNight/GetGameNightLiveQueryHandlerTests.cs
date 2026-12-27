@@ -80,7 +80,7 @@ public class GetGameNightLiveQueryHandlerTests : IDisposable
         _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var result = await _handler.Handle(
-            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.Id.Should().Be(evt.Id);
         result.Title.Should().Be("Serata da Marco");
@@ -110,7 +110,7 @@ public class GetGameNightLiveQueryHandlerTests : IDisposable
         _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var result = await _handler.Handle(
-            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.IsViewerOrganizer.Should().BeTrue();
     }
@@ -148,7 +148,7 @@ public class GetGameNightLiveQueryHandlerTests : IDisposable
         _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var result = await _handler.Handle(
-            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.PlannedLineup.Should().ContainSingle();
         result.PlannedLineup[0].GameId.Should().Be(g2);
@@ -164,7 +164,7 @@ public class GetGameNightLiveQueryHandlerTests : IDisposable
         _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var result = await _handler.Handle(
-            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.Sessions.Should().BeEmpty();
     }
@@ -320,7 +320,7 @@ public class GetGameNightLiveQueryHandlerTests : IDisposable
         _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var act = () => _handler.Handle(
-            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightLiveQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         var dto = (await act.Should().NotThrowAsync()).Subject;
         dto.Status.Should().Be(GameNightStatus.Published); // night status passed through unchanged

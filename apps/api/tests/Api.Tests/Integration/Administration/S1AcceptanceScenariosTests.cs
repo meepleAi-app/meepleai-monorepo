@@ -388,6 +388,8 @@ public sealed class S1AcceptanceScenariosTests
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
         IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
+        // #5515: both deletion paths send CloseDepartingOrganizerGameNightsCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingOrganizerGameNightClosing(services);
         // #3838: the identity handlers write to security_audit_logs; this reduced container does not test that.
         services.AddSingleton(Moq.Mock.Of<Api.BoundedContexts.SecurityAudit.Application.Services.IAuditLogger>());
 

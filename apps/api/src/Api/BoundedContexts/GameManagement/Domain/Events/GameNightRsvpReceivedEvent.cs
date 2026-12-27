@@ -12,9 +12,10 @@ internal sealed class GameNightRsvpReceivedEvent : DomainEventBase
     public Guid GameNightEventId { get; }
     public Guid UserId { get; }
     public RsvpStatus RsvpStatus { get; }
-    public Guid OrganizerId { get; }
+    /// <summary>#5515: null when the night has no organizer any more (a deleted account).</summary>
+    public Guid? OrganizerId { get; }
 
-    public GameNightRsvpReceivedEvent(Guid gameNightEventId, Guid userId, RsvpStatus rsvpStatus, Guid organizerId)
+    public GameNightRsvpReceivedEvent(Guid gameNightEventId, Guid userId, RsvpStatus rsvpStatus, Guid? organizerId)
     {
         GameNightEventId = gameNightEventId;
         UserId = userId;

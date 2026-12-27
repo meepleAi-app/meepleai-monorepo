@@ -15,12 +15,10 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { DELETED_AUTHOR_LABEL } from '@/lib/constants/deleted-author';
+
 import type { SessionEvent } from '../sse-events';
-import {
-  composeSessionLiveState,
-  DELETED_AUTHOR_LABEL,
-  UNKNOWN_AUTHOR_LABEL,
-} from '../compose-session-live-state';
+import { composeSessionLiveState, UNKNOWN_AUTHOR_LABEL } from '../compose-session-live-state';
 import type { InitialSessionData } from '../compose-session-live-state';
 import { parseSseEvent } from '../parse-sse-event';
 

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -16,7 +17,8 @@ internal class GameNightEventEntityConfiguration : IEntityTypeConfiguration<Game
         builder.HasKey(e => e.Id);
 
         builder.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
-        builder.Property(e => e.OrganizerId).HasColumnName("organizer_id").IsRequired();
+        // #5515: nullable. NULL è l'organizzatore che ha cancellato l'account (chiave SET NULL qui sotto).
+        builder.Property(e => e.OrganizerId).HasColumnName("organizer_id");
         builder.Property(e => e.Title).HasColumnName("title").HasMaxLength(200).IsRequired();
         builder.Property(e => e.Description).HasColumnName("description").HasMaxLength(2000);
         builder.Property(e => e.ScheduledAt).HasColumnName("scheduled_at").IsRequired();
@@ -61,6 +63,14 @@ internal class GameNightEventEntityConfiguration : IEntityTypeConfiguration<Game
 
         builder.HasIndex(e => new { e.Status, e.ScheduledAt })
             .HasDatabaseName("IX_game_night_events_status_scheduled");
+
+        // #5515: SET NULL — la serata resta a chi c'era, con le sue foto e le sue partite, senza l'organizzatore. Prima
+        // della riga dell'utente la cancellazione chiude le sue partite live, conclude le sue serate in corso e annulla
+        // quelle ancora da fare (CloseDepartingOrganizerGameNightsCommand): qui restano le serate già finite.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.OrganizerId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(e => e.Rsvps)
             .WithOne(r => r.Event)

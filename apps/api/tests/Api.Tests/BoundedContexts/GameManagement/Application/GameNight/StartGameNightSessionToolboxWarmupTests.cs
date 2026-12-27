@@ -98,7 +98,7 @@ public class StartGameNightSessionToolboxWarmupTests
 
         _mockMediator
             .Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
 
         _mockMediator
             .Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
@@ -131,7 +131,7 @@ public class StartGameNightSessionToolboxWarmupTests
             .ReturnsAsync((ToolboxDto)null!);
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameId, "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameId, "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -157,7 +157,7 @@ public class StartGameNightSessionToolboxWarmupTests
             .ReturnsAsync([]);
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameId, "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameId, "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -188,7 +188,7 @@ public class StartGameNightSessionToolboxWarmupTests
             .ThrowsAsync(new InvalidOperationException("Toolbox apply failed"));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameId, "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameId, "Catan", gameNight.OrganizerId!.Value);
 
         // Act — must NOT throw even though ApplyToolboxTemplateCommand throws
         var result = await _handler.Handle(command, CancellationToken.None);

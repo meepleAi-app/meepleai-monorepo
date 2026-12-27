@@ -20,7 +20,8 @@ import { GameNightForm } from '../../_components/GameNightForm';
 
 export interface GameNightEditDrawerProps {
   readonly gameNightId: string;
-  readonly organizerId: string;
+  /** #5515: null when the organizer deleted the account; then nobody is the organizer. */
+  readonly organizerId: string | null;
   readonly defaultValues: {
     title: string;
     description?: string;

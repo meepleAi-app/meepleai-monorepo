@@ -57,8 +57,9 @@ export type GameNightGuestInvitationDto = z.infer<typeof GameNightGuestInvitatio
 
 export const GameNightDtoSchema = z.object({
   id: z.string().uuid(),
-  organizerId: z.string().uuid(),
-  organizerName: z.string(),
+  // #5515: null when the organizer deleted the account; the page shows «Account eliminato».
+  organizerId: z.string().uuid().nullable(),
+  organizerName: z.string().nullable(),
   title: z.string(),
   description: z.string().nullable(),
   scheduledAt: z.string(),

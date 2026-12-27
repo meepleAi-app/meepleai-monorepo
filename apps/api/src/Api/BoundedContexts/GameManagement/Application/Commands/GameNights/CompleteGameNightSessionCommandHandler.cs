@@ -2,6 +2,7 @@ using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Domain.Services;
+using Api.Infrastructure;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -17,31 +18,66 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 /// stay live (no orphan / no diverging winner) and its finalize events fire. The WinnerId is
 /// write-validated as a participant of the session (409, never a silent no-winner).
 /// </summary>
-internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<CompleteGameNightSessionCommand>
+/// <remarks>
+/// <para>
+/// #5515: two callers. <see cref="CompleteGameNightSessionCommand"/> is the organizer's, from the night view, and is
+/// refused to anyone else. <see cref="CompleteGameNightSessionBySystemCommand"/> is the system's: the follow-up of a live
+/// game that ended, which may belong to a night whose organizer deleted their account. Before, that follow-up passed the
+/// organizer as the caller.
+/// </para>
+/// <para>
+/// The account deletion sends the system command from inside its own transaction, and a second one cannot be opened on
+/// the same connection: when one is already open the work runs in it, and the caller's commit or rollback covers it.
+/// </para>
+/// </remarks>
+internal sealed class CompleteGameNightSessionCommandHandler
+    : ICommandHandler<CompleteGameNightSessionCommand>,
+      ICommandHandler<CompleteGameNightSessionBySystemCommand>
 {
     private readonly IGameNightEventRepository _repository;
     private readonly ISessionRepository _sessionRepository;
     private readonly IMediator _mediator;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IAutoSaveSchedulerService _autoSaveScheduler;
+    private readonly MeepleAiDbContext _db;
 
     public CompleteGameNightSessionCommandHandler(
         IGameNightEventRepository repository,
         ISessionRepository sessionRepository,
         IMediator mediator,
         IUnitOfWork unitOfWork,
-        IAutoSaveSchedulerService autoSaveScheduler)
+        IAutoSaveSchedulerService autoSaveScheduler,
+        MeepleAiDbContext db)
     {
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _sessionRepository = sessionRepository ?? throw new ArgumentNullException(nameof(sessionRepository));
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _autoSaveScheduler = autoSaveScheduler ?? throw new ArgumentNullException(nameof(autoSaveScheduler));
+        _db = db ?? throw new ArgumentNullException(nameof(db));
     }
 
-    public async Task Handle(CompleteGameNightSessionCommand command, CancellationToken cancellationToken)
+    public Task Handle(CompleteGameNightSessionCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        return CompleteAsync(command.GameNightId, command.WinnerId, command.UserId, command.FinalRanks, cancellationToken);
+    }
+
+    public Task Handle(CompleteGameNightSessionBySystemCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return CompleteAsync(command.GameNightId, command.WinnerId, organizerId: null, command.FinalRanks, cancellationToken);
+    }
+
+    // organizerId: the caller, who must be the organizer; null for the system, which is not checked.
+    private async Task CompleteAsync(
+        Guid gameNightId,
+        Guid? winnerIdOrNull,
+        Guid? organizerId,
+        IReadOnlyDictionary<Guid, int>? liveRanks,
+        CancellationToken cancellationToken)
+    {
+        var command = new CompletionRequest(gameNightId, winnerIdOrNull, liveRanks);
 
         // #3636: ExecuteInTransactionAsync — BeginTransactionAsync lancia sotto la retry strategy
         // attiva fuori da Testing. Rollback e commit sono ora della UoW, quindi `commitStarted` e i
@@ -52,12 +88,14 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
         Guid completedSessionId;
         try
         {
-            completedSessionId = await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+            async Task<Guid> CompleteInTransactionAsync(CancellationToken ct)
             {
                 var gameNight = await _repository.GetByIdAsync(command.GameNightId, ct).ConfigureAwait(false)
                     ?? throw new NotFoundException("GameNightEvent", command.GameNightId.ToString());
 
-                if (gameNight.OrganizerId != command.UserId)
+                // #5515: a night without an organizer (a deleted account) matches no caller, so only the system
+                // command completes its games.
+                if (organizerId is { } caller && gameNight.OrganizerId != caller)
                     throw new ForbiddenException("Only the organizer can complete sessions.");
 
                 var currentSession = gameNight.CurrentSession
@@ -113,17 +151,20 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
             // #3636 amplia leggermente quella finestra già accettata: sotto la retry strategy il
             // delegate può essere rieseguito, quindi i broadcast possono ripetersi. Stesso effetto
             // (i client si riallineano), stessa mitigazione; spostarli fuori è SI-3-proper.
-            // RequestedBy = session.UserId: this is a trusted internal orchestration path. The caller's
-            // authority was already enforced above (the organizer check) — the FinalizeSessionCommand
-            // IDOR guard targets direct HTTP callers, so we finalize on behalf of the tracking session's
-            // owner to avoid spuriously blocking a legitimate game-night completion.
+            // #5515: the finalize of the system, with no caller. Who may complete this game was decided above (the
+            // organizer check) or by whoever sent the system command; the FinalizeSessionCommand IDOR guard is for
+            // direct HTTP callers. It used to pass the tracking session's owner as the caller, or the organizer when
+            // the owner's account was gone (#5369): with neither left, nobody.
                 await _mediator.Send(
-                    // #5369: l'organizzatore, se l'account del proprietario della sessione è stato cancellato.
-                    new FinalizeSessionCommand(trackingSessionId, finalRanks, session.UserId ?? command.UserId, NoWinner: !command.WinnerId.HasValue),
+                    new FinalizeSessionBySystemCommand(trackingSessionId, finalRanks, NoWinner: !command.WinnerId.HasValue),
                     ct).ConfigureAwait(false);
 
                 return trackingSessionId;
-            }, cancellationToken).ConfigureAwait(false);
+            }
+
+            completedSessionId = _db.Database.CurrentTransaction is null
+                ? await _unitOfWork.ExecuteInTransactionAsync(CompleteInTransactionAsync, cancellationToken).ConfigureAwait(false)
+                : await CompleteInTransactionAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -132,6 +173,10 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
 
         await _autoSaveScheduler.RemoveAsync(completedSessionId, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>What the two commands share: the night, the winner, and the live ranks.</summary>
+    private sealed record CompletionRequest(
+        Guid GameNightId, Guid? WinnerId, IReadOnlyDictionary<Guid, int>? FinalRanks);
 
     /// <summary>
     /// The ranks <see cref="FinalizeSessionCommand"/> needs when the night completes the game itself (no live

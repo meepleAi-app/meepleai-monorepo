@@ -271,6 +271,8 @@ public sealed class S2AcceptanceScenariosTests
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
         IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
+        // #5515: both deletion paths send CloseDepartingOrganizerGameNightsCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingOrganizerGameNightClosing(services);
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddSingleton<IAuditOutboxHealthTracker, AuditOutboxHealthTracker>();
         services.AddSingleton<AuditOutboxProcessor>();

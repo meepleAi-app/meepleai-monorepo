@@ -23,8 +23,14 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands;
 /// GameManagement domain and the handler needs cross-BC coordination
 /// with SessionTracking entities.
 /// </summary>
+/// <remarks>
+/// #5515: also <see cref="CompleteGameNightBySystemCommand"/>, the same conclusion without the organizer check, for the
+/// nights of an organizer who deletes their account. Its diary entries have no author: <c>CreatedBy</c> is null, as on
+/// the entries of a deleted account.
+/// </remarks>
 internal sealed class CompleteGameNightCommandHandler
-    : IRequestHandler<CompleteGameNightCommand, CompleteGameNightResult>
+    : IRequestHandler<CompleteGameNightCommand, CompleteGameNightResult>,
+      IRequestHandler<CompleteGameNightBySystemCommand, CompleteGameNightResult>
 {
     private readonly MeepleAiDbContext _db;
     private readonly IUnitOfWork _unitOfWork;
@@ -39,10 +45,30 @@ internal sealed class CompleteGameNightCommandHandler
         _diaryStream = diaryStream ?? throw new ArgumentNullException(nameof(diaryStream));
     }
 
-    public async Task<CompleteGameNightResult> Handle(
+    public Task<CompleteGameNightResult> Handle(
         CompleteGameNightCommand request,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        return CompleteAsync(request.GameNightEventId, request.UserId, cancellationToken);
+    }
+
+    public Task<CompleteGameNightResult> Handle(
+        CompleteGameNightBySystemCommand request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return CompleteAsync(request.GameNightEventId, organizerId: null, cancellationToken);
+    }
+
+    // organizerId: the caller, who must be the organizer; null for the system, which is not checked and writes the
+    // diary entries without an author.
+    private async Task<CompleteGameNightResult> CompleteAsync(
+        Guid gameNightEventId,
+        Guid? organizerId,
+        CancellationToken cancellationToken)
+    {
+
         // ── 1. Load GameNightEvent entity ──────────────────────────────
         // Issue #3866: `.AsTracking()` is REQUIRED on all three reads in this handler. The
         // DbContext default is NoTracking (PERF-06), so they came back DETACHED: the night stayed
@@ -50,12 +76,13 @@ internal sealed class CompleteGameNightCommandHandler
         // returned a result describing a completion that never happened.
         var nightEntity = await _db.GameNightEvents
             .AsTracking()
-            .FirstOrDefaultAsync(e => e.Id == request.GameNightEventId, cancellationToken)
+            .FirstOrDefaultAsync(e => e.Id == gameNightEventId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new NotFoundException(
-                $"GameNightEvent {request.GameNightEventId} not found.");
+                $"GameNightEvent {gameNightEventId} not found.");
 
-        if (nightEntity.OrganizerId != request.UserId)
+        // #5515: a night without an organizer (a deleted account) matches no caller; only the system concludes it.
+        if (organizerId is { } caller && nightEntity.OrganizerId != caller)
             throw new ForbiddenException("Only the night organizer can complete it.");
 
         // Epic #3188 Slice 4 — accept BOTH Published and InProgress as completable.
@@ -118,7 +145,7 @@ internal sealed class CompleteGameNightCommandHandler
                     reason = "cascade_from_gamenight_complete",
                     durationSeconds = durationSec
                 }),
-                CreatedBy = request.UserId,
+                CreatedBy = organizerId,
                 Source = "system",
                 IsDeleted = false
             };
@@ -160,7 +187,7 @@ internal sealed class CompleteGameNightCommandHandler
                     finalizedSessionCount = finalizedCount,
                     durationSeconds
                 }),
-                CreatedBy = request.UserId,
+                CreatedBy = organizerId,
                 Source = "system",
                 IsDeleted = false
             };

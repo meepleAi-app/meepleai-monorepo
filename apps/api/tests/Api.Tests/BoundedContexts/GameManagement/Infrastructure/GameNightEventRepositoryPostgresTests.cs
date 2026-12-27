@@ -94,7 +94,7 @@ public class GameNightEventRepositoryPostgresTests : SharedDatabaseTestBase
     {
         var ct = TestContext.Current.CancellationToken;
         var viewer = SeedUser();
-        var organizer = Guid.NewGuid();
+        var organizer = SeedUser(); // #5515: the organizer has a key to users
         var upcoming = SeedNight(organizer, "Published", DateTimeOffset.UtcNow.AddDays(2));
         var completed = SeedNight(organizer, "Completed", DateTimeOffset.UtcNow.AddDays(-3));
         var declinedNight = SeedNight(organizer, "Published", DateTimeOffset.UtcNow.AddDays(3));

@@ -14,11 +14,12 @@ internal sealed record GetGamebookCampaignSpineQuery(Guid CampaignId, Guid Calle
 /// The "Serata" spine for a libro-game campaign. <see cref="CampaignStatus"/> is derived
 /// ("InProgress" when a live sitting exists, else "Resumable"; "Completed" is a future manual
 /// flag from SI-8). Session pip = <see cref="CompletedSessions"/> of <see cref="TotalSessions"/>.
+/// #5515: <c>OrganizerId</c> is null when the night's organizer deleted their account.
 /// </summary>
 internal sealed record GamebookCampaignSpineDto(
     Guid GameNightId,
     string GameNightTitle,
-    Guid OrganizerId,
+    Guid? OrganizerId,
     string GameNightStatus,
     int TotalSessions,
     int CompletedSessions,

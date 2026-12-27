@@ -76,7 +76,8 @@ public sealed class GameNightEventPublishRsvpIntegrationTests : IAsyncLifetime
     public async Task Publish_WithPreInvitedUser_PersistsSingleRsvp()
     {
         // ── Arrange: create a draft with one pre-invited user and persist it ──
-        // #5515: game_night_rsvps.user_id has a key to users, so the invitee is a user.
+        // #5515: game_night_rsvps.user_id has a key to users, so the invitee is a user; and so is the organizer, since
+        // game_night_events.organizer_id has one too.
         var invitedUserId = Guid.NewGuid();
         _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
@@ -87,13 +88,23 @@ public sealed class GameNightEventPublishRsvpIntegrationTests : IAsyncLifetime
             Tier = "free",
             CreatedAt = DateTime.UtcNow,
         });
+        var organizerId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizerId,
+            Email = $"organizer-{organizerId:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         await _dbContext.SaveChangesAsync(TestCancellationToken);
 
         await using (var dbCreate = _fixture.CreateDbContext(_connectionString))
         {
             var repoCreate = CreateRepository(dbCreate);
             var draft = GameNightEvent.Create(
-                organizerId: Guid.NewGuid(),
+                organizerId: organizerId,
                 title: "Boardgame Night",
                 scheduledAt: DateTimeOffset.UtcNow.AddDays(3));
             draft.PreInvite(new List<Guid> { invitedUserId });

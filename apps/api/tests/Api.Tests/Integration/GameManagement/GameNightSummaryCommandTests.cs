@@ -77,6 +77,16 @@ public sealed class GameNightSummaryCommandTests : IAsyncLifetime
             Tier = "free",
             CreatedAt = DateTime.UtcNow,
         });
+        // #5515: game_night_events.organizer_id has a key to users, so the organizer is a user.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizer,
+            Email = $"organizer-{organizer:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,

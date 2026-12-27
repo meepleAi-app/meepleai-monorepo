@@ -21,6 +21,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type { PlayRecordDto } from '@/lib/api/schemas/play-records.schemas';
 import type { SessionPlayer } from '@/lib/api/schemas/play-records.schemas';
 import { derivePerspective } from '@/lib/play-records/derivePerspective';
+import { formatPlayDuration } from '@/lib/play-records/formatPlayDuration';
 import { formatRelativeDate } from '@/lib/play-records/formatRelativeDate';
 
 import { Classifica, type ClassificaRow } from './detail/Classifica';
@@ -64,24 +65,6 @@ function perspectiveToHeroVariant(
     default:
       return 'won';
   }
-}
-
-/** Format .NET TimeSpan or ISO 8601 duration string to human-readable. */
-function formatDuration(raw: string | null): string | null {
-  if (!raw) return null;
-  // .NET TimeSpan: "02:15:00" or "1.02:15:00"
-  // eslint-disable-next-line security/detect-unsafe-regex
-  const match = raw.match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)$/);
-  if (match) {
-    const days = match[1] ? parseInt(match[1]) : 0;
-    const hours = parseInt(match[2]) + days * 24;
-    const minutes = parseInt(match[3]);
-    const h = hours > 0 ? `${hours}h` : '';
-    const m = minutes > 0 ? `${minutes}min` : '';
-    const result = [h, m].filter(Boolean).join(' ');
-    return result || null;
-  }
-  return raw;
 }
 
 /** Build RankedScore[] sorted descending by totalScore from PlayRecordDto players. */
@@ -212,7 +195,7 @@ export function PlayRecordDetailBody({
   const breakdownRows = buildBreakdownRows(record.players);
   const { topScore, avgScore, spread } = computeKpis(record.players);
 
-  const formattedDuration = formatDuration(record.duration);
+  const formattedDuration = formatPlayDuration(record.duration) || null;
   const formattedDate = formatRelativeDate(record.sessionDate);
 
   // #2437-1 MVP chip: derive from winnerPlayerIds — only when exactly 1 winner.

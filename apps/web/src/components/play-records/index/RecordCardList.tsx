@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 
 import { useTranslation } from '@/hooks/useTranslation';
 import type { PlayRecordSummary } from '@/lib/api/schemas/play-records.schemas';
+import { formatPlayDuration } from '@/lib/play-records/formatPlayDuration';
 import { formatRelativeDate } from '@/lib/play-records/formatRelativeDate';
 import { useSharedGames } from '@/lib/play-records/useSharedGames';
 import { cn } from '@/lib/utils';
@@ -23,21 +24,6 @@ import { OutcomeBadge, type OutcomeBadgeVariant } from '../primitives/OutcomeBad
 
 export interface RecordCardListProps {
   record: PlayRecordSummary;
-}
-
-function formatDuration(duration: string | null): string {
-  if (!duration) return '';
-  // eslint-disable-next-line security/detect-unsafe-regex
-  const match = duration.match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)$/);
-  if (match) {
-    const days = match[1] ? parseInt(match[1], 10) : 0;
-    const hours = parseInt(match[2], 10) + days * 24;
-    const minutes = parseInt(match[3], 10);
-    const h = hours > 0 ? `${hours}h` : '';
-    const m = minutes > 0 ? `${minutes}min` : '';
-    return [h, m].filter(Boolean).join(' ') || '';
-  }
-  return duration;
 }
 
 export function RecordCardList({ record }: RecordCardListProps) {
@@ -106,7 +92,7 @@ export function RecordCardList({ record }: RecordCardListProps) {
 
           {/* Duration + players + winner */}
           <div className="font-mono text-xs text-muted-foreground sm:text-sm">
-            ⏱ {formatDuration(record.duration)} · 👥 {record.playerCount}{' '}
+            ⏱ {formatPlayDuration(record.duration)} · 👥 {record.playerCount}{' '}
             {t('playRecords.index.card.players')}
           </div>
         </div>

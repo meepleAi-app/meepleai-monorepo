@@ -174,9 +174,10 @@ internal sealed class GameNightInvitationRespondedHandler
         // #4754: same language and zone as the invitation the guest answered — the organizer's. (The footer used
         // to carry an unsubscribe link built without the site's base URL, so it was relative and pointed
         // at no page; since #4846 it carries the one-tap opt-out, built on the public address.)
-        var organizer = await _userRepository
-            .GetByIdAsync(gameNight.OrganizerId, cancellationToken)
-            .ConfigureAwait(false);
+        // #5515: a night without an organizer (a deleted account): the email goes out in the default language.
+        var organizer = gameNight.OrganizerId is { } organizerId
+            ? await _userRepository.GetByIdAsync(organizerId, cancellationToken).ConfigureAwait(false)
+            : null;
 
         await _emailService.SendGameNightRsvpConfirmationEmailAsync(
             toEmail: invitation.Email,

@@ -456,6 +456,45 @@ public sealed class CreateLiveSessionForGameNightTests
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// #5515: the night's organizer deleted the account, and the key left it without one. The sitting belongs to no
+    /// caller's night: adopting it is refused to everyone who does not own the tracking Session (the other direction,
+    /// the owner adopting it, is the first test of this group and does not ask the night).
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_ASittingOfANightWithoutAnOrganizer_IsRefusedToWhoeverDoesNotOwnIt()
+    {
+        var trackingId = Guid.NewGuid();
+        _companion.Setup(c => c.IsOwnedByAsync(trackingId, _caller, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _nights.Setup(r => r.GetByLinkedSessionIdAsync(trackingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GameNightEvent.Reconstitute(
+                Guid.NewGuid(), organizerId: null, "Serata senza organizzatore", DateTimeOffset.UtcNow.AddHours(1),
+                description: null, location: null, maxPlayers: null, gameIds: [Guid.NewGuid()], timeZoneId: null));
+
+        var act = () => _sut.Handle(NightCommand(trackingId), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _sessionRepo.Verify(r => r.AddAsync(It.IsAny<LiveGameSession>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>The same night, adopted by the owner of its tracking Session: the night is not asked.</summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_ASittingOfANightWithoutAnOrganizer_IsAdoptedByItsOwner()
+    {
+        var trackingId = Guid.NewGuid();
+        _companion.Setup(c => c.IsOwnedByAsync(trackingId, _caller, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _nights.Setup(r => r.GetByLinkedSessionIdAsync(trackingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GameNightEvent.Reconstitute(
+                Guid.NewGuid(), organizerId: null, "Serata senza organizzatore", DateTimeOffset.UtcNow.AddHours(1),
+                description: null, location: null, maxPlayers: null, gameIds: [Guid.NewGuid()], timeZoneId: null));
+
+        await _sut.Handle(NightCommand(trackingId), CancellationToken.None);
+
+        _added!.TrackingSessionId.Should().Be(trackingId);
+    }
+
     [Fact]
     public async Task Handle_ATrackingSessionBelongingToNoNightAndNotTheCallers_IsRefused()
     {

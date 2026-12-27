@@ -40,8 +40,9 @@ public class CompleteGameNightSessionCommandHandlerTests
         // Senza questo setup il mock non esegue il delegate e nulla accade.
         _uow.SetupExecuteInTransaction<Guid>();
         _handler = new CompleteGameNightSessionCommandHandler(
-            _gameNightRepo.Object, _sessionRepo.Object, _mediator.Object, _uow.Object, _autoSave.Object);
-        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()))
+            _gameNightRepo.Object, _sessionRepo.Object, _mediator.Object, _uow.Object, _autoSave.Object,
+            TestDbContextFactory.CreateInMemoryDbContext());
+        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new FinalizeSessionResult(null, new Dictionary<Guid, decimal>()));
     }
 
@@ -111,7 +112,7 @@ public class CompleteGameNightSessionCommandHandlerTests
             CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
-        _mediator.Verify(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mediator.Verify(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -135,7 +136,7 @@ public class CompleteGameNightSessionCommandHandlerTests
             Times.Once);
         _uow.Verify(u => u.BeginTransactionAsync(It.IsAny<CancellationToken>()), Times.Never);
         _mediator.Verify(m => m.Send(
-            It.Is<FinalizeSessionCommand>(c =>
+            It.Is<FinalizeSessionBySystemCommand>(c =>
                 c.SessionId == session.Id &&
                 c.FinalRanks[winner.Id] == 1 &&
                 c.FinalRanks[loser.Id] == 2),
@@ -145,7 +146,7 @@ public class CompleteGameNightSessionCommandHandlerTests
     [Fact]
     public async Task Handle_NoWinner_FinalizesWithRanksInJoinOrder_AndRecordsNoWinner()
     {
-        // #4752: "everyone rank 2" is NOT 1..N, which is the one shape FinalizeSessionCommand's validator
+        // #4752: "everyone rank 2" is NOT 1..N, which is the one shape the finalize's validator
         // accepts, so the finalize rejected it. The ranks only order the participants; NoWinner tells the
         // finalize that rank 1 is not a winner.
         var organizerId = Guid.NewGuid();
@@ -156,7 +157,7 @@ public class CompleteGameNightSessionCommandHandlerTests
 
         night.Sessions[0].WinnerId.Should().BeNull();
         _mediator.Verify(m => m.Send(
-            It.Is<FinalizeSessionCommand>(c =>
+            It.Is<FinalizeSessionBySystemCommand>(c =>
                 c.SessionId == session.Id &&
                 c.NoWinner &&
                 c.FinalRanks.Count == 2 &&
@@ -172,9 +173,9 @@ public class CompleteGameNightSessionCommandHandlerTests
         var organizerId = Guid.NewGuid();
         var (night, session) = StartedNightWithPlayers(organizerId, 4);
         var winner = session.Participants.ElementAt(2);
-        FinalizeSessionCommand? sent = null;
-        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()))
-            .Callback<IRequest<FinalizeSessionResult>, CancellationToken>((c, _) => sent = (FinalizeSessionCommand)c)
+        FinalizeSessionBySystemCommand? sent = null;
+        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<FinalizeSessionResult>, CancellationToken>((c, _) => sent = (FinalizeSessionBySystemCommand)c)
             .ReturnsAsync(new FinalizeSessionResult(winner.Id, new Dictionary<Guid, decimal>()));
 
         await _handler.Handle(
@@ -184,7 +185,7 @@ public class CompleteGameNightSessionCommandHandlerTests
         sent!.NoWinner.Should().BeFalse();
         sent.FinalRanks[winner.Id].Should().Be(1);
         sent.FinalRanks.Values.OrderBy(r => r).Should().Equal(1, 2, 3, 4);
-        new FinalizeSessionCommandValidator().Validate(sent).IsValid.Should().BeTrue();
+        new FinalizeSessionBySystemCommandValidator().Validate(sent).IsValid.Should().BeTrue();
     }
 
     [Fact]
@@ -192,9 +193,9 @@ public class CompleteGameNightSessionCommandHandlerTests
     {
         var organizerId = Guid.NewGuid();
         var (night, _) = StartedNightWithPlayers(organizerId, 3);
-        FinalizeSessionCommand? sent = null;
-        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()))
-            .Callback<IRequest<FinalizeSessionResult>, CancellationToken>((c, _) => sent = (FinalizeSessionCommand)c)
+        FinalizeSessionBySystemCommand? sent = null;
+        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<FinalizeSessionResult>, CancellationToken>((c, _) => sent = (FinalizeSessionBySystemCommand)c)
             .ReturnsAsync(new FinalizeSessionResult(null, new Dictionary<Guid, decimal>()));
 
         await _handler.Handle(
@@ -202,7 +203,7 @@ public class CompleteGameNightSessionCommandHandlerTests
 
         sent.Should().NotBeNull();
         sent!.NoWinner.Should().BeTrue();
-        new FinalizeSessionCommandValidator().Validate(sent).IsValid.Should().BeTrue();
+        new FinalizeSessionBySystemCommandValidator().Validate(sent).IsValid.Should().BeTrue();
     }
 
     [Fact]
@@ -242,7 +243,7 @@ public class CompleteGameNightSessionCommandHandlerTests
             new CompleteGameNightSessionCommand(night.Id, null, organizerId), CancellationToken.None);
 
         (await act.Should().ThrowAsync<ConflictException>()).WithMessage("No in-progress session to complete.");
-        _mediator.Verify(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mediator.Verify(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     // #4780: only the aggregate's own guard is a conflict. The catch used to wrap the whole transaction, so an
@@ -252,7 +253,7 @@ public class CompleteGameNightSessionCommandHandlerTests
     {
         var organizerId = Guid.NewGuid();
         var (night, _) = StartedNightWithTwoPlayers(organizerId);
-        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()))
+        _mediator.Setup(m => m.Send(It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("The instance of entity type cannot be tracked"));
 
         var act = () => _handler.Handle(
@@ -292,7 +293,8 @@ public class CompleteGameNightSessionCommandHandlerTests
             .Returns(Task.CompletedTask);
         var handler = new CompleteGameNightSessionCommandHandler(
             _gameNightRepo.Object, _sessionRepo.Object, _mediator.Object,
-            new Mock<IUnitOfWork>().SetupExecuteInTransactionRetriedOnce<Guid>().Object, _autoSave.Object);
+            new Mock<IUnitOfWork>().SetupExecuteInTransactionRetriedOnce<Guid>().Object, _autoSave.Object,
+            TestDbContextFactory.CreateInMemoryDbContext());
 
         await handler.Handle(new CompleteGameNightSessionCommand(Guid.NewGuid(), null, organizerId), CancellationToken.None);
 
@@ -300,5 +302,61 @@ public class CompleteGameNightSessionCommandHandlerTests
         saved[1].Should().NotBeSameAs(saved[0], "the retry works on the night read again");
         saved[1].Sessions.Should().ContainSingle().Which.Status.Should().Be(GameNightSessionStatus.Completed);
         _autoSave.Verify(a => a.RemoveAsync(session.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>#5515: a started night whose organizer deleted the account (organizer NULL, as read from the row).</summary>
+    private (GameNightEvent night, Session session) StartedNightWithoutAnOrganizer()
+    {
+        var gameId = Guid.NewGuid();
+        var session = Session.Create(Guid.NewGuid(), gameId, SessionType.GameSpecific);
+        session.AddParticipant(ParticipantInfo.Create("Player 2", isOwner: false, joinOrder: 2), Guid.NewGuid());
+
+        var night = GameNightEvent.Reconstitute(
+            Guid.NewGuid(), organizerId: null, "Serata", DateTimeOffset.UtcNow.AddHours(1),
+            description: null, location: null, maxPlayers: null, gameIds: [gameId], timeZoneId: null);
+        night.Publish([]);
+        night.AddSession(session.Id, gameId, "Catan");
+        night.StartCurrentSession();
+
+        _gameNightRepo.Setup(r => r.GetByIdAsync(night.Id, It.IsAny<CancellationToken>())).ReturnsAsync(night);
+        _sessionRepo.Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        return (night, session);
+    }
+
+    /// <summary>
+    /// #5515: the system path (a live game that ends on a night without an organizer, the account deletion) completes
+    /// the sitting with nobody to check, and finalizes the tracking Session by the system path too: the old
+    /// <c>session.UserId ?? command.UserId</c> finalized it as its owner.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_BySystem_OnANightWithoutAnOrganizer_CompletesTheSittingAndFinalizesBySystem()
+    {
+        var (night, session) = StartedNightWithoutAnOrganizer();
+
+        await _handler.Handle(
+            new CompleteGameNightSessionBySystemCommand(night.Id, WinnerId: null), CancellationToken.None);
+
+        night.Sessions[0].Status.Should().Be(GameNightSessionStatus.Completed);
+        _mediator.Verify(m => m.Send(
+            It.Is<FinalizeSessionBySystemCommand>(c => c.SessionId == session.Id && c.NoWinner),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mediator.Verify(m => m.Send(It.IsAny<FinalizeSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>#5515: with the organizer NULL, the organizer's command matches nobody — not even the session owner.</summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_ByCaller_OnANightWithoutAnOrganizer_IsForbiddenToEveryone()
+    {
+        var (night, session) = StartedNightWithoutAnOrganizer();
+
+        var act = () => _handler.Handle(
+            new CompleteGameNightSessionCommand(night.Id, null, session.UserId!.Value), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        night.Sessions[0].Status.Should().Be(GameNightSessionStatus.InProgress);
+        _mediator.Verify(m => m.Send(
+            It.IsAny<FinalizeSessionBySystemCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -20,6 +20,31 @@ internal record CompleteGameNightSessionCommand(
     IReadOnlyDictionary<Guid, int>? FinalRanks = null
 ) : ICommand;
 
+/// <summary>
+/// #5515: the same completion, done by the system and not by the organizer: the follow-up of a live game that ended
+/// (<see cref="CompleteNightLinkForLiveSessionCommand"/>), which the departing user's account deletion sends too. It used
+/// to send <see cref="CompleteGameNightSessionCommand"/> with the organizer as the caller, which a night whose organizer
+/// deleted their account cannot do.
+/// </summary>
+/// <remarks>
+/// Internal, and no route sends it (<c>SystemPathCommandsAreNotRoutedArchitectureTests</c>): the live game was ended by
+/// one of its players, whom the live endpoint already checked, or by the deletion of its creator's account.
+/// </remarks>
+internal sealed record CompleteGameNightSessionBySystemCommand(
+    Guid GameNightId,
+    Guid? WinnerId,
+    IReadOnlyDictionary<Guid, int>? FinalRanks = null
+) : ICommand;
+
+internal sealed class CompleteGameNightSessionBySystemCommandValidator
+    : AbstractValidator<CompleteGameNightSessionBySystemCommand>
+{
+    public CompleteGameNightSessionBySystemCommandValidator()
+    {
+        RuleFor(x => x.GameNightId).NotEmpty();
+    }
+}
+
 internal sealed class CompleteGameNightSessionCommandValidator : AbstractValidator<CompleteGameNightSessionCommand>
 {
     public CompleteGameNightSessionCommandValidator()

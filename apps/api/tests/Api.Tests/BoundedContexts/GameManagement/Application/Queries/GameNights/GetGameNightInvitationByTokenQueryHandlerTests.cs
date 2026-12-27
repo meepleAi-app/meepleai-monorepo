@@ -252,7 +252,7 @@ public sealed class GetGameNightInvitationByTokenQueryHandlerTests
             .Setup(r => r.GetByIdAsync(invitation.GameNightId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(night);
         _userRepoMock
-            .Setup(r => r.GetByIdAsync(night.OrganizerId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetByIdAsync(night.OrganizerId!.Value, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserBuilder().WithDisplayName("Marta").Build());
     }
 
@@ -370,7 +370,7 @@ public sealed class GetGameNightInvitationByTokenQueryHandlerTests
         result.Location.Should().Be("My place");
         result.ScheduledAt.Should().Be(night.ScheduledAt);
         result.GameNightId.Should().Be(night.Id);
-        result.HostUserId.Should().Be(night.OrganizerId);
+        result.HostUserId.Should().Be(night.OrganizerId!.Value);
     }
 
     [Fact]

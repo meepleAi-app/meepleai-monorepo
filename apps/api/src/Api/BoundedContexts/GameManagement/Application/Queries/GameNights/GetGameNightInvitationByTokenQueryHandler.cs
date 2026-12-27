@@ -98,9 +98,10 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
             return null;
         }
 
-        var organizer = await _userRepository
-            .GetByIdAsync(gameNight.OrganizerId, cancellationToken)
-            .ConfigureAwait(false);
+        // #5515: a night without an organizer (a deleted account): the page names the host with the fallback.
+        var organizer = gameNight.OrganizerId is { } organizerId
+            ? await _userRepository.GetByIdAsync(organizerId, cancellationToken).ConfigureAwait(false)
+            : null;
 
         // #5323: the token is the only credential of this page, so anyone holding it reads the host's name. It is
         // neither the organizer's address nor the part of it before the «@», which an accepted invitation stores as
@@ -151,7 +152,9 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
             Status: invitation.Status.ToString(),
             ExpiresAt: invitation.ExpiresAt,
             RespondedAt: invitation.RespondedAt,
-            HostUserId: gameNight.OrganizerId,
+            // #5515: no host when the organizer deleted their account — the empty id the dead link already sends for
+            // «no host to show»; the page only tints the host card with it.
+            HostUserId: gameNight.OrganizerId ?? Guid.Empty,
             HostDisplayName: hostDisplayName,
             HostAvatarUrl: organizer?.AvatarUrl,
             HostWelcomeMessage: null,

@@ -31,17 +31,19 @@ internal sealed class GetGameNightDiaryQueryHandler
         ArgumentNullException.ThrowIfNull(request);
 
         // C2 fix: verify caller is the night organizer
-        var organizerId = await _db.GameNightEvents
+        // #5515: the night is read as a row, not as its organizer: a night whose organizer deleted their account exists
+        // (404 would say it does not) and is nobody's diary to read (403, as for anyone who is not the organizer).
+        var night = await _db.GameNightEvents
             .AsNoTracking()
             .Where(g => g.Id == request.GameNightEventId)
-            .Select(g => (Guid?)g.OrganizerId)
+            .Select(g => new { g.OrganizerId })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (organizerId is null)
+        if (night is null)
             throw new Api.Middleware.Exceptions.NotFoundException($"GameNightEvent {request.GameNightEventId} not found.");
 
-        if (organizerId.Value != request.RequesterId)
+        if (night.OrganizerId != request.RequesterId)
             throw new Api.Middleware.Exceptions.ForbiddenException("Only the night organizer can read its diary.");
 
         var query = _db.SessionEvents

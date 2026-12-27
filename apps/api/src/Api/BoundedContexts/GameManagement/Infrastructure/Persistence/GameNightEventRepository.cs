@@ -250,6 +250,24 @@ internal class GameNightEventRepository : RepositoryBase, IGameNightEventReposit
         return entities.Select(MapToDomain).ToList();
     }
 
+    public async Task<IReadOnlyList<Guid>> GetOpenNightIdsOrganizedByAsync(
+        Guid organizerId, CancellationToken cancellationToken = default)
+    {
+        var open = new[]
+        {
+            nameof(GameNightStatus.Draft), nameof(GameNightStatus.Published), nameof(GameNightStatus.InProgress),
+        };
+
+        return await DbContext.GameNightEvents
+            .AsNoTracking()
+            .Where(e => e.OrganizerId == organizerId && open.Contains(e.Status))
+            .OrderBy(e => e.ScheduledAt)
+            .ThenBy(e => e.Id)
+            .Select(e => e.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<GameNightEvent>> GetEventsNeedingReminderAsync(
         DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
     {
@@ -623,8 +641,8 @@ internal class GameNightEventRepository : RepositoryBase, IGameNightEventReposit
             entity.Id.ToString(),
             nameof(entity.Status));
 
-        // Use the internal constructor to reconstitute from persistence
-        var evt = new GameNightEvent(
+        // #5515: Reconstitute, not the constructor of a new night: a saved row can have no organizer (a deleted account).
+        var evt = GameNightEvent.Reconstitute(
             id: entity.Id,
             organizerId: entity.OrganizerId,
             title: entity.Title,

@@ -14,9 +14,9 @@ public class GameNightEventEntity
     [Column("id")]
     public Guid Id { get; set; }
 
-    [Required]
+    /// <summary>#5515: null when the organizer deleted their account (foreign key ON DELETE SET NULL).</summary>
     [Column("organizer_id")]
-    public Guid OrganizerId { get; set; }
+    public Guid? OrganizerId { get; set; }
 
     [Required]
     [MaxLength(200)]

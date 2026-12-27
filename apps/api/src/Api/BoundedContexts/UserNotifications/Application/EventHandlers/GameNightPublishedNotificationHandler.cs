@@ -33,7 +33,10 @@ internal sealed class GameNightPublishedNotificationHandler : INotificationHandl
         try
         {
             // Resolve organizer name
-            var organizer = await _userRepository.GetByIdAsync(notification.OrganizerId, cancellationToken).ConfigureAwait(false);
+            // #5515: a night without an organizer (a deleted account) has nobody to name.
+            var organizer = notification.OrganizerId is { } organizerId
+                ? await _userRepository.GetByIdAsync(organizerId, cancellationToken).ConfigureAwait(false)
+                : null;
             var organizerName = organizer?.DisplayName ?? "Someone";
 
             foreach (var invitedUserId in notification.InvitedUserIds)

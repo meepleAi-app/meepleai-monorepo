@@ -77,12 +77,23 @@ public sealed class GameNightReminderJobReliabilityTests : IAsyncLifetime
     [Fact(DisplayName = "Reminder is marked once and not re-published on a subsequent run")]
     public async Task Execute_MarksReminder_AndDoesNotRepublish()
     {
-        // Seed a Published event whose ScheduledAt sits in the 24h reminder window.
+        // Seed a Published event whose ScheduledAt sits in the 24h reminder window. #5515: the organizer is a user,
+        // since game_night_events.organizer_id has a key to users.
+        var organizerId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizerId,
+            Email = $"organizer-{organizerId:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         var eventId = Guid.NewGuid();
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = Guid.NewGuid(),
+            OrganizerId = organizerId,
             Title = "Serata promemoria",
             ScheduledAt = DateTimeOffset.UtcNow.AddHours(24),
             GameIdsJson = "[]",

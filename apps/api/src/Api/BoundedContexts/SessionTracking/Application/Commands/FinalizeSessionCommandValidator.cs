@@ -23,7 +23,7 @@ public class FinalizeSessionCommandValidator : AbstractValidator<FinalizeSession
     /// (a tie) or its own position: 1, 1, 3 and 1, 2, 2 are valid; 1, 1, 2 and 1, 3 are not. Without ties it is
     /// exactly 1..N, the rule this replaced, so every ranking accepted before is still accepted.
     /// </summary>
-    private static bool IsCompetitionRanking(Dictionary<Guid, int> ranks)
+    internal static bool IsCompetitionRanking(Dictionary<Guid, int>? ranks)
     {
         if (ranks == null || ranks.Count == 0)
             return false;

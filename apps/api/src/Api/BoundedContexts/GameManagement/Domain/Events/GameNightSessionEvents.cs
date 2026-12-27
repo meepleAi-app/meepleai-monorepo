@@ -35,7 +35,7 @@ internal record GameCompletedInNightEvent(
 /// </summary>
 internal record NightStartedEvent(
     Guid GameNightId,
-    Guid OrganizerId,
+    Guid? OrganizerId,
     string Title) : IDomainEvent
 {
     public Guid EventId { get; init; } = Guid.NewGuid();
@@ -47,7 +47,7 @@ internal record NightStartedEvent(
 /// </summary>
 internal record NightFinalizedEvent(
     Guid GameNightId,
-    Guid OrganizerId,
+    Guid? OrganizerId,
     string Title,
     int TotalGamesPlayed) : IDomainEvent
 {

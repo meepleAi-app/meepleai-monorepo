@@ -34,6 +34,13 @@ internal interface IGameNightEventRepository : IRepository<GameNightEvent, Guid>
     Task<IReadOnlyList<GameNightEvent>> GetByUserAsync(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// #5515: the ids of the nights <paramref name="organizerId"/> organizes that are not over yet — Draft, Published or
+    /// InProgress — for the deletion of their account, which concludes or cancels each of them before the foreign key
+    /// clears the organizer. Every one, not a page: the deletion must leave none behind.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetOpenNightIdsOrganizedByAsync(Guid organizerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// #4759: whether <paramref name="userId"/> accepted an email invitation to this night while logged in.
     /// Such a guest has no RSVP row on the aggregate (the invitations are another aggregate), so the
     /// aggregate alone cannot say they sit at the table. The same rule filters the lists above. An empty

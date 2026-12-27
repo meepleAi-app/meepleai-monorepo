@@ -44,7 +44,10 @@ internal sealed class GetGameNightByIdQueryHandler : IQueryHandler<GetGameNightB
         if (!isParticipant)
             throw new ForbiddenException("Only the organizer or an invited player can view this game night.");
 
-        var organizerName = await GetUserDisplayNameAsync(gameNight.OrganizerId, cancellationToken).ConfigureAwait(false);
+        // #5515: null for a night whose organizer deleted their account; the client says «Account eliminato».
+        var organizerName = gameNight.OrganizerId is { } organizerId
+            ? await GetUserDisplayNameAsync(organizerId, cancellationToken).ConfigureAwait(false)
+            : null;
 
         // #4706: guests invited by email are not in the RSVP rows; add them to the counts.
         var guests = await GuestInvitationCounts.LoadAsync(_context, [gameNight.Id], cancellationToken).ConfigureAwait(false);
@@ -60,7 +63,7 @@ internal sealed class GetGameNightByIdQueryHandler : IQueryHandler<GetGameNightB
             guests.GetValueOrDefault(gameNight.Id), viewerRsvpStatus);
     }
 
-    private async Task<string> GetUserDisplayNameAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<string?> GetUserDisplayNameAsync(Guid userId, CancellationToken cancellationToken)
     {
         var user = await _context.Users
             .AsNoTracking()
@@ -68,6 +71,6 @@ internal sealed class GetGameNightByIdQueryHandler : IQueryHandler<GetGameNightB
             .ConfigureAwait(false);
 
         // #4780: every guest reads the organizer's name; the address is never one.
-        return user is null ? "Unknown" : PlayerDisplayNames.ForOthers(user.DisplayName, user.Email, PlayerDisplayNames.Organizer);
+        return user is null ? null : PlayerDisplayNames.ForOthers(user.DisplayName, user.Email, PlayerDisplayNames.Organizer);
     }
 }

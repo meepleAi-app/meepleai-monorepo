@@ -264,7 +264,7 @@ public sealed class RespondToGameNightInvitationByTokenCommandHandlerTests
         // Before the lock: two of four. Under the lock: the two seats left went while we waited.
         var invitation = Reconstitute(GameNightInvitationStatus.Pending);
         var stale = GivenTheNight(invitation, cancelled: false, maxPlayers: 4);
-        var fresh = GameNightEvent.Create(stale.OrganizerId, "Friday Catan", UtcNow.AddDays(7), maxPlayers: 4);
+        var fresh = GameNightEvent.Create(stale.OrganizerId!.Value, "Friday Catan", UtcNow.AddDays(7), maxPlayers: 4);
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
         fresh.Publish([a, b]);

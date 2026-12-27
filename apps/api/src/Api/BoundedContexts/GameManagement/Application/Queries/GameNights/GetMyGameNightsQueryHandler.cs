@@ -33,7 +33,8 @@ internal sealed class GetMyGameNightsQueryHandler : IQueryHandler<GetMyGameNight
 
         var events = await _repository.GetByUserAsync(query.UserId, cancellationToken).ConfigureAwait(false);
 
-        var organizerIds = events.Select(e => e.OrganizerId).Distinct().ToList();
+        // #5515: a night without an organizer (a deleted account) has no name to load.
+        var organizerIds = events.Select(e => e.OrganizerId).OfType<Guid>().Distinct().ToList();
         var organizerNames = await GameNightUserNames.LoadAsync(_context, organizerIds, PlayerDisplayNames.Organizer, cancellationToken).ConfigureAwait(false);
 
         // #4706: guests invited by email are not in the RSVP rows; add them to the counts.
@@ -46,7 +47,7 @@ internal sealed class GetMyGameNightsQueryHandler : IQueryHandler<GetMyGameNight
             .ConfigureAwait(false);
 
         return events.Select(e => GameNightMapperHelper.MapToDto(
-            e, organizerNames.GetValueOrDefault(e.OrganizerId, "Unknown"), query.UserId,
+            e, e.OrganizerId is { } organizerId ? organizerNames.GetValueOrDefault(organizerId) : null, query.UserId,
             guests.GetValueOrDefault(e.Id),
             GameNightParticipation.ViewerRsvpStatus(e, query.UserId, guestStatuses))).ToList();
     }

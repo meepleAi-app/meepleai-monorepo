@@ -15,6 +15,25 @@ public sealed record CompleteGameNightCommand(
 ) : IRequest<CompleteGameNightResult>;
 
 /// <summary>
+/// #5515 (D1a): the same «Concludi serata», done by the system for a night whose organizer is deleting their account.
+/// Open sittings are finalized and their links closed, the night becomes Completed, the diary keeps its entries (with no
+/// author), and nobody is notified: what <see cref="CompleteGameNightCommand"/> does, without the organizer check.
+/// </summary>
+/// <remarks>
+/// Internal, and no route sends it (<c>SystemPathCommandsAreNotRoutedArchitectureTests</c>): only
+/// <c>CloseDepartingOrganizerGameNightsCommand</c>, from the two account deletions.
+/// </remarks>
+internal sealed record CompleteGameNightBySystemCommand(Guid GameNightEventId) : IRequest<CompleteGameNightResult>;
+
+internal sealed class CompleteGameNightBySystemCommandValidator : AbstractValidator<CompleteGameNightBySystemCommand>
+{
+    public CompleteGameNightBySystemCommandValidator()
+    {
+        RuleFor(x => x.GameNightEventId).NotEmpty();
+    }
+}
+
+/// <summary>
 /// Result of a <see cref="CompleteGameNightCommand"/> execution.
 /// </summary>
 public sealed record CompleteGameNightResult(

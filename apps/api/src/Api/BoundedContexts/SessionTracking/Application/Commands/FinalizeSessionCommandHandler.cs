@@ -17,7 +17,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 
-public class FinalizeSessionCommandHandler : IRequestHandler<FinalizeSessionCommand, FinalizeSessionResult>
+public class FinalizeSessionCommandHandler
+    : IRequestHandler<FinalizeSessionCommand, FinalizeSessionResult>,
+      IRequestHandler<FinalizeSessionBySystemCommand, FinalizeSessionResult>
 {
     private readonly ISessionRepository _sessionRepository;
     private readonly IScoreEntryRepository _scoreEntryRepository;
@@ -45,8 +47,33 @@ public class FinalizeSessionCommandHandler : IRequestHandler<FinalizeSessionComm
         _diaryStream = diaryStream ?? throw new ArgumentNullException(nameof(diaryStream));
     }
 
-    public async Task<FinalizeSessionResult> Handle(FinalizeSessionCommand request, CancellationToken cancellationToken)
+    public Task<FinalizeSessionResult> Handle(FinalizeSessionCommand request, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+        return FinalizeAsync(request.SessionId, request.FinalRanks, request.NoWinner, request.RequestedBy, cancellationToken);
+    }
+
+    /// <summary>
+    /// #5515: the finalize the system does, with no caller and so no IDOR guard. Explicit, because the command is
+    /// internal and this class is public.
+    /// </summary>
+    Task<FinalizeSessionResult> IRequestHandler<FinalizeSessionBySystemCommand, FinalizeSessionResult>.Handle(
+        FinalizeSessionBySystemCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return FinalizeAsync(request.SessionId, request.FinalRanks, request.NoWinner, requestedBy: null, cancellationToken);
+    }
+
+    // requestedBy: the caller the IDOR guard checks; null only for FinalizeSessionBySystemCommand.
+    private async Task<FinalizeSessionResult> FinalizeAsync(
+        Guid sessionId,
+        Dictionary<Guid, int> finalRanks,
+        bool noWinner,
+        Guid? requestedBy,
+        CancellationToken cancellationToken)
+    {
+        var request = new FinalizeRequest(sessionId, finalRanks, noWinner);
+
         // Verify session exists and can be finalized
         var session = await _sessionRepository.GetByIdAsync(request.SessionId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException($"Session {request.SessionId} not found");
@@ -54,12 +81,13 @@ public class FinalizeSessionCommandHandler : IRequestHandler<FinalizeSessionComm
         // IDOR guard (security review high-priority): only the session owner or a registered
         // (User-linked) participant may finalize. Finalizing destroys the live session and triggers
         // the KB cleanup + game-night link-close cascade, so this must run before any state mutation.
-        // Mirrors UpdateSessionScoresCommandHandler.
-        if (session.UserId != request.RequestedBy &&
-            !session.Participants.Any(p => p.UserId == request.RequestedBy))
+        // Mirrors UpdateSessionScoresCommandHandler. #5515: skipped only by the system finalize, which has no caller.
+        if (requestedBy is { } caller &&
+            session.UserId != caller &&
+            !session.Participants.Any(p => p.UserId == caller))
         {
             throw new ForbiddenException(
-                $"User {request.RequestedBy} is not authorized to finalize session {request.SessionId}.");
+                $"User {caller} is not authorized to finalize session {request.SessionId}.");
         }
 
         if (session.Status != SessionStatus.Active && session.Status != SessionStatus.Paused)
@@ -269,8 +297,11 @@ public class FinalizeSessionCommandHandler : IRequestHandler<FinalizeSessionComm
         );
     }
 
+    /// <summary>What the two commands share: the session, its ranks, and whether nobody won.</summary>
+    private sealed record FinalizeRequest(Guid SessionId, Dictionary<Guid, int> FinalRanks, bool NoWinner);
+
     /// <summary>The single participant ranked 1, or <see cref="Guid.Empty"/> with a tie at the top or NoWinner.</summary>
-    private static Guid WinnerOf(FinalizeSessionCommand request)
+    private static Guid WinnerOf(FinalizeRequest request)
     {
         if (request.NoWinner)
             return Guid.Empty;

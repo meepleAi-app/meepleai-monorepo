@@ -50,8 +50,10 @@ internal sealed class SeedTestPlayerCommandHandler
 
         if (request.Role is "host")
         {
-            // Return existing organizer; no new entity persisted.
-            playerId = gameNight.OrganizerId;
+            // Return existing organizer; no new entity persisted. #5515: a night the seed endpoint created always has
+            // one; a night whose organizer deleted their account has no host to return.
+            playerId = gameNight.OrganizerId
+                ?? throw new ConflictException("The game night has no organizer: its account was deleted.");
             isGuest = false;
         }
         else if (request.Role is "player")

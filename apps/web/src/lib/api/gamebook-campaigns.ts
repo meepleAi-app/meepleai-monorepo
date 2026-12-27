@@ -90,7 +90,8 @@ export type GamebookCampaign = z.infer<typeof GamebookCampaignSchema>;
 export const GamebookCampaignSpineSchema = z.object({
   gameNightId: z.string().uuid(),
   gameNightTitle: z.string(),
-  organizerId: z.string().uuid(),
+  /** #5515: null when the night's organizer deleted the account. */
+  organizerId: z.string().uuid().nullable(),
   /** Backend `GameNightStatus.ToString()` — e.g. Published / InProgress / Completed. */
   gameNightStatus: z.string(),
   totalSessions: z.number().int().min(0),

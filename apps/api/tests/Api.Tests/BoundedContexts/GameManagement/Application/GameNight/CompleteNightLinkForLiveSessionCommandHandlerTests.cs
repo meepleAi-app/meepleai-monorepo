@@ -88,7 +88,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         _sut.Handle(new CompleteNightLinkForLiveSessionCommand(liveId), CancellationToken.None);
 
     private void VerifyNightNotCompleted() =>
-        _mediator.Verify(m => m.Send(It.IsAny<CompleteGameNightSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mediator.Verify(m => m.Send(It.IsAny<CompleteGameNightSessionBySystemCommand>(), It.IsAny<CancellationToken>()), Times.Never);
 
     [Fact]
     public async Task Handle_CompletesTheNightLink_WithTheTrackingParticipantOfTheFirstPlacePlayer()
@@ -104,10 +104,37 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
 
         await Handle(live.Id);
 
-        // The organizer is the caller the night's own completion authorizes.
+        // #5515: the system path, which checks no caller. It used to send the organizer's command with the organizer as
+        // the caller, and a night whose organizer deleted the account has none.
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c =>
-                c.GameNightId == night.Id && c.WinnerId == lucaParticipant && c.UserId == night.OrganizerId),
+            It.Is<CompleteGameNightSessionBySystemCommand>(c =>
+                c.GameNightId == night.Id && c.WinnerId == lucaParticipant),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mediator.Verify(m => m.Send(It.IsAny<CompleteGameNightSessionCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5515: a night whose organizer deleted the account still gets its sitting completed when the live game ends:
+    /// the follow-up does not need an organizer.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Handle_ANightWithoutAnOrganizer_StillCompletesItsLink()
+    {
+        var tracking = Guid.NewGuid();
+        var live = Live(tracking, complete: true, (Guid.NewGuid(), "Marta", 3));
+        var night = GameNightEvent.Reconstitute(
+            Guid.NewGuid(), organizerId: null, "Serata", DateTimeOffset.UtcNow.AddHours(1),
+            description: null, location: null, maxPlayers: null, gameIds: [Guid.NewGuid()], timeZoneId: null);
+        night.Publish([]);
+        night.AddSession(tracking, night.GameIds[0], "Catan");
+        night.StartSession(tracking);
+        Arrange(live, night, tracking);
+
+        await Handle(live.Id);
+
+        _mediator.Verify(m => m.Send(
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.GameNightId == night.Id),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -125,7 +152,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -141,7 +168,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -157,7 +184,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -173,7 +200,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.WinnerId == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -246,7 +273,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         var live = Live(tracking, complete: true, (Guid.NewGuid(), "Marta", 3));
         var night = NightWithInProgressLink(tracking);
         Arrange(live, night, tracking);
-        _mediator.Setup(m => m.Send(It.IsAny<CompleteGameNightSessionCommand>(), It.IsAny<CancellationToken>()))
+        _mediator.Setup(m => m.Send(It.IsAny<CompleteGameNightSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("finalize failed"));
 
         var act = () => Handle(live.Id);
@@ -290,7 +317,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         var tracking = Guid.NewGuid();
         var live = Live(tracking, complete: true, (Guid.NewGuid(), "Marta", 3));
         Arrange(live, NightWithInProgressLink(tracking), tracking);
-        _mediator.Setup(m => m.Send(It.IsAny<CompleteGameNightSessionCommand>(), It.IsAny<CancellationToken>()))
+        _mediator.Setup(m => m.Send(It.IsAny<CompleteGameNightSessionBySystemCommand>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new OperationCanceledException());
 
         var act = () => Handle(live.Id);
@@ -363,7 +390,7 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c =>
+            It.Is<CompleteGameNightSessionBySystemCommand>(c =>
                 c.WinnerId == lucaParticipant
                 && c.FinalRanks != null
                 && c.FinalRanks.Count == 2
@@ -385,6 +412,6 @@ public sealed class CompleteNightLinkForLiveSessionCommandHandlerTests
         await Handle(live.Id);
 
         _mediator.Verify(m => m.Send(
-            It.Is<CompleteGameNightSessionCommand>(c => c.FinalRanks == null), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<CompleteGameNightSessionBySystemCommand>(c => c.FinalRanks == null), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

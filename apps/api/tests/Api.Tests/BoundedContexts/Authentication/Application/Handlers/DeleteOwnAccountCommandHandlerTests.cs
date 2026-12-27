@@ -3,6 +3,7 @@ using Api.BoundedContexts.Authentication.Application.Queries;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
+using Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
@@ -85,6 +86,10 @@ public class DeleteOwnAccountCommandHandlerTests
                 order.Add("commit");
             });
         _mockMediator
+            .Setup(m => m.Send(It.IsAny<CloseDepartingOrganizerGameNightsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("nights"))
+            .Returns(Task.CompletedTask);
+        _mockMediator
             .Setup(m => m.Send(It.IsAny<RevokeDepartingUserSlackTokensCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("slack"))
             .ReturnsAsync(0);
@@ -139,7 +144,14 @@ public class DeleteOwnAccountCommandHandlerTests
             m => m.Send(
                 It.Is<DeleteDepartingUserGamebookPhotoFilesCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("pdfs", "photos", "begin", "slack", "gamebook", "reviews", "user", "save", "commit");
+        // #5515 (D1): le sue serate aperte si chiudono nella transazione, prima della riga che le lascia senza
+        // organizzatore: se la cancellazione fallisce, nessuna serata cambia.
+        _mockMediator.Verify(
+            m => m.Send(
+                It.Is<CloseDepartingOrganizerGameNightsCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal(
+            "pdfs", "photos", "begin", "nights", "slack", "gamebook", "reviews", "user", "save", "commit");
     }
 
     [Fact]
@@ -223,6 +235,10 @@ public class DeleteOwnAccountCommandHandlerTests
             Times.Never);
         _mockMediator.Verify(
             m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        // #5515 (D1): né le sue serate.
+        _mockMediator.Verify(
+            m => m.Send(It.IsAny<CloseDepartingOrganizerGameNightsCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

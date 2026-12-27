@@ -28,8 +28,14 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 /// that makes the organizer repeat a done thing; the page expires within a minute anyway. It evicts the
 /// distributed entry and this process's local one only.
 /// </para>
+/// <para>
+/// #5515: also <see cref="CancelGameNightBySystemCommand"/>, the cancellation of the account deletion, without the
+/// organizer check.
+/// </para>
 /// </remarks>
-internal sealed class CancelGameNightCommandHandler : ICommandHandler<CancelGameNightCommand>
+internal sealed class CancelGameNightCommandHandler
+    : ICommandHandler<CancelGameNightCommand>,
+      ICommandHandler<CancelGameNightBySystemCommand>
 {
     /// <summary>#4780: the 409 of a night whose game is being played. The client says «termina prima la partita».</summary>
     public const string LiveGameInProgressCode = "game_night_has_live_game";
@@ -57,14 +63,26 @@ internal sealed class CancelGameNightCommandHandler : ICommandHandler<CancelGame
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    public async Task Handle(CancelGameNightCommand command, CancellationToken cancellationToken)
+    public Task Handle(CancelGameNightCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        return CancelAsync(command.GameNightId, command.UserId, cancellationToken);
+    }
 
-        var gameNight = await _repository.GetByIdAsync(command.GameNightId, cancellationToken).ConfigureAwait(false)
-            ?? throw new NotFoundException("GameNightEvent", command.GameNightId.ToString());
+    public Task Handle(CancelGameNightBySystemCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return CancelAsync(command.GameNightId, organizerId: null, cancellationToken);
+    }
 
-        if (gameNight.OrganizerId != command.UserId)
+    // organizerId: the caller, who must be the organizer; null for the system, which is not checked.
+    private async Task CancelAsync(Guid gameNightId, Guid? organizerId, CancellationToken cancellationToken)
+    {
+        var gameNight = await _repository.GetByIdAsync(gameNightId, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("GameNightEvent", gameNightId.ToString());
+
+        // #5515: a night without an organizer (a deleted account) matches no caller.
+        if (organizerId is { } caller && gameNight.OrganizerId != caller)
             throw new AccessDeniedException("Only the organizer can cancel a game night");
 
         // #4780 (decision of 2026-11-25): a night is not cancelled under a game being played. Its live game and the
@@ -73,7 +91,7 @@ internal sealed class CancelGameNightCommandHandler : ICommandHandler<CancelGame
         // night's link (it goes back to Pending), so the link alone does not say it. Not asked again of a night
         // already cancelled, so that a retry stays the no-op it was.
         if (gameNight.Status is not (GameNightStatus.Cancelled or GameNightStatus.Completed)
-            && await HasAGameBeingPlayedAsync(gameNight, cancellationToken).ConfigureAwait(false))
+            && await HasAGameBeingPlayedAsync(_liveSessions, gameNight, cancellationToken).ConfigureAwait(false))
         {
             throw new ConflictException(
                 LiveGameInProgressCode, "A game of this night is being played: end it before cancelling the night.");
@@ -96,13 +114,18 @@ internal sealed class CancelGameNightCommandHandler : ICommandHandler<CancelGame
 
     /// <summary>
     /// True when a sitting of the night has a live game started and not completed. A night has at most five sittings,
-    /// so one read each.
+    /// so one read each. #5515: the account deletion asks it too, to tell a published night being played from one
+    /// that never went live.
     /// </summary>
-    private async Task<bool> HasAGameBeingPlayedAsync(GameNightEvent gameNight, CancellationToken cancellationToken)
+    internal static async Task<bool> HasAGameBeingPlayedAsync(
+        ILiveSessionRepository liveSessions, GameNightEvent gameNight, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(liveSessions);
+        ArgumentNullException.ThrowIfNull(gameNight);
+
         foreach (var sitting in gameNight.Sessions)
         {
-            var live = await _liveSessions
+            var live = await liveSessions
                 .GetByTrackingSessionIdAsync(sitting.SessionId, cancellationToken)
                 .ConfigureAwait(false);
             if (live?.Status is LiveSessionStatus.InProgress or LiveSessionStatus.Paused)

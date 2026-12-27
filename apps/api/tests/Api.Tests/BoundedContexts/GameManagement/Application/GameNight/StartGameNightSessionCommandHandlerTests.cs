@@ -92,7 +92,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ReturnsAsync(gameNight);
 
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
 
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
@@ -105,7 +105,7 @@ public class StartGameNightSessionCommandHandlerTests
                 ToolkitId: null));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameId, "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameId, "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);
@@ -177,7 +177,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ReturnsAsync(gameNight);
 
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId, displayName: "Alice Organizer"));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value, displayName: "Alice Organizer"));
 
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
@@ -190,7 +190,7 @@ public class StartGameNightSessionCommandHandlerTests
                 ToolkitId: null));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameId, "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameId, "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -224,13 +224,13 @@ public class StartGameNightSessionCommandHandlerTests
         var gameNight = CreatePublishedEvent();
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId, displayName: profileName)); // address organizer@example.com
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value, displayName: profileName)); // address organizer@example.com
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(Guid.NewGuid(), "XYZ789", [], GameNightEventId: gameNight.Id,
                 GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
 
         await _handler.Handle(
-            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value),
             CancellationToken.None);
 
         _mockMediator.Verify(m => m.Send(
@@ -249,13 +249,13 @@ public class StartGameNightSessionCommandHandlerTests
         var gameNight = CreatePublishedEvent();
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId, displayName: new string('a', 49) + " " + new string('b', 78)));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value, displayName: new string('a', 49) + " " + new string('b', 78)));
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(Guid.NewGuid(), "XYZ789", [], GameNightEventId: gameNight.Id,
                 GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
 
         await _handler.Handle(
-            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value),
             CancellationToken.None);
 
         _mockMediator.Verify(m => m.Send(
@@ -342,7 +342,7 @@ public class StartGameNightSessionCommandHandlerTests
 
         var command = new StartGameNightSessionCommand(
             gameNight.Id, gameNight.GameIds[0], "Catan",
-            gameNight.OrganizerId, customParticipants);
+            gameNight.OrganizerId!.Value, customParticipants);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -373,7 +373,7 @@ public class StartGameNightSessionCommandHandlerTests
 
         var command = new StartGameNightSessionCommand(
             gameNight.Id, gameNight.GameIds[0], "Catan",
-            gameNight.OrganizerId, noOwnerParticipants);
+            gameNight.OrganizerId!.Value, noOwnerParticipants);
 
         // Act & Assert
         await Assert.ThrowsAsync<ConflictException>(
@@ -396,7 +396,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ReturnsAsync((UserDto?)null);
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         // Act & Assert
         await Assert.ThrowsAsync<NotFoundException>(
@@ -416,14 +416,14 @@ public class StartGameNightSessionCommandHandlerTests
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
                 Guid.NewGuid(), "ABC123", [], GameNightEventId: gameNight.Id,
                 GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -452,7 +452,7 @@ public class StartGameNightSessionCommandHandlerTests
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
                 Guid.NewGuid(), "ABC123", [], GameNightEventId: gameNight.Id,
@@ -466,7 +466,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ThrowsAsync(new DbUpdateConcurrencyException());
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         // Act & Assert
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
@@ -492,7 +492,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ThrowsAsync(UniqueViolation(GameNightSessionEntityConfiguration.UniqueActiveIndexName));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
             () => _handler.Handle(command, CancellationToken.None));
@@ -513,7 +513,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ThrowsAsync(UniqueViolation(GameNightSessionEntityConfiguration.PlayOrderIndexName));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         var thrown = await Assert.ThrowsAsync<ConflictException>(() => _handler.Handle(command, CancellationToken.None));
         Assert.Contains("Please retry", thrown.Message, StringComparison.Ordinal);
@@ -533,7 +533,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ThrowsAsync(UniqueViolation("ix_some_other_index"));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         await Assert.ThrowsAsync<DbUpdateException>(() => _handler.Handle(command, CancellationToken.None));
     }
@@ -544,7 +544,7 @@ public class StartGameNightSessionCommandHandlerTests
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
         return gameNight;
     }
 
@@ -568,7 +568,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ReturnsAsync(gameNight);
 
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
 
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
@@ -581,7 +581,7 @@ public class StartGameNightSessionCommandHandlerTests
                 ToolkitId: null));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value);
 
         // Act
         await _handler.Handle(command, CancellationToken.None);
@@ -604,14 +604,14 @@ public class StartGameNightSessionCommandHandlerTests
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
                 sessionId, "GHI789", [], GameNightEventId: gameNight.Id,
                 GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
 
         var result = await _handler.Handle(
-            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId!.Value),
             CancellationToken.None);
 
         Assert.Equal(GameNightSessionStatus.InProgress, gameNight.Sessions.Single(s => s.SessionId == sessionId).Status);
@@ -638,14 +638,14 @@ public class StartGameNightSessionCommandHandlerTests
         _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(gameNight);
         _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId!.Value));
         _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateSessionResult(
                 secondSessionId, "SND222", [], GameNightEventId: gameNight.Id,
                 GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[1], "Dixit", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[1], "Dixit", gameNight.OrganizerId!.Value);
 
         var result = await _handler.Handle(command, CancellationToken.None);
 
@@ -670,7 +670,7 @@ public class StartGameNightSessionCommandHandlerTests
             .ReturnsAsync(gameNight);
 
         var command = new StartGameNightSessionCommand(
-            gameNight.Id, gameNight.GameIds[1], "Dixit", gameNight.OrganizerId);
+            gameNight.Id, gameNight.GameIds[1], "Dixit", gameNight.OrganizerId!.Value);
 
         await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
             () => _handler.Handle(command, CancellationToken.None));

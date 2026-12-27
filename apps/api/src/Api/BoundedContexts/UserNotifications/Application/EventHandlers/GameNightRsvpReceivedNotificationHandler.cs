@@ -29,6 +29,15 @@ internal sealed class GameNightRsvpReceivedNotificationHandler : INotificationHa
 
     public async Task Handle(GameNightRsvpReceivedEvent notification, CancellationToken cancellationToken)
     {
+        // #5515: the night has no organizer any more (a deleted account): nobody to tell.
+        if (notification.OrganizerId is not { } organizerId)
+        {
+            _logger.LogInformation(
+                "RSVP to game night {EventId} by {UserId}: the night has no organizer, nobody to notify",
+                notification.GameNightEventId, notification.UserId);
+            return;
+        }
+
         try
         {
             // Resolve the responding user's name
@@ -37,7 +46,7 @@ internal sealed class GameNightRsvpReceivedNotificationHandler : INotificationHa
 
             await _dispatcher.DispatchAsync(
                 GameNightRsvpReceivedMessage.For(
-                    organizerId: notification.OrganizerId,
+                    organizerId: organizerId,
                     gameNightId: notification.GameNightEventId,
                     responderName: respondingUserName,
                     status: notification.RsvpStatus,

@@ -71,11 +71,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
     private static readonly IReadOnlyDictionary<string, string> AwaitingTreatment =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            // ---- Restano agli altri, con l'autore a NULL: la colonna diventa nullable ----
-            ["game_night_events.organizer_id"] =
-                "SET NULL, diventa nullable: la serata resta ai partecipanti come le sue foto (decisione del " +
-                "2026-12-21); le azioni riservate all'organizzatore vanno riviste",
-
             // ---- Tracce admin, anonime: la colonna diventa nullable, o un lettore va rivisto prima ----
             ["ab_test_variants.evaluator_id"] = "SET NULL, diventa nullable: l'admin che ha valutato (tipo owned)",
             ["audit_logs.impersonated_user_id"] =

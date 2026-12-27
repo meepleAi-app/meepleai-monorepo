@@ -174,7 +174,7 @@ public sealed class RespondToGameNightCommandHandlerTests
         // First read: two of four seats, a seat is free. Under the lock: the two seats left went while we waited.
         var guest = Guid.NewGuid();
         var stale = NightWith(maxPlayers: 4);
-        var fresh = GameNightEvent.Create(stale.OrganizerId, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 4);
+        var fresh = GameNightEvent.Create(stale.OrganizerId!.Value, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 4);
         var a = Guid.NewGuid();
         var b = Guid.NewGuid();
         fresh.Publish([a, b]);
@@ -298,7 +298,7 @@ public sealed class RespondToGameNightCommandHandlerTests
         // answer lands on that copy's row, not on the stale one.
         var late = Guid.NewGuid();
         var stale = NightWith(maxPlayers: 4, late);
-        var fresh = GameNightEvent.Create(stale.OrganizerId, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 4);
+        var fresh = GameNightEvent.Create(stale.OrganizerId!.Value, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 4);
         fresh.Publish([late]);
         _nights.SetupSequence(r => r.GetByIdAsync(stale.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(stale)
@@ -320,7 +320,7 @@ public sealed class RespondToGameNightCommandHandlerTests
         // the table is full. Their seat is one of the counted ones: a no-op, not a refusal.
         var member = Guid.NewGuid();
         var stale = NightWith(maxPlayers: 2, member);
-        var fresh = GameNightEvent.Create(stale.OrganizerId, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 2);
+        var fresh = GameNightEvent.Create(stale.OrganizerId!.Value, "Serata", UtcNow.AddDays(1), gameIds: [Guid.NewGuid()], maxPlayers: 2);
         fresh.Publish([member]);
         fresh.GetRsvp(member)!.Accept();
         _nights.SetupSequence(r => r.GetByIdAsync(stale.Id, It.IsAny<CancellationToken>()))

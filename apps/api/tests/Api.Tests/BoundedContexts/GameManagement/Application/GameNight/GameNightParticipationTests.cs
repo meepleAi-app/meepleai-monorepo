@@ -82,4 +82,56 @@ public class GameNightParticipationTests
         (await IsParticipant(night, Guid.Empty)).Should().BeFalse();
         VerifyRepositoryNotAsked();
     }
+
+    // ── #5515: a night whose organizer deleted the account ─────────────────────────────────────────────────
+
+    private static GameNightEvent NightWithoutAnOrganizer(params Guid[] invitedUserIds)
+    {
+        var evt = GameNightEvent.Reconstitute(
+            Guid.NewGuid(), organizerId: null, "Serata", DateTimeOffset.UtcNow.AddHours(1), description: null,
+            location: null, maxPlayers: null, gameIds: [Guid.NewGuid()], timeZoneId: null);
+        evt.Publish(invitedUserIds.ToList());
+        return evt;
+    }
+
+    /// <summary>The members still sit at the table: the night stays theirs to read.</summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task NightWithoutAnOrganizer_ItsMembersAreStillParticipants()
+    {
+        var member = Guid.NewGuid();
+
+        (await IsParticipant(NightWithoutAnOrganizer(member), member)).Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Nobody is the organizer of it: the null matches no caller, and neither does the empty guid it is not. A stranger
+    /// is answered by the repository, as on any night.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task NightWithoutAnOrganizer_NoCallerIsItsOrganizer()
+    {
+        var night = NightWithoutAnOrganizer();
+        var stranger = Guid.NewGuid();
+
+        GameNightParticipation.IsOrganizerOrMember(night, stranger).Should().BeFalse();
+        GameNightParticipation.IsOrganizerOrMember(night, Guid.Empty).Should().BeFalse();
+        (await IsParticipant(night, stranger)).Should().BeFalse();
+        (await IsParticipant(night, Guid.Empty)).Should().BeFalse();
+    }
+
+    /// <summary>The viewer's RSVP state: a member reads their row, nobody reads as the organizer.</summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public void NightWithoutAnOrganizer_TheViewerStatusIsTheirRow()
+    {
+        var member = Guid.NewGuid();
+        var night = NightWithoutAnOrganizer(member);
+        var none = new Dictionary<Guid, Api.BoundedContexts.GameManagement.Domain.Enums.RsvpStatus>();
+
+        GameNightParticipation.ViewerRsvpStatus(night, member, none)
+            .Should().Be(Api.BoundedContexts.GameManagement.Domain.Enums.RsvpStatus.Pending);
+        GameNightParticipation.ViewerRsvpStatus(night, Guid.NewGuid(), none).Should().BeNull();
+    }
 }

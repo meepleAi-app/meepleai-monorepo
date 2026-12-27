@@ -289,6 +289,43 @@ public sealed class CompleteGameNightCommandTests : IAsyncLifetime
         await act.Should().ThrowAsync<ForbiddenException>();
     }
 
+    /// <summary>
+    /// #5515 (D1a): a night whose organizer deleted the account. «Concludi serata» refuses everyone, its former organizer
+    /// included (the id is gone from the row), and the system path concludes it, writing the diary without an author.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5515")]
+    public async Task Complete_ANightWithoutAnOrganizer_IsRefusedToTheCaller_AndConcludedByTheSystem()
+    {
+        var (userId, gameId) = await _fixture.SeedUserWithLibraryGameAndIndexedKbAsync(_dbContext!, vectorCount: 2);
+        var created = await _createHandler!.Handle(BuildCreateCommand(userId, gameId), TestCancellationToken);
+        var nightId = created.GameNightEventId;
+        await _dbContext!.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE game_night_events SET organizer_id = NULL WHERE id = {nightId}", TestCancellationToken);
+        _dbContext.ChangeTracker.Clear();
+
+        var byCaller = () => _completeNightHandler!.Handle(new CompleteGameNightCommand(nightId, userId), TestCancellationToken);
+        await byCaller.Should().ThrowAsync<ForbiddenException>();
+        _dbContext.ChangeTracker.Clear();
+
+        var result = await _completeNightHandler!.Handle(new CompleteGameNightBySystemCommand(nightId), TestCancellationToken);
+
+        result.SessionCount.Should().Be(1);
+        _dbContext.ChangeTracker.Clear();
+        var night = await _dbContext.GameNightEvents.AsNoTracking().FirstAsync(n => n.Id == nightId, TestCancellationToken);
+        night.Status.Should().Be("Completed");
+        night.OrganizerId.Should().BeNull();
+        var link = await _dbContext.GameNightSessions.AsNoTracking()
+            .FirstAsync(l => l.GameNightEventId == nightId, TestCancellationToken);
+        link.Status.Should().Be("Completed");
+        var written = await _dbContext.SessionEvents.AsNoTracking()
+            .Where(e => e.GameNightId == nightId
+                && (e.EventType == "gamenight_completed" || e.EventType == "session_finalized"))
+            .ToListAsync(TestCancellationToken);
+        written.Select(e => e.EventType).Should().BeEquivalentTo("session_finalized", "gamenight_completed");
+        written.Should().OnlyContain(e => e.CreatedBy == null, "the system writes them, and nobody organizes the night any more");
+    }
+
     [Fact]
     public async Task Complete_AlreadyCompleted_ThrowsConflict()
     {

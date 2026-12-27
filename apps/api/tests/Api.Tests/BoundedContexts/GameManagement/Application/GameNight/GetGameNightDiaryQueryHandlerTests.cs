@@ -97,7 +97,7 @@ public class GetGameNightDiaryQueryHandlerTests
         _gameNightRepo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
 
         var result = await _handler.Handle(
-            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.GameNightId.Should().Be(evt.Id);
         result.Entries.Should().BeEmpty();
@@ -131,7 +131,7 @@ public class GetGameNightDiaryQueryHandlerTests
             .ReturnsAsync(new[] { EventAt(evt.Id, "score_updated", t3), EventAt(evt.Id, "turn_advanced", t2), EventAt(evt.Id, "game_started", t1) });
 
         var result = await _handler.Handle(
-            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         // Handler re-sorts to chronological ASC for render.
         result.Entries.Select(e => e.Timestamp).Should().ContainInOrder(t1, t2, t3);
@@ -150,7 +150,7 @@ public class GetGameNightDiaryQueryHandlerTests
             .ReturnsAsync(new[] { EventAt(evt.Id, "game_started", DateTime.UtcNow) });
 
         var result = await _handler.Handle(
-            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId), TestContext.Current.CancellationToken);
+            new GetGameNightDiaryQuery(evt.Id, evt.OrganizerId!.Value), TestContext.Current.CancellationToken);
 
         result.Entries.Should().ContainSingle();
         result.Entries[0].EventType.Should().Be("game_started");

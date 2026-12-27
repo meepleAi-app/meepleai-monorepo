@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Events;
 using Api.BoundedContexts.GameManagement.Domain.Exceptions;
@@ -18,7 +19,14 @@ internal sealed class GameNightEvent : AggregateRoot<Guid>
     private readonly List<GameNightRsvp> _rsvps = new();
     private readonly List<GameNightVote> _votes = new();
 
-    public Guid OrganizerId { get; private set; }
+    /// <summary>
+    /// Who organizes the night. #5515: null when the organizer deleted their account, or when the row named a user
+    /// that no longer existed (the migration of the foreign key cleared those). A night without an organizer is
+    /// nobody's to manage: every check «is the caller the organizer» compares a <see cref="Guid"/> with this null and
+    /// fails for everyone. A new night always has one (<see cref="Create"/>); null enters only from a saved row
+    /// (<see cref="Reconstitute"/>).
+    /// </summary>
+    public Guid? OrganizerId { get; private set; }
     public string Title { get; private set; }
     public string? Description { get; private set; }
     public DateTimeOffset ScheduledAt { get; private set; }
@@ -101,6 +109,52 @@ internal sealed class GameNightEvent : AggregateRoot<Guid>
     {
         if (organizerId == Guid.Empty)
             throw new ArgumentException("OrganizerId cannot be empty", nameof(organizerId));
+
+        Initialize(organizerId, title, scheduledAt, description, location, maxPlayers, gameIds, timeZoneId);
+    }
+
+    /// <summary>For <see cref="Reconstitute"/>: the id, and nothing else yet.</summary>
+#pragma warning disable CS8618 // Initialize assigns every non-nullable member
+    private GameNightEvent(Guid id) : base(id)
+#pragma warning restore CS8618
+    {
+    }
+
+    /// <summary>
+    /// #5515: rebuilds a night from its saved row, for the repository mapper. Unlike <see cref="Create"/> it accepts a
+    /// null organizer, the one a deleted account leaves (the foreign key is <c>ON DELETE SET NULL</c>). An empty id is
+    /// still refused: no row holds one after the migration, and a mapper that produced it would be a bug.
+    /// </summary>
+    internal static GameNightEvent Reconstitute(
+        Guid id,
+        Guid? organizerId,
+        string title,
+        DateTimeOffset scheduledAt,
+        string? description,
+        string? location,
+        int? maxPlayers,
+        List<Guid>? gameIds,
+        string? timeZoneId)
+    {
+        if (organizerId == Guid.Empty)
+            throw new ArgumentException("OrganizerId cannot be empty: a night without an organizer has null", nameof(organizerId));
+
+        var night = new GameNightEvent(id);
+        night.Initialize(organizerId, title, scheduledAt, description, location, maxPlayers, gameIds, timeZoneId);
+        return night;
+    }
+
+    [MemberNotNull(nameof(Title))]
+    private void Initialize(
+        Guid? organizerId,
+        string title,
+        DateTimeOffset scheduledAt,
+        string? description,
+        string? location,
+        int? maxPlayers,
+        List<Guid>? gameIds,
+        string? timeZoneId)
+    {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Title cannot be empty", nameof(title));
         if (title.Length > 200)
@@ -418,7 +472,7 @@ internal sealed class GameNightEvent : AggregateRoot<Guid>
     /// <summary>
     /// Raises a GameNightRsvpReceivedEvent domain event for notification dispatch.
     /// </summary>
-    public void AddRsvpReceivedEvent(Guid responderId, RsvpStatus response, Guid organizerId)
+    public void AddRsvpReceivedEvent(Guid responderId, RsvpStatus response, Guid? organizerId)
     {
         AddDomainEvent(new GameNightRsvpReceivedEvent(Id, responderId, response, organizerId));
     }

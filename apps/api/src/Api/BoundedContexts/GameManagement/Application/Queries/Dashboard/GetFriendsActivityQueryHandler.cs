@@ -115,7 +115,7 @@ internal sealed class GetFriendsActivityQueryHandler
             .AsNoTracking()
             .Where(participatedBy)
             .Where(gn => gn.Status != DraftStatus)
-            .Where(gn => friendUserIds.Contains(gn.OrganizerId)
+            .Where(gn => (gn.OrganizerId != null && friendUserIds.Contains(gn.OrganizerId.Value))
                 || gn.Rsvps.Any(r => friendUserIds.Contains(r.UserId))
                 || friendGuestNightIds.Contains(gn.Id))
             .OrderByDescending(gn => gn.UpdatedAt ?? gn.CreatedAt)
@@ -145,16 +145,17 @@ internal sealed class GetFriendsActivityQueryHandler
 
         foreach (var night in recentNights)
         {
-            // Organizer activity: "created" or "completed".
-            if (friendUserIds.Contains(night.OrganizerId)
-                && friendInfoMap.TryGetValue(night.OrganizerId, out var organizer))
+            // Organizer activity: "created" or "completed". #5515: none for a night whose organizer deleted their account.
+            if (night.OrganizerId is { } organizerId
+                && friendUserIds.Contains(organizerId)
+                && friendInfoMap.TryGetValue(organizerId, out var organizer))
             {
                 var verb = string.Equals(night.Status, CompletedStatus, StringComparison.Ordinal)
                     ? "completed"
                     : "created";
 
                 activities.Add(new FriendActivityDto(
-                    FriendUserId: night.OrganizerId,
+                    FriendUserId: organizerId,
                     Avatar: organizer.AvatarUrl ?? string.Empty,
                     Name: organizer.DisplayName,
                     Verb: verb,
@@ -237,9 +238,10 @@ internal sealed class GetFriendsActivityQueryHandler
         var friendIds = new HashSet<Guid>();
         foreach (var night in sharedNights)
         {
-            if (night.OrganizerId != userId)
+            // #5515: a night without an organizer (a deleted account) gives no friend for it.
+            if (night.OrganizerId is { } organizerId && organizerId != userId)
             {
-                friendIds.Add(night.OrganizerId);
+                friendIds.Add(organizerId);
             }
 
             foreach (var participantId in night.ParticipantUserIds)
@@ -312,13 +314,13 @@ internal sealed class GetFriendsActivityQueryHandler
 
     private sealed record SharedNightProjection(
         Guid Id,
-        Guid OrganizerId,
+        Guid? OrganizerId,
         List<Guid> ParticipantUserIds);
 
     private sealed record GameNightProjection(
         Guid Id,
         string Title,
-        Guid OrganizerId,
+        Guid? OrganizerId,
         string Status,
         DateTimeOffset CreatedAt,
         DateTimeOffset? UpdatedAt,

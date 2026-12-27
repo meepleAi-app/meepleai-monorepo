@@ -6,11 +6,13 @@ namespace Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 /// DTO representing a game night event.
 /// Issue #46: GameNight API endpoints.
 /// Issue #43: Added OrganizerName, PendingCount for richer client display.
+/// #5515: <c>OrganizerId</c> and <c>OrganizerName</c> are null when the organizer deleted their account; the client says
+/// «Account eliminato».
 /// </summary>
 public sealed record GameNightDto(
     Guid Id,
-    Guid OrganizerId,
-    string OrganizerName,
+    Guid? OrganizerId,
+    string? OrganizerName,
     string Title,
     string? Description,
     DateTimeOffset ScheduledAt,

@@ -75,30 +75,36 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
         new(dbContext, Mock.Of<IDomainEventCollector>(), Mock.Of<ILogger<GameNightEventRepository>>());
 
     /// <summary>#5515: <c>game_night_rsvps.user_id</c> has a key to users, so an invitee is a user.</summary>
-    private async Task<Guid> SeedInviteeAsync()
+    private Task<Guid> SeedInviteeAsync() => SeedUserAsync("invitee");
+
+    /// <summary>#5515: <c>game_night_events.organizer_id</c> has a key to users, so the organizer is a user.</summary>
+    private Task<Guid> SeedOrganizerAsync() => SeedUserAsync("organizer");
+
+    private async Task<Guid> SeedUserAsync(string role)
     {
-        var inviteeId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
-            Id = inviteeId,
-            Email = $"invitee-{inviteeId:N}@meepleai.test",
-            DisplayName = "Invitee",
+            Id = userId,
+            Email = $"{role}-{userId:N}@meepleai.test",
+            DisplayName = role,
             Role = "user",
             Tier = "free",
             CreatedAt = DateTime.UtcNow,
         });
         await _dbContext.SaveChangesAsync(TestCancellationToken);
-        return inviteeId;
+        return userId;
     }
 
     /// <summary>Seeds a persisted Published night with no children and returns its id.</summary>
     private async Task<Guid> SeedPublishedEventAsync()
     {
         var eventId = Guid.NewGuid();
+        var organizerId = await SeedOrganizerAsync();
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = Guid.NewGuid(),
+            OrganizerId = organizerId,
             Title = "Boardgame Night",
             ScheduledAt = DateTimeOffset.UtcNow.AddDays(3),
             GameIdsJson = "[]",
@@ -117,10 +123,11 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
     private async Task<Guid> SeedPublishedEventWithSessionAsync(Guid sessionId)
     {
         var eventId = Guid.NewGuid();
+        var organizerId = await SeedOrganizerAsync();
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = Guid.NewGuid(),
+            OrganizerId = organizerId,
             Title = "Boardgame Night",
             ScheduledAt = DateTimeOffset.UtcNow.AddDays(3),
             GameIdsJson = "[]",

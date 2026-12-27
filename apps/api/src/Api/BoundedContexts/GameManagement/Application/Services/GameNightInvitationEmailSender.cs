@@ -47,9 +47,10 @@ internal sealed class GameNightInvitationEmailSender
             return;
         }
 
-        var organizer = await _users
-            .GetByIdAsync(gameNight.OrganizerId, cancellationToken)
-            .ConfigureAwait(false);
+        // #5515: a night without an organizer (a deleted account) has nobody to name.
+        var organizer = gameNight.OrganizerId is { } organizerId
+            ? await _users.GetByIdAsync(organizerId, cancellationToken).ConfigureAwait(false)
+            : null;
 
         var organizerName = organizer?.DisplayName ?? "A friend";
 

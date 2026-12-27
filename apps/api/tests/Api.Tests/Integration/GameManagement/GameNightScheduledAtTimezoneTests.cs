@@ -79,6 +79,23 @@ public sealed class GameNightScheduledAtTimezoneTests : IAsyncLifetime
     private GameNightEventRepository CreateRepository(MeepleAiDbContext dbContext) =>
         new(dbContext, Mock.Of<IDomainEventCollector>(), Mock.Of<ILogger<GameNightEventRepository>>());
 
+    /// <summary>#5515: <c>game_night_events.organizer_id</c> has a key to users, so the organizer is a user.</summary>
+    private async Task<Guid> SeedOrganizerAsync()
+    {
+        var organizerId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = organizerId,
+            Email = $"organizer-{organizerId:N}@meepleai.test",
+            DisplayName = "Organizer",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        return organizerId;
+    }
+
     /// <summary>
     /// Il percorso di scrittura di <c>POST /game-nights</c> senza HTTP: aggregato → repository →
     /// <c>SaveChangesAsync</c>. Prima del fix, questo <c>SaveChangesAsync</c> lanciava
@@ -91,7 +108,7 @@ public sealed class GameNightScheduledAtTimezoneTests : IAsyncLifetime
     {
         var scheduledAt = offsetLabel == "+01:00" ? RomeEvening : NewYorkAfternoon;
         var repository = CreateRepository(_dbContext);
-        var night = GameNightEvent.Create(Guid.NewGuid(), "Serata con offset", scheduledAt);
+        var night = GameNightEvent.Create(await SeedOrganizerAsync(), "Serata con offset", scheduledAt);
 
         await repository.AddAsync(night, TestCancellationToken);
         await _dbContext.SaveChangesAsync(TestCancellationToken);
@@ -115,7 +132,7 @@ public sealed class GameNightScheduledAtTimezoneTests : IAsyncLifetime
     {
         var repository = CreateRepository(_dbContext);
         var night = GameNightEvent.Create(
-            Guid.NewGuid(), "Serata da spostare", new DateTimeOffset(2026, 11, 1, 18, 0, 0, TimeSpan.Zero));
+            await SeedOrganizerAsync(), "Serata da spostare", new DateTimeOffset(2026, 11, 1, 18, 0, 0, TimeSpan.Zero));
         await repository.AddAsync(night, TestCancellationToken);
         await _dbContext.SaveChangesAsync(TestCancellationToken);
 
@@ -145,7 +162,7 @@ public sealed class GameNightScheduledAtTimezoneTests : IAsyncLifetime
     [Fact]
     public async Task CheckConflict_WithNonUtcProposedAt_MatchesTheSameInstant()
     {
-        var organizerId = Guid.NewGuid();
+        var organizerId = await SeedOrganizerAsync();
         var repository = CreateRepository(_dbContext);
         var night = GameNightEvent.Create(organizerId, "Serata gia' in agenda", SameInstantUtc);
         await repository.AddAsync(night, TestCancellationToken);

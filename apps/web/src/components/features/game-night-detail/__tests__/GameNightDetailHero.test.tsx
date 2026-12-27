@@ -35,6 +35,19 @@ describe('GameNightDetailHero', () => {
     expect(screen.getByRole('img', { name: 'Marco R.' })).toBeInTheDocument();
   });
 
+  it('a night whose organizer deleted the account still shows who organized it (#5515)', () => {
+    render(
+      <GameNightDetailHero
+        {...baseProps}
+        organizerId={null}
+        organizerName="Account eliminato"
+        labels={{ ...baseLabels, organizedByLine: 'Organizzata da Account eliminato' }}
+      />
+    );
+    expect(screen.getByRole('img', { name: 'Account eliminato' })).toBeInTheDocument();
+    expect(screen.getByText('Organizzata da Account eliminato')).toBeInTheDocument();
+  });
+
   it('renders meta line when provided', () => {
     render(
       <GameNightDetailHero

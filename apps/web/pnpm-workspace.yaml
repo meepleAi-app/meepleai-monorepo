@@ -20,7 +20,13 @@ overrides:
   '@babel/runtime': '>=7.26.10'
   '@babel/core': '>=7.29.6'
   '@isaacs/brace-expansion': '>=5.0.1'
-  axios: '>=1.18.0'
+  # #5646: GHSA-3pq3-5fj3-cg6v, -6746-99mh-37fc, -m8m8-qj5v-23w3, -r4gj-5m52-g5wh, -x97p-jq2g-jp4f (high), patchate in 1.21.0.
+  # Entra da `openapi-zod-client > @zodios/core`.
+  axios: '>=1.21.0 <2'
+  # #5646: GHSA-ghv9-86vm-4v8m (critical), -m6qr-m48x-3xhh e -w3gc-668g-rf8f (high), patchate in 6.0.8 e 7.1.1. Due
+  # linee nel grafo (6.x e 7.x, dalla catena di ESLint): ognuna sale dentro la sua major.
+  'cross-spawn@^6': '^6.0.8'
+  'cross-spawn@^7': '^7.1.1'
   # GHSA-cg2g-xh64-v4q7 (critical) e GHSA-mrv2-3pqr-j5jr (high), patchate in 3.4.17 (#4629). Entra anche da
   # `@monaco-editor/react > monaco-editor`, dove il lockfile aveva 3.4.16: a '>=3.4.9' l'override era gia'
   # soddisfatto, quindi un reinstall non alzava niente (stessa forma di `sharp` qui sotto).
@@ -31,7 +37,10 @@ overrides:
   dompurify: '>=3.5.0'
   flatted: '>=3.4.2'
   glob: '>=10.5.0'
-  handlebars: '>=4.7.9'
+  # #5646: GHSA-8r5x-fm3f-whwj e GHSA-p8wg-vrv2-v86f (critical), patchate in 4.7.10.
+  handlebars: '>=4.7.10 <5'
+  # #5646: GHSA-8r9p-f939-6h3c, -mrwp-f3q8-3g9p e -q3jh-wrc6-jgq8 (high), patchate in 1.16.2.
+  follow-redirects: '>=1.16.2 <2'
   js-yaml: '>=4.2.0'
   lodash: '>=4.18.1'
   lodash-es: '>=4.18.1'
@@ -45,7 +54,10 @@ overrides:
   # dalla versione installata non alza niente.
   source-map-js: '>=1.2.2'
   fast-uri: '>=3.1.6 <4'
-  brace-expansion: '>=5.0.9'
+  # #5646: GHSA-6j4f-fj2g-mc7p e GHSA-qhr7-859c-m2p7 (high), GHSA-q2hr-2g5m-vwhr (moderate), patchate in 5.0.12.
+  brace-expansion: '>=5.0.12'
+  # #5646: GHSA-wp8c-jm64-5g84 (high), patchata in 8.1.1. Entra da vitest, tramite jsdom.
+  parse5: '>=8.1.1 <9'
   # Alzato per GHSA-g89c-p67h-r497 / GHSA-2jg2-4ch7-h545 (libheif), patchate in 0.35.4.
   # A '>=0.35.0' l'override era gia' soddisfatto da 0.35.3: un reinstall non alzava nulla,
   # e la patch e' arrivata solo con un `pnpm update sharp --prod` esplicito. Il vincolo qui
@@ -55,10 +67,15 @@ overrides:
   sharp: '>=0.35.5'
   protobufjs: '>=8.4.1'
   qs: '>=6.14.2'
-  shell-quote: '>=1.9.0'
+  # #5646: GHSA-pqg4-j6r4-53mv (critical), patchata in 1.11.0.
+  shell-quote: '>=1.11.0 <2'
   form-data: '>=4.0.6'
-  undici: '>=7.29.0 <8'
-  vite: '>=8.0.16 <8.1.0'
+  # #5646: GHSA-2m5v-pch6-74hx, -4w7w-5xrc-9h26, -qrxm-fqhp-jwvm, -w293-vg96-wgc3, -xjj6-f33q-929c (high), patchate in 7.30.1.
+  undici: '>=7.30.1 <8'
+  # #5646: GHSA-p4f5-76q4-ffq7 (critical) e GHSA-587h-7wmj-h5pm (high), patchate in 8.1.7. Il tetto `<8.1.0` di #2535
+  # teneva vite alla 8.0.16 contro il `~8.2.1` di package.json: l'override vince sul package.json, e qui
+  # i due ora dicono la stessa cosa.
+  vite: '~8.2.1'
   storybook: '>=10.1.10'
   tar: '>=7.5.8'
   ajv: '>=8.20.0'

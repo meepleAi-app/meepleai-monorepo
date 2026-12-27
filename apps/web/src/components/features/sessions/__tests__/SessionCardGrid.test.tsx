@@ -67,6 +67,20 @@ const ABANDONED_ITEM: SessionListItem = {
 };
 
 describe('SessionCardGrid', () => {
+  it('#4755: a game without a duration shows no empty «⏱»', () => {
+    const { duration: _, ...withoutDuration } = ITEM;
+    render(<SessionCardGrid item={withoutDuration} onClick={vi.fn()} labels={LABELS} />);
+    const card = document.querySelector('[data-slot="session-card-grid"]');
+    expect(card).toHaveTextContent(String(ITEM.playerCount));
+    expect(card?.textContent).not.toContain('⏱');
+  });
+
+  it('#4755: a game with a duration still shows it', () => {
+    render(<SessionCardGrid item={ITEM} onClick={vi.fn()} labels={LABELS} />);
+    const card = document.querySelector('[data-slot="session-card-grid"]');
+    expect(card).toHaveTextContent(`⏱ ${ITEM.duration}`);
+  });
+
   it('renders data-slot="session-card-grid"', () => {
     render(<SessionCardGrid item={ITEM} onClick={vi.fn()} labels={LABELS} />);
     expect(document.querySelector('[data-slot="session-card-grid"]')).not.toBeNull();

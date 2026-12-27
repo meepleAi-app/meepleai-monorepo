@@ -6,29 +6,25 @@
  * in `SessionsHero` (rendered by `SessionsLibraryView` in `page.tsx`); the
  * legacy PageHeader was duplicating both.
  *
- * Tabs: Attive · Storico
+ * Tabs: Attive · Storico. «Attive» is this page, the user's live games not yet finished; «Storico»
+ * leads to the registry, where the finished games have their winner and duration (#4755). It
+ * pointed to `/sessions?tab=history` before, which the page ignored: it showed the same list.
  */
 
 'use client';
 
-import { Suspense, type ReactNode } from 'react';
-
-import { useSearchParams } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { useMiniNavConfig } from '@/hooks/useMiniNavConfig';
 
 function SessionsNav() {
-  const searchParams = useSearchParams();
-  const tab = searchParams?.get('tab');
-  const activeTabId = tab === 'history' ? 'history' : 'active';
-
   useMiniNavConfig({
     breadcrumb: 'Sessioni',
     tabs: [
       { id: 'active', label: 'Attive', href: '/sessions' },
-      { id: 'history', label: 'Storico', href: '/sessions?tab=history' },
+      { id: 'history', label: 'Storico', href: '/play-records' },
     ],
-    activeTabId,
+    activeTabId: 'active',
   });
 
   return null;
@@ -37,9 +33,7 @@ function SessionsNav() {
 export default function SessionsLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <Suspense fallback={null}>
-        <SessionsNav />
-      </Suspense>
+      <SessionsNav />
       {children}
     </>
   );

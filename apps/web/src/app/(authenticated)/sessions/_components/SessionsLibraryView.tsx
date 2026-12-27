@@ -1,16 +1,16 @@
 /**
  * SessionsLibraryView — Wave D.1 (Issue #735) orchestrator for `/sessions`.
  *
- * Tier S route — single hook (useActiveSessions), URL-based filter state SSOT.
+ * Tier S route — single hook (useMyActiveLiveSessions), URL-based filter state SSOT.
  * Mirrors Wave 4 D1 (PR #717) PlayersLibraryView + Wave B.1 GamesLibraryView patterns.
  *
  * Key contracts:
  *   - URL state SSOT: ?status= | ?view= | ?search= | ?state= (no useState mirrors)
- *   - useActiveSessions(50) — fetch up to 50 sessions (active + history)
- *   - gameNameMap: stub `gameId → 'game-{gameId}'` fallback; orchestrator passes
- *     the map into transformSessionsToItems which falls back to gameId when empty.
- *     A proper game-title join is a post-Wave D.1 followup (requires a game catalog
- *     hook that returns id→title map, tracked separately).
+ *   - #4755: useMyActiveLiveSessions — the user's live games not yet finished
+ *     (`GET /live-sessions/active`), free-name games included, each named after its game.
+ *     The page read the companion GameSessions before (`GET /sessions/active`): only games
+ *     on a catalog or private game, only once started, titled with the game's id. The
+ *     finished games are in the registry, where the «Storico» tab of the layout leads.
  *   - 5-state FSM: default | loading | empty | filtered-empty | error
  *     via deriveSessionsUiState + parseStateOverride
  *   - Visual-test fixture short-circuit (IS_VISUAL_TEST_BUILD) for CI prod builds
@@ -42,14 +42,14 @@ import {
   type SessionsHeroLabels,
 } from '@/components/features/sessions';
 import { HubPageContainer } from '@/components/layout/PageContainer';
-import { useActiveSessions } from '@/hooks/queries/useActiveSessions';
+import { useMyActiveLiveSessions } from '@/hooks/queries/useMyActiveLiveSessions';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   applySearchFilter,
   applyStatusFilter,
   parseStatusFilter,
   parseViewMode,
-  transformSessionsToItems,
+  transformLiveSessionsToItems,
   type SessionListItem,
   type SessionStatusFilter,
   type SessionViewMode,
@@ -89,7 +89,7 @@ export function SessionsLibraryView(): ReactElement {
 
   // ── Data ─────────────────────────────────────────────────────────────────
 
-  const sessionsQuery = useActiveSessions(50);
+  const sessionsQuery = useMyActiveLiveSessions();
 
   // Visual fixture short-circuit: CI prod build without backend API
   const fixture = useMemo<ReadonlyArray<SessionListItem> | null>(() => {
@@ -101,14 +101,10 @@ export function SessionsLibraryView(): ReactElement {
     return VISUAL_TEST_FIXTURE_SESSIONS;
   }, [stateOverride, searchParams]);
 
-  // Transform backend DTOs → display-ready SessionListItem[]
-  // gameNameMap stub: gameId → 'game-{gameId}' for now. When a game-catalog hook
-  // that exposes id→name becomes available, inject it here.
-  // The empty map causes transformSessionsToItems to fall back to dto.gameId as-is.
+  // Transform the live game summaries → display-ready SessionListItem[] (#4755)
   const allItems = useMemo<ReadonlyArray<SessionListItem>>(() => {
     if (fixture != null) return fixture;
-    const sessions = sessionsQuery.data?.sessions ?? [];
-    return transformSessionsToItems(sessions, /* gameNameMap= */ {});
+    return transformLiveSessionsToItems(sessionsQuery.data ?? []);
   }, [fixture, sessionsQuery.data]);
 
   // Apply status filter
@@ -263,7 +259,8 @@ export function SessionsLibraryView(): ReactElement {
 
   const handleItemClick = useCallback(
     (item: SessionListItem) => {
-      // #4156 (D4): the session pages live under the LiveGameSession id; without one, no page.
+      // #4156 (D4): the session pages live under the LiveGameSession id; a live game's row carries
+      // its own (#4755), and /sessions/{id} sends a game in progress on to its live page.
       if (item.liveSessionId == null) return;
       router.push(`/sessions/${item.liveSessionId}`);
     },

@@ -6,11 +6,12 @@ import {
   type SessionViewMode,
   applySearchFilter,
   applyStatusFilter,
-  formatDuration,
   parseStatusFilter,
   parseViewMode,
-  transformSessionsToItems,
+  transformLiveSessionsToItems,
 } from '../sessions-filters';
+
+import type { LiveSessionSummaryDto } from '@/lib/api/schemas/live-sessions.schemas';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -236,36 +237,6 @@ describe('parseViewMode', () => {
 });
 
 // ---------------------------------------------------------------------------
-// formatDuration
-// ---------------------------------------------------------------------------
-
-describe('formatDuration', () => {
-  it('formats 0 minutes as "0m"', () => {
-    expect(formatDuration(0)).toBe('0m');
-  });
-
-  it('formats sub-hour as minutes only', () => {
-    expect(formatDuration(45)).toBe('45m');
-  });
-
-  it('formats exact hours with no minutes', () => {
-    expect(formatDuration(60)).toBe('1h');
-  });
-
-  it('formats hours and minutes together', () => {
-    expect(formatDuration(84)).toBe('1h 24m');
-  });
-
-  it('formats 2h 30m correctly', () => {
-    expect(formatDuration(150)).toBe('2h 30m');
-  });
-
-  it('formats negative minutes as "0m"', () => {
-    expect(formatDuration(-5)).toBe('0m');
-  });
-});
-
-// ---------------------------------------------------------------------------
 // SessionStatusFilter type validation (structural)
 // ---------------------------------------------------------------------------
 
@@ -292,68 +263,58 @@ describe('SessionViewMode type', () => {
 });
 
 // ---------------------------------------------------------------------------
-// transformSessionsToItems — #4156 (D4)
+// transformLiveSessionsToItems — #4755: «Le tue partite» elenca le partite live
 // ---------------------------------------------------------------------------
 
-describe('transformSessionsToItems — liveSessionId', () => {
-  const dto = {
-    id: 'game-session-1',
-    gameId: 'game-1',
-    status: 'Completed',
-    startedAt: '2026-04-20T19:00:00Z',
-    completedAt: '2026-04-20T21:00:00Z',
-    playerCount: 2,
-    players: [],
-    winnerName: null,
-    notes: null,
-    durationMinutes: 120,
+// La pagina leggeva le GameSession compagne (`GET /sessions/active`): solo le partite su un gioco
+// già avviate, col GUID del gioco come titolo. Ora legge `GET /live-sessions/active`.
+describe('transformLiveSessionsToItems — #4755', () => {
+  const live: LiveSessionSummaryDto = {
+    id: 'live-1',
+    sessionCode: 'ABC123',
+    gameName: 'Brass: Birmingham',
+    gameSlug: 'brass-birmingham',
+    status: 'InProgress',
+    playerCount: 3,
+    currentTurnIndex: 4,
+    createdAt: '2026-04-20T19:00:00Z',
+    updatedAt: '2026-04-20T20:00:00Z',
+    lastSavedAt: null,
   };
 
-  it('carries the id of the correlated live session, where the session pages live', () => {
-    const [item] = transformSessionsToItems([{ ...dto, liveSessionId: 'live-1' }]);
-    expect(item?.id).toBe('game-session-1');
+  it('names the game after the live session, and its id is the one the session pages live under', () => {
+    const [item] = transformLiveSessionsToItems([live]);
+    expect(item?.id).toBe('live-1');
     expect(item?.liveSessionId).toBe('live-1');
+    expect(item?.gameName).toBe('Brass: Birmingham');
+    expect(item?.playerCount).toBe(3);
   });
 
-  it('is null when the GameSession has no live session, or the field is absent', () => {
-    expect(
-      transformSessionsToItems([{ ...dto, liveSessionId: null }])[0]?.liveSessionId
-    ).toBeNull();
-    expect(transformSessionsToItems([dto])[0]?.liveSessionId).toBeNull();
-  });
-});
-
-// #5315: una partita su un gioco privato arriva con `gameId: null`. Il nome ricadeva su
-// `gameId`, cioè null, e la ricerca della pagina /sessions chiamava `toLowerCase` su null.
-describe('transformSessionsToItems — gioco privato (#5315)', () => {
-  const dto = {
-    id: 'game-session-1',
-    gameId: 'game-1',
-    status: 'Completed',
-    startedAt: '2026-04-20T19:00:00Z',
-    completedAt: '2026-04-20T21:00:00Z',
-    playerCount: 2,
-    players: [],
-    winnerName: null,
-    notes: null,
-    durationMinutes: 120,
-  };
-
-  it('names a session on a private game instead of leaving the name null', () => {
-    expect(transformSessionsToItems([{ ...dto, gameId: null }])[0]?.gameName).toBe('Gioco privato');
-    // L'altra direzione: una partita del catalogo prende ancora il nome dalla mappa.
-    expect(transformSessionsToItems([dto], { 'game-1': 'Wingspan' })[0]?.gameName).toBe('Wingspan');
+  it('keeps the name of a game played under a free name, which has no GameSession', () => {
+    const [item] = transformLiveSessionsToItems([{ ...live, gameName: 'Partita al bar' }]);
+    expect(item?.gameName).toBe('Partita al bar');
   });
 
-  it('lets the search run over a list that holds a private-game session', () => {
-    const items = transformSessionsToItems(
-      [
-        { ...dto, gameId: null },
-        { ...dto, id: 'game-session-2' },
-      ],
-      { 'game-1': 'Wingspan' }
+  it('a paused game is paused, a game being set up or played is in progress', () => {
+    const statuses = (['Paused', 'InProgress', 'Setup', 'Created'] as const).map(
+      status => transformLiveSessionsToItems([{ ...live, status }])[0]?.status
     );
+    expect(statuses).toEqual(['paused', 'inprogress', 'inprogress', 'inprogress']);
+    expect(transformLiveSessionsToItems([{ ...live, status: 'Paused' }])[0]?.paused).toBe(true);
+  });
 
-    expect(applySearchFilter(items, 'wing').map(s => s.id)).toEqual(['game-session-2']);
+  it('has no outcome, no scores and no duration: the summary does not carry them', () => {
+    const [item] = transformLiveSessionsToItems([live]);
+    expect(item?.outcome).toBeNull();
+    expect(item?.scores).toEqual([]);
+    expect(item?.duration).toBeUndefined();
+  });
+
+  it('lets the search run over the names of the live games', () => {
+    const items = transformLiveSessionsToItems([
+      live,
+      { ...live, id: 'live-2', gameName: 'Wingspan' },
+    ]);
+    expect(applySearchFilter(items, 'wing').map(s => s.id)).toEqual(['live-2']);
   });
 });

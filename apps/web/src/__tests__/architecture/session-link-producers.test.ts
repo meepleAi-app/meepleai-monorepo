@@ -45,7 +45,9 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'app/(authenticated)/games/[id]/sessions/page.tsx': [{ live: D4 }],
   'app/(authenticated)/players/[id]/sessions/page.tsx': [{ live: D4 }],
   'app/(authenticated)/sessions/_components/SessionsLibraryView.tsx': [
-    { live: `SessionListItem.liveSessionId, da ${D4}` },
+    {
+      live: "SessionListItem.liveSessionId, l'id della LiveGameSession di GET /live-sessions/active (#4755)",
+    },
   ],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],

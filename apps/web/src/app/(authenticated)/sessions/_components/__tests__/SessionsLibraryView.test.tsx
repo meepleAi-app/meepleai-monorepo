@@ -1,7 +1,7 @@
 /**
  * Wave D.1 (Issue #735) — SessionsLibraryView orchestrator tests.
  *
- * Mirrors Wave 4 D1 PlayersLibraryView tests: stub `useActiveSessions` +
+ * Mirrors Wave 4 D1 PlayersLibraryView tests: stub `useMyActiveLiveSessions` (#4755) +
  * `next/navigation` search params + i18n via IntlProvider seeded with the
  * actual `pages.sessions.*` keys from `it.json`.
  *
@@ -11,7 +11,9 @@
  *   - Status filter via URL param (?status=) — SSOT
  *   - View mode via URL param (?view=list|grid) — SSOT
  *   - Search filter via URL param (?search=) — SSOT
- *   - Card click calls router.push('/sessions/{id}')
+ *   - Card click calls router.push('/sessions/{id}'), the id of the live session
+ *   - #4755: the list is the user's live games (`GET /live-sessions/active`), free-name games
+ *     included; finished games are in the registry (/play-records), so «Completate» is empty
  *   - New session CTA navigates to /sessions/new
  *   - Filtered-empty CTA resets status filter to 'all' via URL update
  *   - Visual fixture short-circuit when IS_VISUAL_TEST_BUILD === true
@@ -22,7 +24,7 @@ import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 
-import type { PaginatedSessionsResponse } from '@/lib/api/schemas/games.schemas';
+import type { LiveSessionSummaryDto } from '@/lib/api/schemas/live-sessions.schemas';
 
 // ─── next/navigation mocks ────────────────────────────────────────────────
 
@@ -39,10 +41,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/sessions',
 }));
 
-// ─── useActiveSessions mock ───────────────────────────────────────────────
+// ─── useMyActiveLiveSessions mock ─────────────────────────────────────────
 
 type MockActiveSessionsReturn = {
-  data?: PaginatedSessionsResponse;
+  data?: LiveSessionSummaryDto[];
   isLoading: boolean;
   isError: boolean;
   error: Error | null;
@@ -51,8 +53,8 @@ type MockActiveSessionsReturn = {
 
 const useActiveSessionsMock = vi.fn<[], MockActiveSessionsReturn>();
 
-vi.mock('@/hooks/queries/useActiveSessions', () => ({
-  useActiveSessions: () => useActiveSessionsMock(),
+vi.mock('@/hooks/queries/useMyActiveLiveSessions', () => ({
+  useMyActiveLiveSessions: () => useActiveSessionsMock(),
 }));
 
 // ─── visual fixture mock ──────────────────────────────────────────────────
@@ -73,7 +75,7 @@ const MESSAGES: Record<string, string> = {
   'pages.sessions.metadata.title': 'Le mie partite — MeepleAI',
   'pages.sessions.hero.title': 'Le tue partite',
   'pages.sessions.hero.subtitle':
-    '{count, plural, =0 {Nessuna partita ancora} =1 {1 partita registrata} other {# partite registrate}}',
+    '{count, plural, =0 {Nessuna partita in corso} =1 {1 partita in corso} other {# partite in corso}}',
   'pages.sessions.hero.ctaNew': 'Registra partita',
   'pages.sessions.filters.status.all': 'Tutti',
   'pages.sessions.filters.status.active': 'In corso',
@@ -84,10 +86,10 @@ const MESSAGES: Record<string, string> = {
   'pages.sessions.filters.view.label': 'Vista',
   'pages.sessions.filters.view.list': 'Lista',
   'pages.sessions.filters.view.grid': 'Griglia',
-  'pages.sessions.empty.title': 'Nessuna partita ancora',
+  'pages.sessions.empty.title': 'Nessuna partita in corso',
   'pages.sessions.empty.description':
-    'Registra la tua prima partita giocata o avvia una sessione live per tracciare turni, punteggi e diari.',
-  'pages.sessions.empty.ctaStart': 'Registra prima partita',
+    'Le partite finite sono nello Storico. Per giocarne una, parti dalla pagina di un gioco.',
+  'pages.sessions.empty.ctaStart': 'Inizia una partita',
   'pages.sessions.filteredEmpty.title': 'Nessuna partita per questi filtri',
   'pages.sessions.filteredEmpty.description': 'Prova a rimuovere alcuni vincoli o cambia periodo.',
   'pages.sessions.filteredEmpty.ctaClear': 'Reset filtri',
@@ -121,64 +123,34 @@ function renderWithIntl(ui: ReactElement) {
 
 // ─── fixture helpers ──────────────────────────────────────────────────────
 
-/** 3 sessions: 1 inprogress, 1 completed, 1 abandoned */
-const SESSIONS_3: PaginatedSessionsResponse = {
-  sessions: [
-    {
-      id: 'session-001',
-      liveSessionId: 'live-001',
-      gameId: 'game-brass',
-      status: 'InProgress',
-      startedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
-      completedAt: null,
-      playerCount: 3,
-      players: [
-        { playerName: 'Marco', playerOrder: 1, color: 'blue' },
-        { playerName: 'Anna', playerOrder: 2, color: 'red' },
-        { playerName: 'Luca', playerOrder: 3, color: 'green' },
-      ],
-      winnerName: null,
-      notes: null,
-      durationMinutes: 60,
-    },
-    {
-      id: 'session-002',
-      liveSessionId: 'live-002',
-      gameId: 'game-wingspan',
-      status: 'Completed',
-      startedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      completedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000 + 90 * 60 * 1000).toISOString(),
-      playerCount: 2,
-      players: [
-        { playerName: 'Marco', playerOrder: 1, color: 'blue' },
-        { playerName: 'Sara', playerOrder: 2, color: 'yellow' },
-      ],
-      winnerName: 'Marco',
-      notes: null,
-      durationMinutes: 90,
-    },
-    {
-      id: 'session-003',
-      // #4156 (D4): a GameSession without a correlated live has no detail page.
-      liveSessionId: null,
-      gameId: 'game-azul',
-      status: 'Abandoned',
-      startedAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-      completedAt: null,
-      playerCount: 2,
-      players: [
-        { playerName: 'Marco', playerOrder: 1, color: 'blue' },
-        { playerName: 'Luca', playerOrder: 2, color: 'red' },
-      ],
-      winnerName: null,
-      notes: null,
-      durationMinutes: 25,
-    },
-  ],
-  total: 3,
-  page: 1,
-  pageSize: 50,
-};
+/** 3 live games: one in progress, one paused, one under a free name (#4755). */
+function liveGame(overrides: Partial<LiveSessionSummaryDto>): LiveSessionSummaryDto {
+  return {
+    id: 'live-000',
+    sessionCode: 'ABC123',
+    gameName: 'Gioco',
+    gameSlug: 'gioco',
+    status: 'InProgress',
+    playerCount: 2,
+    currentTurnIndex: 1,
+    createdAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    lastSavedAt: null,
+    ...overrides,
+  };
+}
+
+const SESSIONS_3: LiveSessionSummaryDto[] = [
+  liveGame({ id: 'live-001', gameName: 'Brass: Birmingham', gameSlug: 'brass', playerCount: 3 }),
+  liveGame({ id: 'live-002', gameName: 'Wingspan', gameSlug: 'wingspan', status: 'Paused' }),
+  // #4755: a game under a free name has no GameSession, and the old list never showed it.
+  liveGame({
+    id: 'live-003',
+    gameName: 'Partita al bar',
+    gameSlug: 'partita-al-bar',
+    playerCount: 4,
+  }),
+];
 
 // ─── import under test ────────────────────────────────────────────────────
 
@@ -267,7 +239,7 @@ describe('SessionsLibraryView (Wave D.1)', () => {
 
   it('renders EmptySessions kind="empty" when sessions array is empty', () => {
     useActiveSessionsMock.mockReturnValue({
-      data: { sessions: [], total: 0, page: 1, pageSize: 50 },
+      data: [],
       isLoading: false,
       isError: false,
       error: null,
@@ -280,22 +252,8 @@ describe('SessionsLibraryView (Wave D.1)', () => {
   // ─── Cell 5: filtered-empty ─────────────────────────────────────────────
 
   it('renders EmptySessions kind="filtered-empty" when status filter yields no results', () => {
-    // SESSIONS_3 has no 'Paused' sessions
-    searchParamsMap['status'] = 'active';
-    // Only InProgress maps to active — but we need to set up a scenario with no matches
-    // Actually SESSIONS_3 has 1 InProgress, so let's use 'abandoned' and clear them
-    useActiveSessionsMock.mockReturnValue({
-      data: {
-        sessions: [SESSIONS_3.sessions[1]!], // Only completed
-        total: 1,
-        page: 1,
-        pageSize: 50,
-      },
-      isLoading: false,
-      isError: false,
-      error: null,
-    });
-    searchParamsMap['status'] = 'active'; // Filter for active, but only completed exists
+    // #4755: the list holds the games being played; the finished ones are in the registry.
+    searchParamsMap['status'] = 'completed';
     const { container } = renderWithIntl(<SessionsLibraryView />);
     expect(
       container.querySelector('[data-slot="sessions-empty-filtered-empty"]')
@@ -304,29 +262,19 @@ describe('SessionsLibraryView (Wave D.1)', () => {
 
   // ─── Status filter from URL ─────────────────────────────────────────────
 
-  it('?status=active filters to show only inprogress/paused sessions', () => {
+  it('?status=active shows the games in progress and the paused ones', () => {
     searchParamsMap['status'] = 'active';
     const { container } = renderWithIntl(<SessionsLibraryView />);
-    // SESSIONS_3 has 1 InProgress → 1 card shown
-    const listCards = container.querySelectorAll('[data-slot="session-card-list"]');
-    expect(listCards).toHaveLength(1);
-    expect(listCards[0]).toHaveAttribute('data-item-id', 'session-001');
+    const ids = [...container.querySelectorAll('[data-slot="session-card-list"]')].map(card =>
+      card.getAttribute('data-item-id')
+    );
+    expect(ids).toEqual(['live-001', 'live-002', 'live-003']);
   });
 
-  it('?status=completed filters to show only completed sessions', () => {
-    searchParamsMap['status'] = 'completed';
-    const { container } = renderWithIntl(<SessionsLibraryView />);
-    const listCards = container.querySelectorAll('[data-slot="session-card-list"]');
-    expect(listCards).toHaveLength(1);
-    expect(listCards[0]).toHaveAttribute('data-item-id', 'session-002');
-  });
-
-  it('?status=abandoned filters to show only abandoned sessions', () => {
-    searchParamsMap['status'] = 'abandoned';
-    const { container } = renderWithIntl(<SessionsLibraryView />);
-    const listCards = container.querySelectorAll('[data-slot="session-card-list"]');
-    expect(listCards).toHaveLength(1);
-    expect(listCards[0]).toHaveAttribute('data-item-id', 'session-003');
+  it('#4755: lists the live games by name, a free-name game included', () => {
+    renderWithIntl(<SessionsLibraryView />);
+    expect(screen.getByText('Brass: Birmingham')).toBeInTheDocument();
+    expect(screen.getByText('Partita al bar')).toBeInTheDocument();
   });
 
   // ─── Search filter from URL ─────────────────────────────────────────────
@@ -334,11 +282,9 @@ describe('SessionsLibraryView (Wave D.1)', () => {
   it('?search= filters sessions by gameName', () => {
     searchParamsMap['search'] = 'brass';
     const { container } = renderWithIntl(<SessionsLibraryView />);
-    // game-brass gameId → fallback gameName = 'game-brass' (no gameNameMap in orchestrator)
     const listCards = container.querySelectorAll('[data-slot="session-card-list"]');
-    // Only session-001 has gameId 'game-brass' which includes 'brass'
     expect(listCards).toHaveLength(1);
-    expect(listCards[0]).toHaveAttribute('data-item-id', 'session-001');
+    expect(listCards[0]).toHaveAttribute('data-item-id', 'live-001');
   });
 
   // ─── Card click navigation ──────────────────────────────────────────────
@@ -360,17 +306,6 @@ describe('SessionsLibraryView (Wave D.1)', () => {
     expect(routerPush).toHaveBeenCalledWith('/sessions/live-001');
   });
 
-  it('#4156 (D4): a session without a live session has a disabled card and does not navigate', () => {
-    const { container } = renderWithIntl(<SessionsLibraryView />);
-    const card = container.querySelector(
-      '[data-slot="session-card-list"][data-item-id="session-003"]'
-    ) as HTMLButtonElement;
-    expect(card).toBeInTheDocument();
-    expect(card).toBeDisabled();
-    fireEvent.click(card);
-    expect(routerPush).not.toHaveBeenCalled();
-  });
-
   // ─── New session CTA ────────────────────────────────────────────────────
 
   it('hero CTA calls router.push(/sessions/new)', () => {
@@ -383,7 +318,7 @@ describe('SessionsLibraryView (Wave D.1)', () => {
 
   it('empty state CTA navigates to /sessions/new', () => {
     useActiveSessionsMock.mockReturnValue({
-      data: { sessions: [], total: 0, page: 1, pageSize: 50 },
+      data: [],
       isLoading: false,
       isError: false,
       error: null,
@@ -398,18 +333,7 @@ describe('SessionsLibraryView (Wave D.1)', () => {
   // ─── Filtered-empty CTA resets filter ──────────────────────────────────
 
   it('filtered-empty CTA resets status to all via router.replace', () => {
-    searchParamsMap['status'] = 'active';
-    useActiveSessionsMock.mockReturnValue({
-      data: {
-        sessions: [SESSIONS_3.sessions[1]!], // only completed
-        total: 1,
-        page: 1,
-        pageSize: 50,
-      },
-      isLoading: false,
-      isError: false,
-      error: null,
-    });
+    searchParamsMap['status'] = 'completed';
     const { container } = renderWithIntl(<SessionsLibraryView />);
     expect(
       container.querySelector('[data-slot="sessions-empty-filtered-empty"]')

@@ -46,7 +46,8 @@ export const SessionPlayerSchema = z.object({
 export type SessionPlayer = z.infer<typeof SessionPlayerSchema>;
 
 // #1663: outcome classification for a record. "competitive" when any player
-// carries a "wins" dimension; "none" for cooperative/narrative/unscored games.
+// carries a "wins" dimension or, without it, someone won on the totals (#4755);
+// "none" when nobody won: cooperative, solo, unscored, everyone on the same total.
 export const PlayRecordOutcomeTypeSchema = z.enum(['competitive', 'none']);
 export type PlayRecordOutcomeType = z.infer<typeof PlayRecordOutcomeTypeSchema>;
 
@@ -106,7 +107,8 @@ export const PlayRecordDtoSchema = z.object({
   location: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
-  // #1663 Phase 1: derived on-read (winner = players with "wins" dimension > 0).
+  // #1663 Phase 1: derived on-read (winner = players with "wins" dimension > 0;
+  // #4755: without "wins", the players on the highest total, when someone is below it).
   // BE always emits these (PlayRecordDtoMapper -> PlayRecordOutcomeCalculator); required (#3087).
   winnerPlayerIds: z.array(z.string().uuid()),
   outcomeType: PlayRecordOutcomeTypeSchema,

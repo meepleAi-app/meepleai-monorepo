@@ -47,7 +47,8 @@ export interface DerivePerspectiveInput {
   readonly winnerPlayerIds: ReadonlyArray<string>;
   /**
    * Outcome classification: "competitive" when at least one player carries a
-   * `wins` dimension; "none" for cooperative / narrative / unscored games.
+   * `wins` dimension or, without it, someone won on the totals (#4755); "none"
+   * when nobody won (cooperative, solo, unscored, everyone on the same total).
    * `undefined` during BE rollout — treated like "competitive" but the
    * `winnerPlayerIds.length === 0` short-circuit still routes to cooperative.
    */

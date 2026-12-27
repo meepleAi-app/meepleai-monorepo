@@ -1,7 +1,7 @@
 using Api.BoundedContexts.AgentMemory.Domain.Repositories;
 using Api.BoundedContexts.GameManagement.Application.DTOs.Leaderboard;
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
-using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Services;
@@ -76,9 +76,7 @@ internal sealed class GetGameLeaderboardQueryHandler : IQueryHandler<GetGameLead
             .ConfigureAwait(false);
 
         var entries = records
-            .SelectMany(r => r.Players
-                .Where(p => p.UserId.HasValue)
-                .Select(p => new PlayerParticipation(p.UserId!.Value, p.DisplayName, r.SessionDate, p)))
+            .SelectMany(Participations)
             .GroupBy(x => x.UserId)
             .Select(ToEntry)
             .OrderByDescending(e => e.Wins)
@@ -97,18 +95,28 @@ internal sealed class GetGameLeaderboardQueryHandler : IQueryHandler<GetGameLead
         };
     }
 
+    /// <summary>
+    /// The registered players of a record, each with whether they won it. #4755: the winners are the record's, as the
+    /// play's page shows them (<see cref="PlayRecordOutcomeCalculator.WinnerPlayerIds"/>): a guest on top won the play
+    /// and the registered players did not. The wins were the sum of a "wins" dimension nothing writes.
+    /// </summary>
+    private static IEnumerable<PlayerParticipation> Participations(PlayRecordEntity record)
+    {
+        var winners = PlayRecordOutcomeCalculator.WinnerPlayerIds(record.Players);
+        return record.Players
+            .Where(p => p.UserId.HasValue)
+            .Select(p => new PlayerParticipation(p.UserId!.Value, p.DisplayName, record.SessionDate, p, winners.Contains(p.Id)));
+    }
+
     private static GameLeaderboardEntryDto ToEntry(IGrouping<Guid, PlayerParticipation> group)
     {
-        var wins = group
-            .SelectMany(x => x.Player.Scores
-                .Where(s => string.Equals(s.Dimension, ScoringDimensions.Wins, StringComparison.OrdinalIgnoreCase))
-                .Select(s => s.Value))
-            .Sum();
+        var wins = group.Count(x => x.Won);
 
+        // #4755: the player's total, as the play's page shows it — the sum of the dimensions, not "points" alone.
         var pointValues = group
-            .SelectMany(x => x.Player.Scores
-                .Where(s => string.Equals(s.Dimension, ScoringDimensions.Points, StringComparison.OrdinalIgnoreCase))
-                .Select(s => (double)s.Value))
+            .Select(x => PlayRecordOutcomeCalculator.TotalScore(x.Player))
+            .Where(total => total.HasValue)
+            .Select(total => (double)total!.Value)
             .ToList();
 
         var mostRecent = group.OrderByDescending(x => x.SessionDate).First();
@@ -143,5 +151,5 @@ internal sealed class GetGameLeaderboardQueryHandler : IQueryHandler<GetGameLead
         return $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant();
     }
 
-    private readonly record struct PlayerParticipation(Guid UserId, string DisplayName, DateTime SessionDate, RecordPlayerEntity Player);
+    private readonly record struct PlayerParticipation(Guid UserId, string DisplayName, DateTime SessionDate, RecordPlayerEntity Player, bool Won);
 }

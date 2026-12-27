@@ -22,9 +22,16 @@ import { cn } from '@/lib/utils';
 const FILL_90 =
   '[--btn-fill:100%] hover:[--btn-fill:90%] dark:[--btn-fill:90%] dark:hover:[--btn-fill:100%]';
 
-/** Come FILL_90, ma 85% al passaggio del mouse in tema chiaro. */
-const FILL_85 =
-  '[--btn-fill:100%] hover:[--btn-fill:85%] dark:[--btn-fill:90%] dark:hover:[--btn-fill:100%]';
+/**
+ * `secondary` (#4562): in tema chiaro, al passaggio il fondo scurisce (il token col 15% di nero,
+ * mescolato in oklab: 7,31:1 col bianco) invece di scendere all'85%, che dava 3,93–4,04:1. In tema
+ * scuro lo hover resta quello di prima, il token pieno sotto il testo scuro (8,03:1): scurito
+ * scenderebbe a 5,26:1, ancora sopra soglia, quindi il ritorno al token è una scelta, non un
+ * requisito del contrasto. Dove `color-mix` manca, il CSS generato da Tailwind ripiega sul token
+ * pieno: lo hover non scurisce, e il contrasto resta quello del riposo (5,18:1).
+ */
+const SECONDARY_FILL =
+  'bg-(--btn-tone)/(--btn-fill) [--btn-tone:hsl(var(--secondary))] [--btn-fill:100%] hover:[--btn-tone:color-mix(in_oklab,hsl(var(--secondary)),black_15%)] dark:[--btn-fill:90%] dark:hover:[--btn-tone:hsl(var(--secondary))] dark:hover:[--btn-fill:100%]';
 
 /**
  * `outline` cambia anche token: `card` al 90%, `muted` al passaggio del mouse; in tema scuro
@@ -41,9 +48,12 @@ const OUTLINE_FILL =
 const GHOST_FILL =
   'bg-(--btn-tone)/(--btn-fill) [--btn-tone:transparent] [--btn-fill:100%] hover:[--btn-tone:hsl(var(--muted))] dark:hover:[--btn-fill:70%]';
 
-/** Il testo di `link`: 100%, 80% al passaggio, 90% in tema scuro, 100% al passaggio in scuro. */
+/**
+ * Il testo di `link`: 100%, 90% in tema scuro, 100% al passaggio in scuro. In tema chiaro resta
+ * pieno anche al passaggio (#4562: all'80% dava 3,88–4,19:1); lì cambia la sottolineatura.
+ */
 const LINK_INK =
-  'text-primary/(--btn-ink) [--btn-ink:100%] hover:[--btn-ink:80%] dark:[--btn-ink:90%] dark:hover:[--btn-ink:100%]';
+  'text-primary/(--btn-ink) [--btn-ink:100%] dark:[--btn-ink:90%] dark:hover:[--btn-ink:100%]';
 
 /** #5305: premuto, il pulsante della tinta scende sulla sua ombra; niente rimbalzo né sollevamento. */
 const TINT_PRESS =
@@ -60,9 +70,9 @@ const buttonVariants = cva(
         default: `bg-primary/(--btn-fill) text-primary-foreground ${FILL_90}`,
         destructive: `bg-destructive/(--btn-fill) text-destructive-foreground shadow-sm ${FILL_90}`,
         outline: `border border-border ${OUTLINE_FILL} backdrop-blur-[8px] dark:backdrop-blur-none text-foreground shadow-sm`,
-        secondary: `bg-secondary/(--btn-fill) text-secondary-foreground shadow-sm ${FILL_85}`,
+        secondary: `${SECONDARY_FILL} text-secondary-foreground shadow-sm`,
         ghost: `text-foreground ${GHOST_FILL}`,
-        link: `${LINK_INK} underline underline-offset-4`,
+        link: `${LINK_INK} underline underline-offset-4 hover:decoration-2`,
         // #5305 — i pulsanti grandi della fascia del gioco. Vanno dentro uno scope [data-tint]
         // (<GameTintScope>): colori, ombra in basso e anello del focus vengono dalla tinta.
         tint: `bg-tint-cta text-tint-cta-fg font-extrabold ${TINT_PRESS} shadow-[0_4px_0_var(--tint-cta-shadow)] hover:shadow-[0_4px_0_var(--tint-cta-shadow)] ${TINT_FOCUS}`,

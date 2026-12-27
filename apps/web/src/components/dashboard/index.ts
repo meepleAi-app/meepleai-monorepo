@@ -21,13 +21,8 @@ export { GameCollectionGrid } from './game-collection-grid';
 export { RecentSessions } from './recent-sessions';
 export { SessionRow } from './session-row';
 // Issue #5094 — Dashboard Redesign
-export { DashboardSessionHero } from './session-hero';
 export { RecentGamesSection } from './recent-games-section';
 // Issue #448 — Contextual Dashboard
-export { GameNightHero } from './game-night-hero';
-export { IncompleteSessionHero } from './incomplete-session-hero';
 export { QuickCardsCarousel } from './quick-cards-carousel';
 export { ActivityFeed } from './activity-feed';
 export type { ActivityItem } from './activity-feed';
-export { SessionModeDashboard } from './session-mode-dashboard';
-export { SessionQuickActions } from './session-quick-actions';

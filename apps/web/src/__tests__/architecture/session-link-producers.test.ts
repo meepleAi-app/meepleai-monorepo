@@ -47,7 +47,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'app/(authenticated)/sessions/_components/SessionsLibraryView.tsx': [
     { live: `SessionListItem.liveSessionId, da ${D4}` },
   ],
-  'components/dashboard/session-hero.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
   'lib/game-nights/liveGameHref.ts': [
@@ -95,9 +94,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   ],
 
   // ── codice che nessuno monta ──
-  'components/dashboard/incomplete-session-hero.tsx': [
-    { dead: 'nessuno lo monta', unusedWhen: mountOf('IncompleteSessionHero') },
-  ],
   'components/dashboard/quick-cards-carousel.tsx': [
     { dead: 'nessuno lo monta', unusedWhen: mountOf('QuickCardsCarousel') },
   ],

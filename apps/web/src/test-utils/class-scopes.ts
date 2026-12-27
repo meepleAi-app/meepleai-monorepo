@@ -49,15 +49,36 @@ export const VARIANT_MARK = '@variant=';
 /** Il segno dei mondi in cui l'attributo `disabled` di un tag è vero. */
 export const DISABLED_MARK = '@disabled';
 
+/**
+ * Le parti di una classe separate dai `:` fuori dalle parentesi quadre: in una proprietà arbitraria
+ * (`hover:[--btn-fill:90%]`) i due punti dentro le parentesi sono del valore, non di un modificatore.
+ */
+function partsOf(className: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < className.length; i++) {
+    const ch = className[i];
+    if (ch === '[') depth++;
+    else if (ch === ']') depth--;
+    else if (ch === ':' && depth === 0) {
+      parts.push(className.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(className.slice(start));
+  return parts;
+}
+
 /** L'utility di una classe, senza i modificatori davanti (`dark:hover:text-white` → `text-white`). */
 export function utilityOf(className: string): string {
-  return className.slice(className.lastIndexOf(':') + 1);
+  const parts = partsOf(className);
+  return parts[parts.length - 1]!;
 }
 
 /** I modificatori di una classe (`dark:hover:bg-x` → `['dark', 'hover']`). */
 export function modifiersOf(className: string): string[] {
-  const parts = className.split(':');
-  return parts.slice(0, -1);
+  return partsOf(className).slice(0, -1);
 }
 
 /** Il testo statico di una stringa o di un template: le parti dinamiche diventano uno spazio. */

@@ -40,19 +40,23 @@ const STRATEGY_HOVER_GLOW: Record<string, string> = {
   red: 'hover:shadow-[0_0_20px_hsla(0,72%,51%,0.3)]',
 };
 
+/** Il nome della strategia, sul fondo della card al 5% della tinta: -800 in chiaro, -300 in scuro (#4562). */
 const ICON_COLORS: Record<string, string> = {
-  blue: 'text-blue-500',
-  purple: 'text-purple-500',
-  green: 'text-green-500',
-  orange: 'text-orange-500',
-  cyan: 'text-cyan-500',
-  red: 'text-red-500',
+  blue: 'text-blue-800 dark:text-blue-300',
+  purple: 'text-purple-800 dark:text-purple-300',
+  green: 'text-green-800 dark:text-green-300',
+  orange: 'text-orange-800 dark:text-orange-300',
+  cyan: 'text-cyan-800 dark:text-cyan-300',
+  red: 'text-red-800 dark:text-red-300',
 };
 
 /**
  * Badge variants for metric tiers.
  */
-const METRIC_TIER_VARIANTS: Record<MetricTier, { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }> = {
+const METRIC_TIER_VARIANTS: Record<
+  MetricTier,
+  { label: string; variant: 'default' | 'secondary' | 'outline' | 'destructive' }
+> = {
   low: { label: 'Low', variant: 'secondary' },
   medium: { label: 'Med', variant: 'default' },
   high: { label: 'High', variant: 'outline' },
@@ -180,13 +184,14 @@ export const RetrievalStrategyCard = forwardRef<HTMLDivElement, RetrievalStrateg
                 <Badge
                   variant="default"
                   className={cn(
+                    // #4562: bianco su -700 in tutti e due i temi; il testo della variante è scuro in tema scuro.
                     'text-[10px] px-2 py-0.5',
-                    strategy.color === 'green' && 'bg-green-500',
-                    strategy.color === 'blue' && 'bg-blue-500',
-                    strategy.color === 'purple' && 'bg-purple-500',
-                    strategy.color === 'orange' && 'bg-orange-500',
-                    strategy.color === 'cyan' && 'bg-cyan-500',
-                    strategy.color === 'red' && 'bg-red-500'
+                    strategy.color === 'green' && 'bg-green-700 text-white',
+                    strategy.color === 'blue' && 'bg-blue-700 text-white',
+                    strategy.color === 'purple' && 'bg-purple-700 text-white',
+                    strategy.color === 'orange' && 'bg-orange-700 text-white',
+                    strategy.color === 'cyan' && 'bg-cyan-700 text-white',
+                    strategy.color === 'red' && 'bg-red-700 text-white'
                   )}
                 >
                   Selected

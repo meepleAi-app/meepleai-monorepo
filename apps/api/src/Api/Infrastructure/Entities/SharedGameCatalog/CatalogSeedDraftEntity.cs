@@ -32,7 +32,8 @@ public class CatalogSeedDraftEntity
 
     public Guid? ResultingSharedGameId { get; set; }
 
-    public Guid CreatedByUserId { get; set; }
+    // #5515: NULL quando l'admin che ha accodato la bozza ha cancellato l'account.
+    public Guid? CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? FetchedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }

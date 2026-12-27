@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -58,8 +59,7 @@ internal sealed class GameStateTemplateEntityConfiguration : IEntityTypeConfigur
             .IsRequired();
 
         builder.Property(t => t.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         // Indexes for query performance
         builder.HasIndex(t => t.SharedGameId)
@@ -77,5 +77,11 @@ internal sealed class GameStateTemplateEntityConfiguration : IEntityTypeConfigur
             .WithMany()
             .HasForeignKey(t => t.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — il template resta al gioco, senza l'admin o l'editor che l'ha creato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(t => t.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

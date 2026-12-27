@@ -54,8 +54,7 @@ internal sealed class CatalogSeedDraftEntityConfiguration : IEntityTypeConfigura
             .HasColumnName("resulting_shared_game_id");
 
         builder.Property(e => e.CreatedByUserId)
-            .HasColumnName("created_by_user_id")
-            .IsRequired();
+            .HasColumnName("created_by_user_id");
 
         builder.Property(e => e.CreatedAt)
             .HasColumnName("created_at")
@@ -106,6 +105,12 @@ internal sealed class CatalogSeedDraftEntityConfiguration : IEntityTypeConfigura
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.ApprovedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la bozza resta, senza l'admin che l'ha accodata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedByUserId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

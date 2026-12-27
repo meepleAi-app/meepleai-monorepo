@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -56,8 +57,7 @@ public sealed class PlaygroundTestScenarioConfiguration : IEntityTypeConfigurati
             .HasColumnName("agent_definition_id");
 
         builder.Property(p => p.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         builder.Property(p => p.CreatedAt)
             .HasColumnName("created_at")
@@ -76,5 +76,11 @@ public sealed class PlaygroundTestScenarioConfiguration : IEntityTypeConfigurati
         builder.HasIndex(p => p.AgentDefinitionId);
         builder.HasIndex(p => p.CreatedBy);
         builder.HasIndex(p => p.CreatedAt);
+
+        // #5515: SET NULL — lo scenario è configurazione admin condivisa, e resta senza chi l'ha creato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(p => p.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

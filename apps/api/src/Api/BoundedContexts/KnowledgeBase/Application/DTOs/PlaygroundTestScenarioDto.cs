@@ -11,7 +11,7 @@ public sealed record PlaygroundTestScenarioDto
     public string Description { get; init; } = string.Empty;
     public string Category { get; init; } = string.Empty;
     public IReadOnlyList<ScenarioMessageDto> Messages { get; init; } = Array.Empty<ScenarioMessageDto>();
-    public Guid CreatedBy { get; init; }
+    public Guid? CreatedBy { get; init; } // #5515: null when the author's account was deleted
     public DateTime CreatedAt { get; init; }
     public DateTime? UpdatedAt { get; init; }
     public bool IsActive { get; init; }

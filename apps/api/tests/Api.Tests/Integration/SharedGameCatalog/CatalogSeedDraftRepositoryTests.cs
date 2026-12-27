@@ -1,4 +1,6 @@
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Repositories;
+using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -45,7 +47,7 @@ public sealed class CatalogSeedDraftRepositoryTests : IAsyncLifetime
         {
             BggId = 13,
             Status = "Pending",
-            CreatedByUserId = Guid.NewGuid(),
+            CreatedByUserId = await SeedAdminAsync(ctx),
         };
         await repo.AddAsync(entity, default);
         await ctx.SaveChangesAsync();
@@ -60,7 +62,7 @@ public sealed class CatalogSeedDraftRepositoryTests : IAsyncLifetime
     {
         await using var ctx = _fx.CreateDbContext(_connStr);
         var repo = new CatalogSeedDraftRepository(ctx);
-        var userId = Guid.NewGuid();
+        var userId = await SeedAdminAsync(ctx);
 
         for (var i = 0; i < 7; i++)
         {
@@ -90,11 +92,30 @@ public sealed class CatalogSeedDraftRepositoryTests : IAsyncLifetime
         {
             BggId = 99,
             Status = "Pending",
-            CreatedByUserId = Guid.NewGuid(),
+            CreatedByUserId = await SeedAdminAsync(ctx),
         }, default);
         await ctx.SaveChangesAsync();
 
         (await repo.ExistsAsync(99, default)).Should().BeTrue();
         (await repo.ExistsAsync(100, default)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #5515: created_by_user_id has a key to users, so the admin who enqueues the draft is a real row.
+    /// </summary>
+    private static async Task<Guid> SeedAdminAsync(MeepleAiDbContext ctx)
+    {
+        var id = Guid.NewGuid();
+        ctx.Users.Add(new UserEntity
+        {
+            Id = id,
+            Email = $"seeder-{id:N}@meepleai.test",
+            DisplayName = "Seeder",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await ctx.SaveChangesAsync();
+        return id;
     }
 }

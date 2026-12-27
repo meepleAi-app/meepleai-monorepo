@@ -14,5 +14,5 @@ public record SharedGameDocumentDto(
     bool IsActive,
     IReadOnlyList<string> Tags,
     DateTime CreatedAt,
-    Guid CreatedBy
+    Guid? CreatedBy // #5515: null when the author's account was deleted
 );

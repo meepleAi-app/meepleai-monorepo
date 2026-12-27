@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -123,8 +124,7 @@ internal sealed class RulebookAnalysisEntityConfiguration : IEntityTypeConfigura
             .IsRequired();
 
         builder.Property(a => a.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         // Indexes for query performance
         builder.HasIndex(a => a.SharedGameId)
@@ -145,5 +145,11 @@ internal sealed class RulebookAnalysisEntityConfiguration : IEntityTypeConfigura
             .WithMany()
             .HasForeignKey(a => a.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — l'analisi resta al catalogo, senza l'admin o l'editor che l'ha avviata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(a => a.CreatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

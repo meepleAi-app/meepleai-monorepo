@@ -83,7 +83,7 @@ export type SharedGameDocumentDetail = {
   isActive: boolean;
   tags: string[];
   createdAt: string;
-  createdBy: string;
+  createdBy: string | null; // #5515: null when the author's account was deleted
   approvalStatus: string;
   fileName: string | null;
   processingState: string | null;

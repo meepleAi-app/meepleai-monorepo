@@ -47,7 +47,7 @@ public sealed class RulebookAnalysis : Entity<Guid>
     private bool _isActive;
     private GenerationSource _source;
     private readonly DateTime _analyzedAt;
-    private Guid _createdBy;
+    private Guid? _createdBy;
 
     /// <summary>
     /// Gets the unique identifier of this analysis.
@@ -156,9 +156,10 @@ public sealed class RulebookAnalysis : Entity<Guid>
     public DateTime AnalyzedAt => _analyzedAt;
 
     /// <summary>
-    /// Gets the ID of the user who triggered this analysis.
+    /// Gets the ID of the user who triggered this analysis. NULL when that account was deleted (#5515): only the
+    /// reconstitution from the row brings it, and a new analysis still requires its author.
     /// </summary>
-    public Guid CreatedBy => _createdBy;
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>
     /// Parameterless constructor for EF Core.
@@ -186,7 +187,7 @@ public sealed class RulebookAnalysis : Entity<Guid>
         bool isActive,
         GenerationSource source,
         DateTime analyzedAt,
-        Guid createdBy,
+        Guid? createdBy,
         List<KeyConcept>? keyConcepts = null,
         List<GeneratedFaq>? generatedFaqs = null,
         string? gameStateSchemaJson = null,

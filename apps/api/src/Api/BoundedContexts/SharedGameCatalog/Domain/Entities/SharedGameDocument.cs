@@ -23,7 +23,7 @@ public sealed partial class SharedGameDocument : Entity<Guid>
     private bool _isActive;
     private readonly List<string> _tags = new();
     private readonly DateTime _createdAt;
-    private Guid _createdBy;
+    private Guid? _createdBy;
 
     // Approval workflow fields
     private DocumentApprovalStatus _approvalStatus;
@@ -72,9 +72,10 @@ public sealed partial class SharedGameDocument : Entity<Guid>
     public DateTime CreatedAt => _createdAt;
 
     /// <summary>
-    /// Gets the ID of the user who created this document association.
+    /// Gets the ID of the user who created this document association. NULL when that account was deleted (#5515):
+    /// only the reconstitution from the row brings it, and a new association still requires its author.
     /// </summary>
-    public Guid CreatedBy => _createdBy;
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>
     /// Gets the approval status of this document for RAG processing.
@@ -115,7 +116,7 @@ public sealed partial class SharedGameDocument : Entity<Guid>
         bool isActive,
         IEnumerable<string>? tags,
         DateTime createdAt,
-        Guid createdBy,
+        Guid? createdBy,
         DocumentApprovalStatus approvalStatus = DocumentApprovalStatus.Pending,
         Guid? approvedBy = null,
         DateTime? approvedAt = null,

@@ -52,9 +52,9 @@ public class GameStateTemplateEntity
     public DateTime GeneratedAt { get; set; }
 
     /// <summary>
-    /// User who created this template.
+    /// User who created this template. NULL when that account was deleted (#5515): the template stays.
     /// </summary>
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
 
     // Navigation properties
     public SharedGameEntity SharedGame { get; set; } = default!;

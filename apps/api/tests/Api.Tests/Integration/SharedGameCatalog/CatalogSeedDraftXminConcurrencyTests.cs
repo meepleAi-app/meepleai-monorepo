@@ -1,4 +1,5 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -63,12 +64,23 @@ public sealed class CatalogSeedDraftXminConcurrencyTests : IAsyncLifetime
     private async Task<Guid> SeedDraftAsync()
     {
         var id = Guid.NewGuid();
+        // #5515: created_by_user_id has a key to users, so the admin who enqueues the draft is a real row.
+        var adminId = Guid.NewGuid();
+        _dbContext.Users.Add(new UserEntity
+        {
+            Id = adminId,
+            Email = $"seeder-{adminId:N}@meepleai.test",
+            DisplayName = "Seeder",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.CatalogSeedDrafts.Add(new CatalogSeedDraftEntity
         {
             Id = id,
             BggId = 13,
             Status = "Pending",
-            CreatedByUserId = Guid.NewGuid(),
+            CreatedByUserId = adminId,
             CreatedAt = DateTime.UtcNow,
         });
         await _dbContext.SaveChangesAsync();

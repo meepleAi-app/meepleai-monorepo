@@ -22,7 +22,7 @@ export interface CatalogSeedDraftDto {
   status: CatalogSeedStatus;
   errorMessage: string | null;
   resultingSharedGameId: string | null;
-  createdByUserId: string;
+  createdByUserId: string | null; // #5515: null when the admin's account was deleted
   createdAt: string;
   fetchedAt: string | null;
   approvedAt: string | null;

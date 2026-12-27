@@ -23,7 +23,7 @@ public record RulebookAnalysisDto(
     bool IsActive,
     GenerationSource Source,
     DateTime AnalyzedAt,
-    Guid CreatedBy,
+    Guid? CreatedBy, // #5515: null when the author's account was deleted
     List<KeyConceptDto> KeyConcepts = default!,
     List<GeneratedFaqDto> GeneratedFaqs = default!,
     string? GameStateSchemaJson = null,

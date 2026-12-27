@@ -36,7 +36,7 @@ export const PlaygroundTestScenarioSchema = z.object({
   tags: z
     .array(z.string().nullable())
     .transform(tags => tags.filter((tag): tag is string => tag !== null)),
-  createdBy: z.string(),
+  createdBy: z.string().nullable(), // #5515: null when the author's account was deleted
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),
   isActive: z.boolean(),

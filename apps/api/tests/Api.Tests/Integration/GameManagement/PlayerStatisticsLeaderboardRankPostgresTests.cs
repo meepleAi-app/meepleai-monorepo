@@ -1,9 +1,11 @@
 using Api.BoundedContexts.GameManagement.Application.Queries.PlayRecords;
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Api.Tests.Integration.GameManagement;
@@ -30,12 +32,13 @@ public sealed class PlayerStatisticsLeaderboardRankPostgresTests(PlayRecordMigra
     [Fact]
     public async Task LeaderboardRank_CountsInPostgresThePlaysEachUserWon()
     {
-        // Arrange — the caller won one play; three users won two each, in the three ways a play is won; three users
+        // Arrange — the caller won one play; four users won two each, in the four ways a play is won; three users
         // won none, in the three ways a play has no winner of theirs.
         var caller = await database.SeedUserAsync();
         var onTotals = await database.SeedUserAsync();
         var flagged = await database.SeedUserAsync();
         var sharingFirst = await database.SeedUserAsync();
+        var overAnEmptySeat = await database.SeedUserAsync();
         var lost = await database.SeedUserAsync();
         var allEven = await database.SeedUserAsync();
         var alone = await database.SeedUserAsync();
@@ -48,12 +51,14 @@ public sealed class PlayerStatisticsLeaderboardRankPostgresTests(PlayRecordMigra
                 context.PlayRecords.Add(Play(onTotals, Seat(onTotals, ("points", 40), ("bonus", 5)), Guest(("points", 44))));
                 context.PlayRecords.Add(Play(flagged, Seat(flagged, ("Wins", 1), ("points", 1)), Guest(("Wins", 0), ("points", 90))));
                 context.PlayRecords.Add(Play(sharingFirst, Seat(sharingFirst, ("points", 50)), Guest(("points", 50)), Guest(("points", 10))));
+                // A seat without scores counts zero: a win only if Postgres sums no row as 0, not as NULL.
+                context.PlayRecords.Add(Play(overAnEmptySeat, Seat(overAnEmptySeat, ("points", 5)), Guest()));
             }
 
             for (var i = 0; i < 3; i++)
             {
                 context.PlayRecords.Add(Play(lost, Seat(lost, ("points", 10)), Guest(("points", 40))));
-                context.PlayRecords.Add(Play(allEven, Seat(allEven, ("points", 12)), Guest(("points", 12)), Guest()));
+                context.PlayRecords.Add(Play(allEven, Seat(allEven, ("points", 12)), Guest(("points", 12))));
                 context.PlayRecords.Add(Play(alone, Seat(alone, ("points", 80))));
             }
 
@@ -65,9 +70,24 @@ public sealed class PlayerStatisticsLeaderboardRankPostgresTests(PlayRecordMigra
         var handler = new GetPlayerStatisticsQueryHandler(read, new KeyRecordingHybridCache());
         var result = await handler.Handle(new GetPlayerStatisticsQuery(caller), Ct);
 
-        // Assert — the three users with two wins are ahead; the three with none are not
+        // Assert — the plays each user won, as Postgres counts them: the rank alone could hide two errors that cancel out
+        var wonInSql = await read.PlayRecords
+            .Where(PlayRecordOutcomeCalculator.WonByItsCreator)
+            .GroupBy(r => r.CreatedByUserId!.Value)
+            .Select(g => new { UserId = g.Key, Plays = g.Count() })
+            .ToDictionaryAsync(x => x.UserId, x => x.Plays, Ct);
+        wonInSql.Should().BeEquivalentTo(new Dictionary<Guid, int>
+        {
+            [caller] = 1,
+            [onTotals] = 2,
+            [flagged] = 2,
+            [sharingFirst] = 2,
+            [overAnEmptySeat] = 2,
+        });
+
+        // The four users with two wins are ahead; the three with none are not
         result.TotalWins.Should().Be(1);
-        result.LeaderboardRank.Should().Be(4);
+        result.LeaderboardRank.Should().Be(5);
     }
 
     private PlayRecordEntity Play(Guid creator, params RecordPlayerEntity[] players)

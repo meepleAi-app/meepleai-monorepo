@@ -6,7 +6,13 @@
  * and recalculates each player's `totalScore`, which is the only total this module trusts.
  */
 
-import type { LiveSessionDto, LiveSessionPlayerDto } from '@/lib/api/schemas/live-sessions.schemas';
+import type {
+  LiveSessionDto,
+  LiveSessionPlayerDto,
+  LiveSessionRoundScoreDto,
+} from '@/lib/api/schemas/live-sessions.schemas';
+
+import type { LiveLogEntry } from './compose-session-live-state';
 
 /** Who scores: the active players the turn rotates among. Spectators score nothing. */
 export function scoringPlayers(session: LiveSessionDto): LiveSessionPlayerDto[] {
@@ -65,4 +71,49 @@ export function finalScores(session: LiveSessionDto): FinalScore[] {
     score: player.totalScore,
     isWinner: leaders.length === 1 && leaders[0] === player,
   }));
+}
+
+/**
+ * The cells of the score sheet as entries of «Eventi» (#4755): one per cell, named after the player it scores, at
+ * the time the cell was last written. A confirmed score reached no log before: the log is the diary, the chat and
+ * the tools, and nothing writes a score there. The cells are the session's, so the entries survive a reload and
+ * reach every device. A corrected cell shows its new value at the time of the correction, not the values it had.
+ *
+ * The scores go in among the other entries by time, and those keep the order they came in.
+ */
+export function withRoundScoreEntries(
+  actionLog: ReadonlyArray<LiveLogEntry>,
+  session: Pick<LiveSessionDto, 'players' | 'roundScores'>,
+  describe: (score: LiveSessionRoundScoreDto) => string
+): LiveLogEntry[] {
+  if (session.roundScores.length === 0) return [...actionLog];
+
+  const names = new Map(session.players.map(player => [player.id, player.displayName]));
+  const scores = session.roundScores
+    .map((score): LiveLogEntry => ({
+      id: `score:${score.playerId}:${score.round}:${score.dimension.toLowerCase()}`,
+      type: 'score',
+      authorName: names.get(score.playerId) ?? '',
+      content: describe(score),
+      timestamp: score.recordedAt,
+    }))
+    .sort((a, b) => instant(a.timestamp) - instant(b.timestamp));
+
+  const merged: LiveLogEntry[] = [];
+  let next = 0;
+  for (const entry of actionLog) {
+    while (next < scores.length && instant(scores[next].timestamp) < instant(entry.timestamp)) {
+      merged.push(scores[next]);
+      next += 1;
+    }
+    merged.push(entry);
+  }
+
+  return merged.concat(scores.slice(next));
+}
+
+/** Milliseconds of an ISO instant; an unreadable one counts as the earliest. */
+function instant(timestamp: string): number {
+  const ms = Date.parse(timestamp);
+  return Number.isNaN(ms) ? 0 : ms;
 }

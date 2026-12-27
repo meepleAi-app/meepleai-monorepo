@@ -5,7 +5,9 @@
  *
  * Manages a SignalR connection to GameStateHub for real-time session events.
  * Populates the live-session-store on incoming events.
- * Exposes methods to send score proposals and session signals.
+ *
+ * #4755: every name heard here is one the backend sends, and every name the backend sends to the page is heard here
+ * or declared with its reason: `GameStateHubClientContractTests` (backend, Architecture) reads both sides.
  *
  * Hub: /hubs/gamestate (senza trattino — e' il path che il backend mappa, vedi sotto)
  * Requires: @microsoft/signalr
@@ -18,11 +20,7 @@ import { HubConnectionBuilder, HubConnection, LogLevel } from '@microsoft/signal
 import type { ScoreDataByType, ScoreType } from '@/components/sessions/score-strategies/types';
 import { getHubBase } from '@/lib/api/core/httpClient';
 import { logger } from '@/lib/logger';
-import {
-  useLiveSessionStore,
-  type RuleDispute,
-  type ScoreProposal,
-} from '@/lib/stores/live-session-store';
+import { useLiveSessionStore, type RuleDispute } from '@/lib/stores/live-session-store';
 
 // -------- Hub event payload shapes --------
 
@@ -33,13 +31,6 @@ interface DisputeResolvedPayload {
   ruleReferences: string[];
   raisedByPlayerName: string;
   timestamp: string;
-}
-
-interface ProposeScorePayload {
-  id: string;
-  playerName: string;
-  delta: number;
-  timestamp: number;
 }
 
 interface ScoringConfiguredPayload {
@@ -121,23 +112,12 @@ export function useSignalRSession(sessionId: string | null): UseSignalRSessionRe
       store.getState().setSession({ status: 'Paused' });
     });
 
-    conn.on('SessionResumed', () => {
-      store.getState().setSession({ status: 'InProgress' });
-    });
-
-    conn.on('SessionCompleted', () => {
-      store.getState().setSession({ status: 'Completed' });
-    });
-
-    conn.on('ProposeScore', (data: ProposeScorePayload) => {
-      const proposal: ScoreProposal = {
-        id: data.id,
-        playerName: data.playerName,
-        delta: data.delta,
-        timestamp: data.timestamp,
-      };
-      store.getState().addProposal(proposal);
-    });
+    // #4755: heard on purpose, to do nothing. The server sends it at every confirmed score, and without a listener the
+    // client wrote «No client method with the name 'scoreconfirmed' found» in the console each time. The page has nothing
+    // to change: the cell arrives with the SSE `session:score`, on which SessionLiveView rereads the session. The one
+    // who would need it is the guest who proposed the score, and the guest page does not connect to the hub (#5655).
+    // Here were also `ProposeScore`, `SessionResumed` and `SessionCompleted`, which the server never sends.
+    conn.on('ScoreConfirmed', () => {});
 
     // #2389 Block A — polymorphic scoring config broadcast.
     // BE serializes the raw column (string); we parse defensively so a malformed

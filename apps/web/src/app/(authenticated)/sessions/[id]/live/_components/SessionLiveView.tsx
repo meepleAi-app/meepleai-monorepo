@@ -136,7 +136,7 @@ import { mapTurnDataToTurnState } from '@/lib/session-live/map-turn-data-to-turn
 import { mergeHydratedDiary } from '@/lib/session-live/merge-hydrated-diary';
 import { nightSittingLeftOpen } from '@/lib/session-live/night-sitting-left-open';
 import { hasRequiredRole, type ParticipantRole } from '@/lib/session-live/participant-role';
-import { finalScores } from '@/lib/session-live/round-scores';
+import { finalScores, withRoundScoreEntries } from '@/lib/session-live/round-scores';
 import { isSessionCreator } from '@/lib/session-live/session-creator';
 import {
   deriveSessionLiveUiState,
@@ -518,9 +518,20 @@ export function SessionLiveView(): ReactElement {
       totalTurns: liveState.totalTurns,
       activePlayerId: liveState.activePlayerId,
       players: liveState.players,
-      actionLog: liveState.actionLog,
+      // #4755: a confirmed score reached no entry of «Eventi»; the cells of the sheet are the session's.
+      // `intl`, not `t`: `t` is a new function at every render, and it would rebuild the session at every render too.
+      actionLog: withRoundScoreEntries(liveState.actionLog, dto, score =>
+        intl.formatMessage(
+          { id: 'pages.sessionLive.actionLog.scoreEntry' },
+          {
+            dimension: score.dimension,
+            round: score.round,
+            value: score.unit ? `${score.value} ${score.unit}` : score.value,
+          }
+        )
+      ),
     };
-  }, [fixture, sessionQuery.data, liveStream.events, diaryQuery.data, currentUser?.id]);
+  }, [fixture, sessionQuery.data, liveStream.events, diaryQuery.data, currentUser?.id, intl]);
 
   // #4238 A4: the assistant answers the owner of the session (`CreatedByUserId`), as the server
   // checks. Not `viewerRole`: that comes from the player linked to the user, and an owner who is

@@ -147,6 +147,10 @@ jobs:
               # LlmModelRouting. Senza questa riga una PR solo frontend che lo cambia non lo
               # farebbe girare, e la deriva che il test esiste per fermare passerebbe.
               - 'apps/web/src/lib/llm-model-routing.ts'
+              # #4755: GameStateHubClientContractTests (backend unit) confronta i messaggi che il server
+              # manda a GameStateHub con quelli che questo file ascolta. Senza questa riga una PR solo
+              # frontend che toglie o rinomina un ascoltatore non lo farebbe girare.
+              - 'apps/web/src/lib/domain-hooks/useSignalrSession.ts'
               # #4256: DefaultPrompts_AreTheMeasuredOnes confronta il prompt del codice con il file
               # misurato, e due test validano scenarios.json. Senza queste righe una PR che cambia solo
               # quei file non li farebbe girare: si potrebbe misurare un prompt e spedirne un altro.

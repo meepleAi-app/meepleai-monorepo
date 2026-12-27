@@ -419,6 +419,7 @@ const MESSAGES: Record<string, string> = {
   'pages.sessionLive.actionLog.title': 'Eventi',
   'pages.sessionLive.actionLog.emptyLabel': 'Nessun evento ancora.',
   'pages.sessionLive.actionLog.typeScore': 'Punteggio',
+  'pages.sessionLive.actionLog.scoreEntry': '{dimension}, round {round}: {value}',
   'pages.sessionLive.actionLog.typeTool': 'Tool',
   'pages.sessionLive.actionLog.typeAgent': 'Agent',
   'pages.sessionLive.actionLog.typeChat': 'Chat',
@@ -1412,6 +1413,17 @@ describe('SessionLiveView — #4156 fetta 2: the Score tab scores on RoundScores
     );
     expect(editor?.textContent).toContain('Marco');
     expect(editor?.textContent).toContain('Anna');
+  });
+
+  it('«Eventi» lists the cell written, named after the player it scores (#4755)', () => {
+    const { container } = renderWithIntl(<SessionLiveView />);
+    const scores = container.querySelectorAll(
+      '[data-slot="action-log-timeline"] [data-entry-type="score"]'
+    );
+    expect(scores.length).toBeGreaterThan(0);
+    expect(scores[0]).toHaveTextContent('Punteggio');
+    expect(scores[0]).toHaveTextContent('punti, round 2: 10');
+    expect(scores[0]).toHaveTextContent('Marco');
   });
 
   it('a player reads the scores and has nothing to edit', () => {

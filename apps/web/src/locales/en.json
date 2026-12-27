@@ -3817,6 +3817,7 @@
         "title": "Events",
         "emptyLabel": "No events yet.",
         "typeScore": "Score",
+        "scoreEntry": "{dimension}, round {round}: {value}",
         "typeTool": "Tool",
         "typeAgent": "Agent",
         "typeChat": "Chat",

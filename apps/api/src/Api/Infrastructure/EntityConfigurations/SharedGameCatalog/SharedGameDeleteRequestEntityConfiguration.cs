@@ -14,7 +14,7 @@ internal class SharedGameDeleteRequestEntityConfiguration : IEntityTypeConfigura
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
         builder.Property(e => e.SharedGameId).HasColumnName("shared_game_id").IsRequired();
-        builder.Property(e => e.RequestedBy).HasColumnName("requested_by").IsRequired();
+        builder.Property(e => e.RequestedBy).HasColumnName("requested_by");
         builder.Property(e => e.Reason).HasColumnName("reason").IsRequired().HasColumnType("text");
         builder.Property(e => e.Status).HasColumnName("status").IsRequired().HasDefaultValue(0);
         builder.Property(e => e.ReviewedBy).HasColumnName("reviewed_by");
@@ -36,6 +36,12 @@ internal class SharedGameDeleteRequestEntityConfiguration : IEntityTypeConfigura
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.ReviewedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la richiesta resta, senza l'editor che l'ha fatta: un admin la decide ancora.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.RequestedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

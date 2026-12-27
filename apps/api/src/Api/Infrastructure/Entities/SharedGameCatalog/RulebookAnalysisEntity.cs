@@ -113,9 +113,9 @@ public class RulebookAnalysisEntity
     public DateTime AnalyzedAt { get; set; }
 
     /// <summary>
-    /// User who triggered this analysis.
+    /// User who triggered this analysis. NULL when that account was deleted (#5515): the analysis stays.
     /// </summary>
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
 
     // Navigation properties
     public SharedGameEntity SharedGame { get; set; } = default!;

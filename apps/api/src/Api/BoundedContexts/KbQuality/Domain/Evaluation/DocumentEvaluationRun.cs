@@ -15,7 +15,11 @@ public sealed class DocumentEvaluationRun
     public long GoldsetGenerationSeed { get; private set; }
     public EvaluationMetrics? Metrics { get; private set; }
     public decimal? CostUsd { get; private set; }
-    public Guid TriggeredByAdminId { get; private set; }
+    /// <summary>
+    /// L'admin che ha avviato la valutazione. NULL quando ha cancellato l'account (#5515): la valutazione resta.
+    /// Una valutazione nuova lo vuole ancora, e <see cref="Create"/> rifiuta l'id vuoto.
+    /// </summary>
+    public Guid? TriggeredByAdminId { get; private set; }
     public string? ErrorMessage { get; private set; }
 
     // EF Core ctor

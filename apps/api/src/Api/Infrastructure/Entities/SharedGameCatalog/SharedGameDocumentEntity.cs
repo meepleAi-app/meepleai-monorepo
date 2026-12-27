@@ -49,9 +49,9 @@ public class SharedGameDocumentEntity
     public DateTime CreatedAt { get; set; }
 
     /// <summary>
-    /// User who created this association.
+    /// User who created this association. NULL when that account was deleted (#5515): the association stays.
     /// </summary>
-    public Guid CreatedBy { get; set; }
+    public Guid? CreatedBy { get; set; }
 
     /// <summary>
     /// Approval status (0=Pending, 1=Approved, 2=Rejected).

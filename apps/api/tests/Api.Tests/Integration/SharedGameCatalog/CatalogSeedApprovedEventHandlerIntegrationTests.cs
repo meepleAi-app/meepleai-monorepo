@@ -63,7 +63,8 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
     {
         await using var ctx = _fx.CreateDbContext(_connStr);
         var placeholder = Guid.NewGuid();
-        // #5515: approved_by_user_id has a key to users, so the approving admin is a real row.
+        // #5515: approved_by_user_id and created_by_user_id have a key to users, so the admin who enqueued and
+        // approved the draft is a real row.
         var approverId = Guid.NewGuid();
         ctx.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
@@ -83,7 +84,7 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
             ResultingSharedGameId = placeholder, // M4.4 placeholder
             ApprovedAt = DateTime.UtcNow,
             ApprovedByUserId = approverId,
-            CreatedByUserId = Guid.NewGuid(),
+            CreatedByUserId = approverId,
             CreatedAt = DateTime.UtcNow,
         };
         ctx.Set<CatalogSeedDraftEntity>().Add(draft);

@@ -4,13 +4,20 @@ import { RecalcJobStatusDtoSchema } from '../admin-mechanic-extractor-validation
 import { RuleSpecCommentSchema } from '../chat.schemas';
 import { ConfigurationHistoryDtoSchema } from '../config.schemas';
 import { GameNightPhotoDtoSchema } from '../game-nights.schemas';
+import { EvaluationDetailDtoSchema } from '../kb-quality.schemas';
 import { LiveSessionDiaryEntryDtoSchema, LiveSessionDtoSchema } from '../live-sessions.schemas';
 import {
   PlayRecordDtoSchema,
   PlayRecordPhotoSchema,
   PlayRecordVersionSchema,
 } from '../play-records.schemas';
+import { PlaygroundTestScenarioSchema } from '../playground-scenarios.schemas';
 import { SessionDtoSchema } from '../session-tracking.schemas';
+import {
+  DeleteRequestSchema,
+  RulebookAnalysisDtoSchema,
+  SharedGameDocumentSchema,
+} from '../shared-games.schemas';
 
 /**
  * #5369 — deleting an account no longer stops on the foreign keys to `users`: the games, comments
@@ -32,6 +39,11 @@ describe.each([
   ['PlayRecordVersion.createdByUserId', PlayRecordVersionSchema.shape.createdByUserId],
   // #5515 2/3: the live session's diary entries stay with the other players.
   ['LiveSessionDiaryEntryDto.authorId', LiveSessionDiaryEntryDtoSchema.shape.authorId],
+  // #5515 2/3: the admin traces stay, without the admin or editor who left them.
+  ['EvaluationDetailDto.triggeredByAdminId', EvaluationDetailDtoSchema.shape.triggeredByAdminId],
+  ['SharedGameDocument.createdBy', SharedGameDocumentSchema.shape.createdBy],
+  ['DeleteRequest.requestedBy', DeleteRequestSchema.shape.requestedBy],
+  ['RulebookAnalysisDto.createdBy', RulebookAnalysisDtoSchema.shape.createdBy],
 ])('%s (#5369)', (_name, field) => {
   it('accepts null: the author deleted the account', () => {
     expect(field.safeParse(null).success).toBe(true);
@@ -80,5 +92,25 @@ describe('RuleSpecComment.userId (#5369)', () => {
     expect(RuleSpecCommentSchema.safeParse({ ...comment, userId: 'not-a-uuid' }).success).toBe(
       false
     );
+  });
+});
+
+/**
+ * #5515 2/3: the playground scenario's author was never checked as a UUID (`z.string()`), and this
+ * change does not tighten it: it only lets the scenario of a deleted admin through.
+ */
+describe('PlaygroundTestScenario.createdBy (#5515)', () => {
+  const field = PlaygroundTestScenarioSchema.shape.createdBy;
+
+  it('accepts null: the admin who created the scenario deleted the account', () => {
+    expect(field.safeParse(null).success).toBe(true);
+  });
+
+  it('accepts the id of an admin who still has an account', () => {
+    expect(field.safeParse(AUTHOR_ID).success).toBe(true);
+  });
+
+  it.each([undefined, 42])('refuses %s', value => {
+    expect(field.safeParse(value).success).toBe(false);
   });
 });

@@ -35,6 +35,9 @@ internal sealed class GetPendingDeleteRequestsQueryHandler : IRequestHandler<Get
             query.PageNumber,
             query.PageSize);
 
+        // #5515: si ordina sulla riga e si proietta dopo. Ordinare per d.CreatedAt dopo il costruttore del DTO
+        // posizionale non si traduce in SQL: EF non sa a quale argomento corrisponde la proprietà, e la lista
+        // rispondeva 500 con qualunque richiesta in attesa.
         var dbQuery = _context.SharedGameDeleteRequests
             .AsNoTracking()
             .Where(r => r.Status == (int)DeleteRequestStatus.Pending)
@@ -42,14 +45,15 @@ internal sealed class GetPendingDeleteRequestsQueryHandler : IRequestHandler<Get
                 _context.SharedGames.AsNoTracking(),
                 deleteReq => deleteReq.SharedGameId,
                 game => game.Id,
-                (deleteReq, game) => new DeleteRequestDto(
-                    deleteReq.Id,
-                    deleteReq.SharedGameId,
-                    game.Title,
-                    deleteReq.RequestedBy,
-                    deleteReq.Reason,
-                    deleteReq.CreatedAt))
-            .OrderByDescending(d => d.CreatedAt);
+                (deleteReq, game) => new { Request = deleteReq, game.Title })
+            .OrderByDescending(x => x.Request.CreatedAt)
+            .Select(x => new DeleteRequestDto(
+                x.Request.Id,
+                x.Request.SharedGameId,
+                x.Title,
+                x.Request.RequestedBy,
+                x.Request.Reason,
+                x.Request.CreatedAt));
 
         // Pagination
         var total = await dbQuery.CountAsync(cancellationToken).ConfigureAwait(false);

@@ -82,14 +82,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "come audit_logs.UserId: nonostante il nome è l'admin che agisce durante un'impersonazione " +
                 "(AuditLoggingBehavior), e la riga la scrive l'outbox dopo; se l'admin se ne va nel frattempo, una " +
                 "chiave farebbe fallire la scrittura",
-            ["catalog_seed_drafts.created_by_user_id"] = "SET NULL, diventa nullable: l'admin che ha accodato",
-            ["document_evaluation_runs.TriggeredByAdminId"] =
-                "SET NULL, diventa nullable: chi ha avviato la valutazione (l'impersonato, durante un'impersonazione)",
-            ["game_state_templates.created_by"] = "SET NULL, diventa nullable: admin o editor; il template resta",
-            ["playground_test_scenarios.created_by"] = "SET NULL, diventa nullable: configurazione admin condivisa",
-            ["rulebook_analyses.created_by"] = "SET NULL, diventa nullable: admin o editor; l'analisi resta al catalogo",
-            ["shared_game_delete_requests.requested_by"] = "SET NULL, diventa nullable: l'editor che ha chiesto",
-            ["shared_game_documents.created_by"] = "SET NULL, diventa nullable: admin o editor; l'associazione resta",
             ["shared_games.created_by"] =
                 "SET NULL, diventa nullable: admin, editor o l'utente che ha proposto il gioco; il seeder può " +
                 "scrivere Guid.Empty",

@@ -10,7 +10,7 @@ internal sealed record DeleteRequestDto(
     Guid Id,
     Guid SharedGameId,
     string GameTitle,
-    Guid RequestedBy,
+    Guid? RequestedBy, // #5515: null when the editor's account was deleted
     string Reason,
     DateTime CreatedAt);
 

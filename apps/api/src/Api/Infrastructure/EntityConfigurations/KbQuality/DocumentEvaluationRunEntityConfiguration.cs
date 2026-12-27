@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KbQuality.Domain.Evaluation;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -25,7 +26,7 @@ internal sealed class DocumentEvaluationRunEntityConfiguration
         builder.Property(e => e.GoldsetVersion).HasMaxLength(64).IsRequired();
         builder.Property(e => e.GoldsetGenerationSeed).IsRequired();
         builder.Property(e => e.CostUsd).HasPrecision(10, 4);
-        builder.Property(e => e.TriggeredByAdminId).IsRequired();
+        builder.Property(e => e.TriggeredByAdminId);
         builder.Property(e => e.ErrorMessage).HasMaxLength(2000);
 
         // Metrics as JSON via OwnsOne — full materialization, EF Core 9 JSON columns.
@@ -40,5 +41,11 @@ internal sealed class DocumentEvaluationRunEntityConfiguration
         builder.HasIndex(e => new { e.PdfDocumentId, e.StartedAt });
         builder.HasIndex(e => e.TriggeredByAdminId);
         builder.HasIndex(e => e.CompletedAt);
+
+        // #5515: SET NULL — la valutazione resta, senza l'admin che l'ha avviata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.TriggeredByAdminId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

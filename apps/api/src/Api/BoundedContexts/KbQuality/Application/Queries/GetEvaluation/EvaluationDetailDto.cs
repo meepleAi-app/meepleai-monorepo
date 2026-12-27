@@ -16,7 +16,7 @@ public sealed record EvaluationDetailDto(
     long GoldsetGenerationSeed,
     EvaluationMetricsDto? Metrics,
     decimal? CostUsd,
-    Guid TriggeredByAdminId,
+    Guid? TriggeredByAdminId, // #5515: null quando l'admin ha cancellato l'account
     string? ErrorMessage);
 
 public sealed record EvaluationMetricsDto(

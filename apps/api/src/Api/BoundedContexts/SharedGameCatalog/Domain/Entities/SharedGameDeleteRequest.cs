@@ -10,7 +10,7 @@ public sealed class SharedGameDeleteRequest : Entity<Guid>
 {
     private Guid _id;
     private Guid _sharedGameId;
-    private Guid _requestedBy;
+    private Guid? _requestedBy;
     private readonly string _reason = string.Empty;
     private DeleteRequestStatus _status;
     private Guid? _reviewedBy;
@@ -20,7 +20,12 @@ public sealed class SharedGameDeleteRequest : Entity<Guid>
 
     public new Guid Id => _id;
     public Guid SharedGameId => _sharedGameId;
-    public Guid RequestedBy => _requestedBy;
+    /// <summary>
+    /// The editor who asked for the deletion. NULL when that account was deleted (#5515): the request stays, and an
+    /// admin still approves or rejects it. Only the reconstitution from the row brings NULL; <see cref="Create"/>
+    /// still requires the author.
+    /// </summary>
+    public Guid? RequestedBy => _requestedBy;
     public string Reason => _reason;
     public DeleteRequestStatus Status => _status;
     public Guid? ReviewedBy => _reviewedBy;
@@ -35,7 +40,7 @@ public sealed class SharedGameDeleteRequest : Entity<Guid>
     internal SharedGameDeleteRequest(
         Guid id,
         Guid sharedGameId,
-        Guid requestedBy,
+        Guid? requestedBy,
         string reason,
         DeleteRequestStatus status,
         Guid? reviewedBy,

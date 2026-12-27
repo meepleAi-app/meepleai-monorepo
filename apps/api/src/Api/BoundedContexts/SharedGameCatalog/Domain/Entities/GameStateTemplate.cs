@@ -20,7 +20,7 @@ public sealed class GameStateTemplate : Entity<Guid>
     private GenerationSource _source;
     private decimal? _confidenceScore;
     private readonly DateTime _generatedAt;
-    private Guid _createdBy;
+    private Guid? _createdBy;
 
     /// <summary>
     /// Gets the unique identifier of this template.
@@ -69,9 +69,10 @@ public sealed class GameStateTemplate : Entity<Guid>
     public DateTime GeneratedAt => _generatedAt;
 
     /// <summary>
-    /// Gets the ID of the user who created this template.
+    /// Gets the ID of the user who created this template. NULL when that account was deleted (#5515): only the
+    /// reconstitution from the row brings it, and a new template still requires its author.
     /// </summary>
-    public Guid CreatedBy => _createdBy;
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>
     /// Parameterless constructor for EF Core.
@@ -93,7 +94,7 @@ public sealed class GameStateTemplate : Entity<Guid>
         GenerationSource source,
         decimal? confidenceScore,
         DateTime generatedAt,
-        Guid createdBy) : base(id)
+        Guid? createdBy) : base(id)
     {
         _id = id;
         _sharedGameId = sharedGameId;

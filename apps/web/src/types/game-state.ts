@@ -25,7 +25,7 @@ export interface GameStateTemplate {
   source: GenerationSource;
   confidenceScore: number | null;
   generatedAt: string;
-  createdBy: string;
+  createdBy: string | null; // #5515: null when the author's account was deleted
 }
 
 /**

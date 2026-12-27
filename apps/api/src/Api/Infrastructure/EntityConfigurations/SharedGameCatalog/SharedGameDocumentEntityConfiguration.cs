@@ -58,8 +58,7 @@ internal class SharedGameDocumentEntityConfiguration : IEntityTypeConfiguration<
             .HasDefaultValueSql("NOW()");
 
         builder.Property(e => e.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         // Approval workflow fields
         builder.Property(e => e.ApprovalStatus)
@@ -116,6 +115,12 @@ internal class SharedGameDocumentEntityConfiguration : IEntityTypeConfiguration<
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.ApprovedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — l'associazione resta al gioco, senza l'admin o l'editor che l'ha fatta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

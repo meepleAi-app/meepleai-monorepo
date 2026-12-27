@@ -51,7 +51,7 @@ export const EvaluationDetailDtoSchema = z.object({
   goldsetGenerationSeed: z.number(),
   metrics: EvaluationMetricsDtoSchema.nullable(),
   costUsd: z.number().nullable(),
-  triggeredByAdminId: z.string().uuid(),
+  triggeredByAdminId: z.string().uuid().nullable(), // #5515: null when the admin's account was deleted
   errorMessage: z.string().nullable(),
 });
 export type EvaluationDetailDto = z.infer<typeof EvaluationDetailDtoSchema>;

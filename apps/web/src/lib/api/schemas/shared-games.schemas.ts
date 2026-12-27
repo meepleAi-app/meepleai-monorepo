@@ -146,7 +146,7 @@ export const SharedGameDocumentSchema = z.object({
   isActive: z.boolean(),
   tags: z.array(z.string()).default([]),
   createdAt: z.string(),
-  createdBy: z.string().uuid(),
+  createdBy: z.string().uuid().nullable(), // #5515: null when the author's account was deleted
 });
 
 export type SharedGameDocument = z.infer<typeof SharedGameDocumentSchema>;
@@ -425,7 +425,7 @@ export const DeleteRequestSchema = z.object({
   id: z.string().uuid(),
   sharedGameId: GameIdString,
   gameTitle: z.string(),
-  requestedBy: z.string().uuid(),
+  requestedBy: z.string().uuid().nullable(), // #5515: null when the editor's account was deleted
   reason: z.string(),
   createdAt: z.string(),
 });
@@ -815,7 +815,7 @@ export const RulebookAnalysisDtoSchema = z.object({
   isActive: z.boolean(),
   source: z.string().uuid(),
   analyzedAt: z.string(),
-  createdBy: z.string().uuid(),
+  createdBy: z.string().uuid().nullable(), // #5515: null when the author's account was deleted
   keyConcepts: z.array(KeyConceptDtoSchema),
   generatedFaqs: z.array(GeneratedFaqDtoSchema),
   gameStateSchemaJson: z.string().nullable(),

@@ -17,7 +17,7 @@ internal sealed record CatalogSeedDraftDto(
     string Status,
     string? ErrorMessage,
     Guid? ResultingSharedGameId,
-    Guid CreatedByUserId,
+    Guid? CreatedByUserId, // #5515: null quando l'admin ha cancellato l'account
     DateTime CreatedAt,
     DateTime? FetchedAt,
     DateTime? ApprovedAt,

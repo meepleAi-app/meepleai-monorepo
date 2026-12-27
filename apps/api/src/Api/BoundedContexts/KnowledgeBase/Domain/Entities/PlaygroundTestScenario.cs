@@ -18,7 +18,11 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
     public ScenarioCategory Category { get; private set; }
     public string? ExpectedOutcome { get; private set; }
     public Guid? AgentDefinitionId { get; private set; }
-    public Guid CreatedBy { get; private set; }
+    /// <summary>
+    /// The admin who created the scenario. NULL when that account was deleted (#5515): the scenario is shared
+    /// admin configuration and stays. A new scenario still requires its author (<see cref="Create"/>).
+    /// </summary>
+    public Guid? CreatedBy { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
     public bool IsActive { get; private set; }
@@ -84,6 +88,8 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
     {
         EnsureContent(name, description, category);
         EnsureTags(tags);
+        if (createdBy == Guid.Empty)
+            throw new ArgumentException("CreatedBy is required", nameof(createdBy));
 
         return new PlaygroundTestScenario(
             Guid.NewGuid(), name, description, category,

@@ -432,11 +432,15 @@ function getStatusBadge(status: FeatureStatus) {
   switch (status) {
     case 'implemented':
       return (
-        <Badge className="bg-green-500/20 text-green-600 border-green-500/30">Implemented</Badge>
+        <Badge className="bg-green-500/20 text-green-800 dark:text-green-300 border-green-500/30">
+          Implemented
+        </Badge>
       );
     case 'partial':
       return (
-        <Badge className="bg-yellow-500/20 text-yellow-600 border-yellow-500/30">Partial</Badge>
+        <Badge className="bg-yellow-500/20 text-yellow-800 dark:text-yellow-300 border-yellow-500/30">
+          Partial
+        </Badge>
       );
     case 'planned':
       return (
@@ -621,7 +625,7 @@ export function PocStatus({ className }: PocStatusProps) {
         {/* Current POC Summary */}
         <div className="grid md:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/20">
-            <div className="font-semibold text-green-600 dark:text-green-400 mb-2 flex items-center gap-2">
+            <div className="font-semibold text-green-800 dark:text-green-400 mb-2 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
               Production-Ready
             </div>

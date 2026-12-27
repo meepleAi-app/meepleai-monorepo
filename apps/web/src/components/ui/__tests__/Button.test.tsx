@@ -55,7 +55,7 @@ describe('Button', () => {
 
     const btn = screen.getByRole('button', { name: 'Custom' });
     expect(btn).toHaveClass('custom-shadow');
-    expect(btn).toHaveClass('bg-secondary/(--btn-fill)');
+    expect(btn).toHaveClass('bg-(--btn-tone)/(--btn-fill)');
   });
 
   it('buttonVariants produces expected classes', () => {
@@ -170,12 +170,15 @@ describe('Button: colore del consumatore (#4548)', () => {
       ],
     ],
     [
+      // #4562: in tema chiaro lo hover scurisce il tono invece di scendere all'85%.
       'secondary',
-      'bg-secondary/(--btn-fill)',
+      'bg-(--btn-tone)/(--btn-fill)',
       [
+        '[--btn-tone:hsl(var(--secondary))]',
         '[--btn-fill:100%]',
-        'hover:[--btn-fill:85%]',
+        'hover:[--btn-tone:color-mix(in_oklab,hsl(var(--secondary)),black_15%)]',
         'dark:[--btn-fill:90%]',
+        'dark:hover:[--btn-tone:hsl(var(--secondary))]',
         'dark:hover:[--btn-fill:100%]',
       ],
     ],
@@ -212,16 +215,16 @@ describe('Button: colore del consumatore (#4548)', () => {
     }
   );
 
-  it('link senza testo del consumatore: le opacità di prima, ora sulla variabile', () => {
+  it('link senza testo del consumatore: le opacità sulla variabile, piena in hover nel chiaro (#4562)', () => {
     render(<Button variant="link">Dettagli</Button>);
 
     const button = screen.getByRole('button', { name: 'Dettagli' });
     expect(textColorClasses(button)).toEqual(['text-primary/(--btn-ink)']);
     expect(button).toHaveClass(
       '[--btn-ink:100%]',
-      'hover:[--btn-ink:80%]',
       'dark:[--btn-ink:90%]',
-      'dark:hover:[--btn-ink:100%]'
+      'dark:hover:[--btn-ink:100%]',
+      'hover:decoration-2'
     );
   });
 

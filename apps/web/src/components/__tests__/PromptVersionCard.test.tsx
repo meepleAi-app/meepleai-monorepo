@@ -334,7 +334,7 @@ describe('PromptVersionCard', () => {
       );
 
       const compareButton = screen.getByTestId('compare-button');
-      expect(compareButton).toHaveClass('bg-secondary/(--btn-fill)');
+      expect(compareButton).toHaveClass('[--btn-tone:hsl(var(--secondary))]');
       expect(compareButton).toHaveClass('text-secondary-foreground');
     });
 

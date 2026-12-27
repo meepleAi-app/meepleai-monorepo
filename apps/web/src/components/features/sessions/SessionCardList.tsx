@@ -142,7 +142,8 @@ export function SessionCardList({
 
           {/* Meta subtitle */}
           <div className="font-mono text-[11px] font-semibold text-muted-foreground">
-            ⏱ {item.duration} ·{' '}
+            {/* #4755: a live game has no duration yet, and an empty «⏱» reads as a broken row. */}
+            {item.duration ? <>⏱ {item.duration} · </> : null}
             {labels.playerCountTemplate.replace('{count}', String(item.playerCount))} · {item.when}
           </div>
 

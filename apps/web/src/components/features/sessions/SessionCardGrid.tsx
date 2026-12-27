@@ -137,7 +137,8 @@ export function SessionCardGrid({
             {item.gameName}
           </h3>
           <div className="mt-0.5 font-mono text-[10.5px] font-semibold text-muted-foreground">
-            {item.date} · ⏱ {item.duration} · 👥 {item.playerCount}
+            {/* #4755: a live game has no duration yet, and an empty «⏱» reads as a broken row. */}
+            {item.date} · {item.duration ? <>⏱ {item.duration} · </> : null}👥 {item.playerCount}
           </div>
         </div>
 

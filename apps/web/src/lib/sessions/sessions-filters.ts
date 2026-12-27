@@ -5,16 +5,11 @@
  * no API client, exclusively transforms over SessionListItem so it stays
  * unit-testable in isolation.
  *
- * Schema reality: the backend GameSessionDto (games.schemas.ts) provides:
- *   id, gameId, status (InProgress|Paused|Setup|Completed|Abandoned),
- *   startedAt, completedAt, playerCount, players, winnerName, notes, durationMinutes
- *
- * SessionPlayerDto (games.schemas.ts lines 58–62) provides:
- *   playerName, playerOrder, color — NO score or winner fields.
- *
- * Wave D.1 = visual upgrade only. The SessionListItem shape is a display-ready
- * transform of GameSessionDto — gameName is derived from gameId for now (the
- * orchestrator Task 3 will join game title from the games catalog).
+ * #4755: the rows are the user's live games, `LiveSessionSummaryDto` from
+ * `GET /live-sessions/active` (id, gameName, status, playerCount, createdAt, updatedAt…). The page
+ * read the companion `GameSession`s before, which exist only for a game on a catalog or private
+ * game, and only once started: a free-name game never showed, and the title was the game's id.
+ * The summary carries no scores, outcome or duration.
  *
  * Note on 'active' filter: in the mockup, the filter chips use 'inprogress'
  * (live/paused) vs 'completed' vs 'abandoned'. Our SessionStatusFilter uses
@@ -22,7 +17,7 @@
  * filter-level alias covering both 'inprogress' and 'paused' statuses.
  */
 
-import type { SessionPlayerDto } from '../api/schemas/games.schemas';
+import type { LiveSessionSummaryDto } from '../api/schemas/live-sessions.schemas';
 
 /** Display-ready status values aligned with mockup filter chips. */
 export type SessionStatusFilter = 'all' | 'active' | 'completed' | 'abandoned';
@@ -39,31 +34,30 @@ export interface SessionScoreEntry {
 }
 
 /**
- * A single row in the /sessions list — display-ready shape derived from
- * GameSessionDto plus game catalog join (done in orchestrator).
+ * A single row in the /sessions list — display-ready shape derived from a live game summary.
  *
- * Status vocabulary (maps from backend GameSessionDto.status):
+ * Status vocabulary:
  *   'inprogress' = InProgress (live)
  *   'paused'     = Paused
  *   'completed'  = Completed (endedAt present, has outcome)
  *   'abandoned'  = Abandoned
  */
 export interface SessionListItem {
-  /** UUID from GameSessionDto.id. */
+  /** Row id. */
   readonly id: string;
   /**
-   * Id of the LiveGameSession correlated to this GameSession (#4156 D4). The session's pages live
-   * under `/sessions/{liveSessionId}`; `null` means the session has no detail page.
+   * Id of the LiveGameSession the session's pages live under, `/sessions/{liveSessionId}` (#4156
+   * D4); `null` means the row has no detail page. For a live game it is the row's own id.
    */
   readonly liveSessionId: string | null;
-  /** Human-readable game name from game catalog join. Falls back to gameId. */
+  /** The game's name, or the free name the game was started under. */
   readonly gameName: string;
   /** Formatted display date, e.g. "23 apr 2026". */
   readonly date: string;
   /** Relative time label, e.g. "2 giorni fa". */
   readonly when: string;
-  /** Formatted duration string, e.g. "1h 24m". */
-  readonly duration: string;
+  /** Formatted duration string, e.g. "1h 24m". Absent when unknown: a live summary has none (#4755). */
+  readonly duration?: string;
   /** Client-side status vocabulary. */
   readonly status: 'inprogress' | 'paused' | 'completed' | 'abandoned';
   /** Session outcome (null for non-completed). */
@@ -83,70 +77,28 @@ export interface SessionListItem {
 }
 
 /**
- * Name of a session played on a private game (#5315): the backend sends `gameId: null`, and the
- * private game has no entry in the catalog map.
+ * Transforms the user's live games (`GET /live-sessions/active`, #4755) to SessionListItem[].
+ *
+ * The row's id is the live session's, and so is `liveSessionId`: `/sessions/{id}` sends a game in
+ * progress on to its live page. `Created` and `Setup` read as in progress, as `Setup` did on the
+ * old list. The summary has no scores, outcome or duration, so the row has none.
  */
-const PRIVATE_GAME_NAME = 'Gioco privato';
-
-/**
- * Transforms GameSessionDto[] from useActiveSessions to SessionListItem[].
- *
- * SCHEMA REALITY V1 CARRYOVER (Wave D.1):
- * SessionPlayerDto exposes only playerName/playerOrder/color — NO score or winner
- * fields. Wave D.1 = visual upgrade only; scoring is decorative (placeholder 0).
- * Followup issue post-merge for true scoring API extension.
- *
- * Mirror: Wave 4 D1 PR #717 schema reality pattern.
- *
- * Game name resolution: the orchestrator (Task 3) should pre-resolve game titles
- * from the user library cache and pass them via a `gameNameMap` lookup table.
- * This function accepts the map and falls back to gameId when no mapping exists.
- *
- * Duration formatting: durationMinutes → "Xh Ym" or "Zm" for sub-hour.
- * Date formatting: startedAt ISO string → locale-aware display (uses 'it-IT').
- */
-export function transformSessionsToItems(
-  sessions: ReadonlyArray<{
-    id: string;
-    liveSessionId?: string | null;
-    gameId: string | null;
-    status: string;
-    startedAt: string;
-    completedAt: string | null;
-    playerCount: number;
-    players: ReadonlyArray<SessionPlayerDto>;
-    winnerName: string | null;
-    notes: string | null;
-    durationMinutes: number;
-  }>,
-  gameNameMap: Record<string, string> = {}
+export function transformLiveSessionsToItems(
+  sessions: ReadonlyArray<LiveSessionSummaryDto>
 ): ReadonlyArray<SessionListItem> {
   return sessions.map(dto => {
-    // #5315: gameId è null per una partita su un gioco privato, che il catalogo non conosce.
-    const gameName =
-      dto.gameId == null ? PRIVATE_GAME_NAME : (gameNameMap[dto.gameId] ?? dto.gameId);
-    const status = mapStatus(dto.status);
-    const outcome = deriveOutcome(dto);
-    // SCHEMA REALITY V1 CARRYOVER: SessionPlayerDto has no score/winner fields.
-    // score=0 and winner=false are placeholders until the scoring API is extended.
-    const scores: ReadonlyArray<SessionScoreEntry> = dto.players.map(p => ({
-      name: p.playerName,
-      score: 0,
-      winner: false,
-    }));
-
+    const status = mapLiveStatus(dto.status);
     return {
       id: dto.id,
-      liveSessionId: dto.liveSessionId ?? null,
-      gameName,
-      date: formatDate(dto.startedAt),
-      when: formatRelativeTime(dto.startedAt),
-      duration: formatDuration(dto.durationMinutes),
+      liveSessionId: dto.id,
+      gameName: dto.gameName,
+      date: formatDate(dto.createdAt),
+      when: formatRelativeTime(dto.updatedAt),
       status,
-      outcome,
+      outcome: null,
       playerCount: dto.playerCount,
-      scores,
-      hasChat: false, // chat integration is a separate future concern
+      scores: [],
+      hasChat: false,
       paused: status === 'paused',
     } satisfies SessionListItem;
   });
@@ -156,26 +108,11 @@ export function transformSessionsToItems(
 // Internal helpers
 // ---------------------------------------------------------------------------
 
-/** Maps backend status string to SessionListItem.status vocabulary. */
-function mapStatus(backendStatus: string): SessionListItem['status'] {
-  const s = backendStatus.toLowerCase();
-  if (s === 'inprogress' || s === 'setup') return 'inprogress';
-  if (s === 'paused') return 'paused';
-  if (s === 'completed') return 'completed';
-  return 'abandoned';
-}
-
-/** Derives win/loss/tie from winnerName. Returns null for non-completed sessions. */
-function deriveOutcome(dto: {
-  status: string;
-  winnerName: string | null;
-  players: ReadonlyArray<SessionPlayerDto>;
-}): SessionListItem['outcome'] {
-  const status = mapStatus(dto.status);
-  if (status !== 'completed') return null;
-  if (!dto.winnerName) return 'tie'; // completed with no winner = tie
-  // 'won' when the user (first player) is the winner — orchestrator can refine
-  return 'won';
+/** Maps a live session status to SessionListItem.status vocabulary. */
+function mapLiveStatus(status: LiveSessionSummaryDto['status']): SessionListItem['status'] {
+  if (status === 'Paused') return 'paused';
+  if (status === 'Completed') return 'completed';
+  return 'inprogress';
 }
 
 /** Formats an ISO date string to a human-readable display date in it-IT locale. */
@@ -189,16 +126,6 @@ export function formatDate(isoString: string): string {
   } catch {
     return isoString;
   }
-}
-
-/** Formats durationMinutes to "Xh Ym" or "Zm". */
-export function formatDuration(minutes: number): string {
-  if (minutes <= 0) return '0m';
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
 }
 
 /** Returns a human-readable relative time label (simple version for fixtures). */

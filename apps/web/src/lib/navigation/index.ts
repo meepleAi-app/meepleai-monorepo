@@ -104,7 +104,7 @@ export function getNavigationLinks(): NavigationLinks {
 
     // ── Sessions ────────────────────────────────────────────────────────────
     sessions: '/sessions',
-    sessionsHistory: '/sessions?tab=history',
+    sessionsHistory: '/play-records',
     sessionDetail: (sessionId: string) => `/sessions/${sessionId}`,
     sessionsJoin: (token: string) => `/sessions/join/${token}`,
 

@@ -2989,7 +2989,7 @@
       },
       "hero": {
         "title": "Le tue partite",
-        "subtitle": "{count, plural, =0 {Nessuna partita ancora} =1 {1 partita registrata} other {# partite registrate}}",
+        "subtitle": "{count, plural, =0 {Nessuna partita in corso} =1 {1 partita in corso} other {# partite in corso}}",
         "ctaNew": "Registra partita",
         "ctaLive": "Avvia live",
         "stats": {
@@ -3036,9 +3036,9 @@
         "scoreOverflowTemplate": "+{count} altri"
       },
       "empty": {
-        "title": "Nessuna partita ancora",
-        "description": "Registra la tua prima partita giocata o avvia una sessione live per tracciare turni, punteggi e diari.",
-        "ctaStart": "Registra prima partita",
+        "title": "Nessuna partita in corso",
+        "description": "Le partite finite sono nello Storico. Per giocarne una, parti dalla pagina di un gioco.",
+        "ctaStart": "Inizia una partita",
         "ctaLive": "Avvia live"
       },
       "filteredEmpty": {

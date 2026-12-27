@@ -18,14 +18,14 @@ internal sealed class SharedGameCreatedEvent : DomainEventBase
     public string Title { get; }
 
     /// <summary>
-    /// Gets the ID of the user who created the game.
+    /// Gets the ID of the user who created the game. <c>null</c> è il sistema (#5515).
     /// </summary>
-    public Guid CreatedBy { get; }
+    public Guid? CreatedBy { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SharedGameCreatedEvent"/> class.
     /// </summary>
-    public SharedGameCreatedEvent(Guid gameId, string title, Guid createdBy)
+    public SharedGameCreatedEvent(Guid gameId, string title, Guid? createdBy)
     {
         GameId = gameId;
         Title = title;

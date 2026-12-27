@@ -298,7 +298,7 @@ public sealed class PuertoRicoGoldenSeederTests : IAsyncLifetime
             PlayingTimeMinutes = 90,
             MinAge = 12,
             Status = 1,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         });
         await _dbContext.SaveChangesAsync();

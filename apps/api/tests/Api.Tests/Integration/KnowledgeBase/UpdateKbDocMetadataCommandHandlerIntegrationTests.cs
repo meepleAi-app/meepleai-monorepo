@@ -124,7 +124,7 @@ public sealed class UpdateKbDocMetadataCommandHandlerIntegrationTests : IAsyncLi
             PlayingTimeMinutes = 60,
             MinAge = 10,
             Status = 1, // Approved
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         });
         await _dbContext.SaveChangesAsync(TestCancellationToken);

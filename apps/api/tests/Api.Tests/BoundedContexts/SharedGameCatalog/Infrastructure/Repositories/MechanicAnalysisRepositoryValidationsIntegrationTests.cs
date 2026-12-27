@@ -153,7 +153,7 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
             PlayingTimeMinutes = 60,
             MinAge = 10,
             Status = 1,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         });
         await _dbContext.SaveChangesAsync();

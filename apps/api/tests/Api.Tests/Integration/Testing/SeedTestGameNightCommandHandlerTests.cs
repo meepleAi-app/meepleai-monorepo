@@ -236,7 +236,7 @@ public sealed class SeedTestGameNightCommandHandlerTests : IAsyncLifetime
                 ThumbnailUrl = string.Empty,
                 Status = 1,
                 GameDataStatus = 5,
-                CreatedBy = Guid.NewGuid(),
+                CreatedBy = null,
                 CreatedAt = DateTime.UtcNow,
                 TestRunId = "e2e-gameidtest01234-1717603200000",
             };

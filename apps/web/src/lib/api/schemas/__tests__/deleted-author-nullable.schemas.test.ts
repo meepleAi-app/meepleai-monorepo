@@ -16,6 +16,7 @@ import { SessionDtoSchema } from '../session-tracking.schemas';
 import {
   DeleteRequestSchema,
   RulebookAnalysisDtoSchema,
+  SharedGameDetailSchema,
   SharedGameDocumentSchema,
 } from '../shared-games.schemas';
 
@@ -44,6 +45,9 @@ describe.each([
   ['SharedGameDocument.createdBy', SharedGameDocumentSchema.shape.createdBy],
   ['DeleteRequest.requestedBy', DeleteRequestSchema.shape.requestedBy],
   ['RulebookAnalysisDto.createdBy', RulebookAnalysisDtoSchema.shape.createdBy],
+  // #5515 2/3: the catalog game stays, without whoever created or proposed it. The system (the seed, the BGG import
+  // of an admin who is gone) also writes null.
+  ['SharedGameDetail.createdBy', SharedGameDetailSchema.shape.createdBy],
 ])('%s (#5369)', (_name, field) => {
   it('accepts null: the author deleted the account', () => {
     expect(field.safeParse(null).success).toBe(true);

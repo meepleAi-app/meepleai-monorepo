@@ -66,7 +66,7 @@ public sealed class SharedGameBggIdSoftDeleteIndexTests : IAsyncLifetime
         PlayingTimeMinutes = 60,
         MinAge = 10,
         Status = 0,
-        CreatedBy = Guid.NewGuid(),
+        CreatedBy = null,
         CreatedAt = DateTime.UtcNow,
     };
 

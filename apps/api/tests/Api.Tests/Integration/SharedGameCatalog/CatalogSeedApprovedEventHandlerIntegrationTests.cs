@@ -145,7 +145,7 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
                 minPlayers: 3, maxPlayers: 4, playingTimeMinutes: 90, minAge: 10,
                 complexityRating: 2.3m, averageRating: 7.1m,
                 imageUrl: "https://e/i.jpg", thumbnailUrl: "https://e/t.jpg",
-                rules: null, createdBy: Guid.NewGuid(), bggId: 13);
+                rules: null, createdBy: null, bggId: 13);
             existingId = game.Id;
             await repo.AddAsync(game, new[] { "Curated Designer" }, Array.Empty<string>(), default);
             await seed.SaveChangesAsync();

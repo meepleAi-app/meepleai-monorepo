@@ -314,7 +314,7 @@ public sealed class GoLiveSessionConcurrencyTests
             ImageUrl = string.Empty,
             ThumbnailUrl = string.Empty,
             Description = string.Empty,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         });
         await db.SaveChangesAsync();

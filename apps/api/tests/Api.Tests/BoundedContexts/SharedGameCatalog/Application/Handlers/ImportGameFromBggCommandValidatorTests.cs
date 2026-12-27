@@ -35,6 +35,18 @@ public class ImportGameFromBggCommandValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.BggId);
     }
 
+    /// <summary>
+    /// #5515: la coda d'import passa null quando chi ha messo il gioco in coda ha cancellato l'account. È il sistema, e
+    /// l'import procede: prima la coda passava Guid.Empty, che questa regola rifiuta, e il job finiva Failed.
+    /// </summary>
+    [Fact]
+    public void Validate_WithoutAUser_PassesValidation_TheSystemImports()
+    {
+        var command = new ImportGameFromBggCommand(123, UserId: null);
+        var result = _validator.TestValidate(command);
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
     [Fact]
     public void Validate_WithEmptyUserId_FailsValidation()
     {

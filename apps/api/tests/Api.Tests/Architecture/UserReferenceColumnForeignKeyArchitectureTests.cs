@@ -82,9 +82,6 @@ public sealed class UserReferenceColumnForeignKeyArchitectureTests
                 "come audit_logs.UserId: nonostante il nome è l'admin che agisce durante un'impersonazione " +
                 "(AuditLoggingBehavior), e la riga la scrive l'outbox dopo; se l'admin se ne va nel frattempo, una " +
                 "chiave farebbe fallire la scrittura",
-            ["shared_games.created_by"] =
-                "SET NULL, diventa nullable: admin, editor o l'utente che ha proposto il gioco; il seeder può " +
-                "scrivere Guid.Empty",
 
             // ---- Riga per riga: ciò che è dell'utente si toglie nel comando, il resto passa a SET NULL ----
             ["entity_links.owner_user_id"] =

@@ -118,10 +118,10 @@ public sealed class BggImportQueueBackgroundServiceIntegrationTests : IAsyncLife
         processed.CreatedGameId.Should().Be(createdGameId);
         processed.ProcessedAt.Should().NotBeNull();
 
-        // Verify ImportGameFromBggCommand was sent
+        // Verify ImportGameFromBggCommand was sent. #5515: an item without a requester imports as the system (null).
         _mockMediator.Verify(
             m => m.Send(
-                It.Is<ImportGameFromBggCommand>(cmd => cmd.BggId == bggId && cmd.UserId == Guid.Empty),
+                It.Is<ImportGameFromBggCommand>(cmd => cmd.BggId == bggId && cmd.UserId == null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -342,10 +342,11 @@ public sealed class BggImportQueueBackgroundServiceIntegrationTests : IAsyncLife
         var task = (Task)method!.Invoke(service, new object[] { CancellationToken.None })!;
         await task;
 
-        // Assert - Verify system user ID (Guid.Empty) is used
+        // Assert - #5515: the system is null, never Guid.Empty. Guid.Empty was refused by the command's validator, so a
+        // queue item without a requester (an admin who deleted the account) ended Failed.
         _mockMediator.Verify(
             m => m.Send(
-                It.Is<ImportGameFromBggCommand>(cmd => cmd.UserId == Guid.Empty),
+                It.Is<ImportGameFromBggCommand>(cmd => cmd.UserId == null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

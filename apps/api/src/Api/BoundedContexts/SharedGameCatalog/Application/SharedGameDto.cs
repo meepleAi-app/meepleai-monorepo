@@ -223,7 +223,8 @@ public sealed record SharedGameDetailDto(
 #pragma warning restore S1133
     GameRulesDto? Rules,
     GameStatus Status,
-    Guid CreatedBy,
+    // #5515: null quando il gioco l'ha messo il sistema, o quando chi l'ha creato ha cancellato l'account.
+    Guid? CreatedBy,
     Guid? ModifiedBy,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
@@ -276,13 +277,15 @@ public sealed record SharedGameDetailDto(
 /// Provides game info and approval metadata for admin review.
 /// Issue #3533: Admin API Endpoints - Approval Queue Management
 /// Issue #4199: Extended with user display name and email
+/// #5515: <see cref="SubmittedBy"/>, <see cref="SubmittedByName"/> e <see cref="SubmittedByEmail"/> sono null quando il
+/// gioco non ha un autore: l'ha messo il sistema, o chi l'ha proposto ha cancellato l'account. Il gioco resta in coda.
 /// </summary>
 public sealed record ApprovalQueueItemDto(
     Guid GameId,
     string Title,
-    Guid SubmittedBy,
-    string SubmittedByName,
-    string SubmittedByEmail,
+    Guid? SubmittedBy,
+    string? SubmittedByName,
+    string? SubmittedByEmail,
     DateTime SubmittedAt,
     int DaysPending,
     int PdfCount);

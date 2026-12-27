@@ -50,7 +50,7 @@ public sealed class DocumentProcessingE2ETests : E2ETestBase
             ImageUrl = "https://example.com/doc-test.png",
             ThumbnailUrl = "https://example.com/doc-test-thumb.png",
             Status = 1, // Published
-            CreatedBy = Guid.Empty, // System created
+            CreatedBy = null, // System created
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

@@ -372,7 +372,7 @@ internal static class TestSessionHelper
             PlayingTimeMinutes = 45,
             MinAge = 8,
             Status = 1, // Approved — queryable in default ISharedGameRepository.GetByIds/Names paths
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         });
         await dbContext.SaveChangesAsync();

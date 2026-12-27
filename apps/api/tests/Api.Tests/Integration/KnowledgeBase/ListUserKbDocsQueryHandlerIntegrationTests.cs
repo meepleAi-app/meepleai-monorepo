@@ -118,7 +118,7 @@ public sealed class ListUserKbDocsQueryHandlerIntegrationTests : IAsyncLifetime
             PlayingTimeMinutes = 60,
             MinAge = 10,
             Status = 1, // Published
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         };
         _dbContext!.SharedGames.Add(game);

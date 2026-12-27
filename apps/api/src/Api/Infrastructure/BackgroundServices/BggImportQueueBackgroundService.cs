@@ -175,11 +175,12 @@ internal sealed class BggImportQueueBackgroundService : BackgroundService
             using var commandScope = _scopeFactory.CreateScope();
             var mediator = commandScope.ServiceProvider.GetRequiredService<IMediator>();
 
-            var userId = requestedByUserId ?? Guid.Empty;
-
             if (jobType == BggQueueJobType.Import && bggId.HasValue)
             {
-                var command = new ImportGameFromBggCommand(bggId.Value, userId, autoPublish);
+                // #5515: un elemento in coda senza chi l'ha chiesto (l'admin ha cancellato l'account, la chiave è SET
+                // NULL) procede, e il gioco ha created_by NULL come ogni gioco messo dal sistema. Prima passava
+                // Guid.Empty, il validatore lo rifiutava e il job finiva Failed.
+                var command = new ImportGameFromBggCommand(bggId.Value, requestedByUserId, autoPublish);
                 createdGameId = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
             }
             else if (jobType == BggQueueJobType.Enrichment && sharedGameId.HasValue)

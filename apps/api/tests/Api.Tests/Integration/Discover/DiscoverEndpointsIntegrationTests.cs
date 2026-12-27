@@ -830,7 +830,7 @@ public sealed class DiscoverEndpointsIntegrationTests
             PlayingTimeMinutes = 45,
             MinAge = 8,
             Status = (int)status,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = createdAt,
             IsDeleted = isDeleted
         });

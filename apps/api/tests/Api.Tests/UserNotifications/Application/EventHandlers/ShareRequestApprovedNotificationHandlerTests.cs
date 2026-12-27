@@ -93,6 +93,33 @@ public sealed class ShareRequestApprovedNotificationHandlerTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5515: il gioco di destinazione può non avere più un autore (l'ha messo il sistema, o chi l'aveva creato ha
+    /// cancellato l'account). Un autore null non è il proponente: la proposta è confluita in un gioco che c'era già, e la
+    /// notifica lo dice. Se il null valesse come il proponente, gli direbbe che il suo gioco è stato approvato come nuovo.
+    /// </summary>
+    [Fact]
+    public async Task Handle_TargetGameWithoutAnAuthor_IsAKbMerge_NotTheProposersNewGame()
+    {
+        var user = new UserBuilder().WithEmail("user@example.com").WithDisplayName("Test User").Build();
+        var shareRequest = ShareRequest.Create(_userId, Guid.NewGuid(), ContributionType.NewGameProposal, "Test proposal");
+        var sourceGame = SharedGame.Create("Catan", 1995, "Settlers of Catan", 3, 4, 90, 10, 2.3m, 7.8m,
+            "https://example.com/catan.jpg", "https://example.com/catan-thumb.jpg", null, Guid.NewGuid(), null);
+        var targetWithoutAuthor = SharedGame.Create("Catan", 1995, "Existing Catan entry", 3, 4, 90, 10, 2.3m, 7.8m,
+            "https://example.com/catan.jpg", "https://example.com/catan-thumb.jpg", null, createdBy: null, 13);
+
+        _shareRequestRepo.Setup(r => r.GetByIdAsync(_shareRequestId, It.IsAny<CancellationToken>())).ReturnsAsync(shareRequest);
+        _userRepo.Setup(r => r.GetByIdAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(user);
+        _sharedGameRepo.Setup(r => r.GetByIdAsync(shareRequest.SourceGameId, It.IsAny<CancellationToken>())).ReturnsAsync(sourceGame);
+        _sharedGameRepo.Setup(r => r.GetByIdAsync(_sharedGameId, It.IsAny<CancellationToken>())).ReturnsAsync(targetWithoutAuthor);
+
+        await _sut.Handle(new ShareRequestApprovedEvent(_shareRequestId, _adminId, _sharedGameId), CancellationToken.None);
+
+        _dispatcher.Verify(d => d.DispatchAsync(
+            It.Is<NotificationMessage>(m => m.Type == NotificationType.GameProposalKbMerged && m.RecipientUserId == _userId),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Handle_WhenShareRequestNotFound_SkipsNotification()
     {

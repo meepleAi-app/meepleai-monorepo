@@ -258,7 +258,7 @@ public sealed class UserLibraryEndpointsIntegrationTests : IClassFixture<UserLib
             PlayingTimeMinutes = 45,
             MinAge = 8,
             Status = 1,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         };
         dbContext.SharedGames.Add(game);

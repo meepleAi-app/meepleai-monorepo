@@ -307,7 +307,7 @@ public sealed class GetGamesWithoutKbQueryHandlerIntegrationTests : IAsyncLifeti
             MaxPlayers = 4,
             PlayingTimeMinutes = 60,
             MinAge = 10,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         };
 }

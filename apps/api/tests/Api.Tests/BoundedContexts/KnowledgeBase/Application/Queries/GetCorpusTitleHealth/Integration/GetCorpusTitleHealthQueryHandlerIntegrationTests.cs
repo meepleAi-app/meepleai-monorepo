@@ -172,7 +172,7 @@ public sealed class GetCorpusTitleHealthQueryHandlerIntegrationTests : IAsyncLif
     {
         Id = id,
         Title = title,
-        CreatedBy = Guid.NewGuid(),
+        CreatedBy = null,
         CreatedAt = DateTime.UtcNow,
     });
 

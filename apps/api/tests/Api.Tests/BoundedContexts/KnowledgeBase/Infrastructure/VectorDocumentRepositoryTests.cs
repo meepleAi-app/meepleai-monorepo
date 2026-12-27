@@ -61,7 +61,7 @@ public sealed class VectorDocumentRepositoryTests : IClassFixture<SharedTestcont
         ThumbnailUrl = string.Empty,
         Status = 1, // Published
         GameDataStatus = 5,
-        CreatedBy = Guid.NewGuid(),
+        CreatedBy = null,
         CreatedAt = DateTime.UtcNow,
     };
 

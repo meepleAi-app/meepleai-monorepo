@@ -208,7 +208,7 @@ public sealed class SearchSharedGamesQuery_TextSearchIntegrationTests : IAsyncLi
             PlayingTimeMinutes = 60,
             MinAge = 10,
             Status = (int)status,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
             HasKnowledgeBase = hasKnowledgeBase,
         };

@@ -99,9 +99,10 @@ public sealed class BggToSComplianceIntegrationTests : IAsyncLifetime
                 Designers: Array.Empty<string>(),
                 Publishers: Array.Empty<string>()));
 
-        var systemUserId = Guid.NewGuid();
+        // Nessun admin: il seed scrive i giochi del sistema, cioè senza autore (#5515). Un id inventato
+        // non è un utente, e la chiave verso users lo rifiuterebbe.
         await GameSeeder.SeedAsync(
-            ctx, bggMock.Object, systemUserId, manifest,
+            ctx, bggMock.Object, Guid.Empty, manifest,
             NullLogger.Instance, CancellationToken.None);
 
         // SQL-level assertion: no BGG host substring landed in either cover column.
@@ -123,7 +124,6 @@ public sealed class BggToSComplianceIntegrationTests : IAsyncLifetime
         await using var ctx = _fx.CreateDbContext(_connStr);
 
         var legacyId = Guid.NewGuid();
-        var systemUserId = Guid.NewGuid();
         ctx.SharedGames.Add(new Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity
         {
             Id = legacyId,
@@ -138,7 +138,7 @@ public sealed class BggToSComplianceIntegrationTests : IAsyncLifetime
             ThumbnailUrl = "https://cf.geekdo-images.com/catan-thumb.jpg",
             Status = 1,
             GameDataStatus = 5,
-            CreatedBy = systemUserId,
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false,
             IsRagPublic = false,
@@ -161,7 +161,7 @@ public sealed class BggToSComplianceIntegrationTests : IAsyncLifetime
             ThumbnailUrl = null,
             Status = 1,
             GameDataStatus = 5,
-            CreatedBy = systemUserId,
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false,
             IsRagPublic = false,

@@ -12,6 +12,7 @@
 import { useRouter } from 'next/navigation';
 
 import type { PlayRecordSummary } from '@/lib/api/schemas/play-records.schemas';
+import { formatPlayDuration } from '@/lib/play-records/formatPlayDuration';
 import { formatRelativeDate } from '@/lib/play-records/formatRelativeDate';
 import { useSharedGames } from '@/lib/play-records/useSharedGames';
 import { cn } from '@/lib/utils';
@@ -21,20 +22,6 @@ import { OutcomeBadge, type OutcomeBadgeVariant } from '../primitives/OutcomeBad
 
 export interface RecordCardGridProps {
   record: PlayRecordSummary;
-}
-
-function formatDuration(duration: string | null): string {
-  if (!duration) return '';
-  // eslint-disable-next-line security/detect-unsafe-regex
-  const match = duration.match(/^(?:(\d+)\.)?(\d+):(\d+):(\d+)$/);
-  if (match) {
-    const hours = parseInt(match[2], 10) + (match[1] ? parseInt(match[1], 10) * 24 : 0);
-    const minutes = parseInt(match[3], 10);
-    const h = hours > 0 ? `${hours}h` : '';
-    const m = minutes > 0 ? `${minutes}min` : '';
-    return [h, m].filter(Boolean).join(' ') || '';
-  }
-  return duration;
 }
 
 export function RecordCardGrid({ record }: RecordCardGridProps) {
@@ -105,7 +92,7 @@ export function RecordCardGrid({ record }: RecordCardGridProps) {
             {game?.title || record.gameName}
           </h3>
           <div className="font-mono text-[10px] text-muted-foreground">
-            {formatRelativeDate(record.sessionDate)} · ⏱ {formatDuration(record.duration)} · 👥
+            {formatRelativeDate(record.sessionDate)} · ⏱ {formatPlayDuration(record.duration)} · 👥
             {record.playerCount}
           </div>
         </div>

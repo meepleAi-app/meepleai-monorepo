@@ -261,6 +261,54 @@ describe('useLibraryGameDetail — da dove viene il dettaglio (#5315)', () => {
 });
 
 /**
+ * #4755 (3): il gioco privato si chiede solo quando libreria e catalogo non hanno trovato il gioco. Prima le tre letture
+ * partivano insieme, e per ogni gioco del catalogo il privato rispondeva 404: la pagina lo gestiva, ma la console del
+ * browser lo registrava a ogni apertura della scheda.
+ */
+describe('useLibraryGameDetail — il gioco privato si chiede solo se serve (#4755)', () => {
+  it('a game in the library: the private game is not asked for', async () => {
+    mockGetGameDetail.mockResolvedValue(LIBRARY_ENTRY);
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Bosco'));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.source).toBe('library');
+    expect(mockGetPrivateGame).not.toHaveBeenCalled();
+  });
+
+  it('a catalog game not in the library: the private game is not asked for', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Notte'));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.source).toBe('catalog');
+    expect(mockGetPrivateGame).not.toHaveBeenCalled();
+  });
+
+  it('neither the library nor the catalog has it: the private game is asked for, once', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockResolvedValue(PRIVATE_GAME);
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.source).toBe('private');
+    expect(mockGetPrivateGame).toHaveBeenCalledTimes(1);
+    expect(mockGetPrivateGame).toHaveBeenCalledWith(GAME_ID);
+  });
+});
+
+/**
  * «Non c'è» (`null`) è una risposta: la pagina la mostra come «Gioco non trovato». Si dà solo quando ogni lettura ha
  * risposto davvero (#5315, revisione di C3): la libreria 404, il catalogo 404, il privato 404 o 403 (il gioco privato
  * di un altro utente). Una lettura che è fallita per un altro motivo (un guasto, la rete) non dice niente: il dettaglio

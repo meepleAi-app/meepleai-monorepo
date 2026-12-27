@@ -977,7 +977,7 @@ export function useLibraryGameDetail(
       // shared-catalog browse, AND private-game ownership (e.g. Nanolith
       // dogfood). Without the PrivateGame fallback, page.tsx:76 collapses
       // owned private games into a misleading "Gioco non trovato" state.
-      const [libraryRead, catalogRead, privateRead, gamebooks] = await Promise.all([
+      const [libraryRead, catalogRead, gamebooks] = await Promise.all([
         // #5315: only a 404 says the game is not in the library. Any other failure (a fault, the network, the 401)
         // falls back to the catalog view as before, but `source` says the library was not read. The client refuses an
         // id that is not a UUID before asking: no library holds it.
@@ -986,16 +986,23 @@ export function useLibraryGameDetail(
           error => isNotFoundError(error) || !UUID.test(gameId)
         ),
         readGame(api.sharedGames.getById(gameId), isNotFoundError),
-        // 403: the private game of another user, which this user cannot see either.
-        readGame(
-          api.library.getPrivateGame(gameId),
-          error => isNotFoundError(error) || error instanceof ForbiddenError
-        ),
         // Issue #1288 Bug 2 — merge counter aggregati dal nuovo endpoint
         // /api/v1/gamebooks (popolato solo per entry con campagna attiva o
         // PDF privato). Catch → null per giochi senza qualifica gamebook.
         fetchUserGamebooks().catch(() => [] as const),
       ]);
+      // #4755: the private game only when neither the library nor the catalog has the game. A private game's id is
+      // in neither, and a game that is in one of them is not a private game. Read with the other two, the private
+      // game answered 404 for every catalog game, which the page handled and the browser console logged each time.
+      // A private game now costs one more round trip, after the first two.
+      const privateRead: GameRead<PrivateGameDto> =
+        libraryRead.found || catalogRead.found
+          ? { found: null, failed: false }
+          : await readGame(
+              api.library.getPrivateGame(gameId),
+              // 403: the private game of another user, which this user cannot see either.
+              error => isNotFoundError(error) || error instanceof ForbiddenError
+            );
 
       // Cerca lo stesso gameId nell'elenco gamebooks per estrarre i counter
       // reali (chunks, sessionsCount, kbStatus).
@@ -1013,9 +1020,7 @@ export function useLibraryGameDetail(
       const gameDetail = libraryRead.found;
       const sharedGame = catalogRead.found;
       if (!gameDetail) {
-        // PrivateGame ownership takes priority over catalog fallback: an owned
-        // private game is more specific than a community-only entry, and
-        // typically a private-game UUID will NOT match shared_games anyway.
+        // #4755: asked only when the catalog did not find the game either, so it no longer competes with it.
         if (privateRead.found) {
           const mapped = mapPrivateGameToLibraryGameDetail(privateRead.found);
           return gamebookStats ? { ...mapped, ...gamebookStats } : mapped;

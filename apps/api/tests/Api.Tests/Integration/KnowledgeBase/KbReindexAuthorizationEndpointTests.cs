@@ -240,7 +240,7 @@ public sealed class KbReindexAuthorizationEndpointTests : IClassFixture<KbReinde
             {
                 Id = gameId, Title = $"Reindex {gameId:N}", Description = string.Empty, ImageUrl = string.Empty,
                 ThumbnailUrl = string.Empty, YearPublished = 2024, MinPlayers = 2, MaxPlayers = 4,
-                PlayingTimeMinutes = 45, MinAge = 8, Status = 1, IsRagPublic = true, CreatedBy = Guid.NewGuid(),
+                PlayingTimeMinutes = 45, MinAge = 8, Status = 1, IsRagPublic = true, CreatedBy = null,
                 CreatedAt = DateTime.UtcNow,
             });
             var staff = AddUser(db, "editor");

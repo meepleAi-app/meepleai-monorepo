@@ -44,7 +44,7 @@ public sealed class SharedGameRepositoryMnPersistenceTests : IAsyncLifetime
             minPlayers: 3, maxPlayers: 4, playingTimeMinutes: 90, minAge: 10,
             complexityRating: 2.3m, averageRating: 7.1m,
             imageUrl: "https://example.com/i.jpg", thumbnailUrl: "https://example.com/t.jpg",
-            rules: null, createdBy: Guid.NewGuid());
+            rules: null, createdBy: null);
 
     private async Task<Guid> AddGameWithMnAsync(
         string title, IReadOnlyList<string> designers, IReadOnlyList<string> publishers)

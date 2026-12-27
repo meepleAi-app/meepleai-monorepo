@@ -58,6 +58,23 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
         await DbContext.Database.MigrateAsync(TestCancellationToken);
     }
 
+    /// <summary>
+    /// #5515: shared_games.created_by ha una chiave verso users, quindi chi importa è un utente vero.
+    /// </summary>
+    private async Task<Guid> SeedImporterAsync()
+    {
+        var id = Guid.NewGuid();
+        DbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"excel-importer-{id:N}@test.local",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await DbContext.SaveChangesAsync(TestCancellationToken);
+        DbContext.ChangeTracker.Clear();
+        return id;
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_dbContext != null)
@@ -77,7 +94,7 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
     public async Task ImportExcel_TwoValidRows_PersistsToDatabase()
     {
         // Arrange
-        var userId = Guid.NewGuid();
+        var userId = await SeedImporterAsync();
         var file = CreateExcelFile(ws =>
         {
             ws.Cell(1, 1).Value = "Name";
@@ -121,7 +138,7 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
     public async Task ImportExcel_DuplicateBggId_SkipsSecondRow()
     {
         // Arrange - pre-seed a game with BggId 174430
-        var userId = Guid.NewGuid();
+        var userId = await SeedImporterAsync();
         var existingGame = Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates.SharedGame.CreateSkeleton(
             "Existing Gloomhaven", userId, TimeProvider.System, bggId: 174430);
 
@@ -162,7 +179,7 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
     public async Task ImportExcel_DuplicateTitle_SkipsExistingGame()
     {
         // Arrange - pre-seed a game with title "Catan"
-        var userId = Guid.NewGuid();
+        var userId = await SeedImporterAsync();
         var existingGame = Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates.SharedGame.CreateSkeleton(
             "Catan", userId, TimeProvider.System);
 
@@ -201,7 +218,7 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
     public async Task ImportExcel_PartialSuccess_SomeSavedSomeFailed()
     {
         // Arrange - 3 rows: valid game, empty name, valid game
-        var userId = Guid.NewGuid();
+        var userId = await SeedImporterAsync();
         var file = CreateExcelFile(ws =>
         {
             ws.Cell(1, 1).Value = "Name";

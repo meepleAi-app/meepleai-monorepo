@@ -79,7 +79,7 @@ public sealed class SharedGame : AggregateRoot<Guid>
     private Guid? _manualCoverAttestedBy;
     private DateTime? _manualCoverAttestedAt;
     private bool _isDeleted;
-    private Guid _createdBy;
+    private Guid? _createdBy;
     private Guid? _modifiedBy;
     private DateTime _createdAt;
     private DateTime? _modifiedAt;
@@ -282,7 +282,12 @@ public sealed class SharedGame : AggregateRoot<Guid>
     /// <summary>
     /// Gets the ID of the user who created this game entry.
     /// </summary>
-    public Guid CreatedBy => _createdBy;
+    /// <remarks>
+    /// #5515: <c>null</c> è il sistema (il seed del catalogo senza un admin, l'import da BGG in coda di un admin che
+    /// non c'è più) oppure l'utente che ha cancellato l'account: la chiave verso users è SET NULL, e il gioco resta al
+    /// catalogo. Non è mai <see cref="Guid.Empty"/>. Un <c>null</c> non coincide con nessun utente.
+    /// </remarks>
+    public Guid? CreatedBy => _createdBy;
 
     /// <summary>
     /// Gets the ID of the user who last modified this game entry.
@@ -389,7 +394,7 @@ public sealed class SharedGame : AggregateRoot<Guid>
         string imageUrl,
         string thumbnailUrl,
         GameRules? rules,
-        Guid createdBy,
+        Guid? createdBy,
         int? bggId = null) : base(id)
     {
         _id = id;
@@ -416,6 +421,10 @@ public sealed class SharedGame : AggregateRoot<Guid>
     /// Internal constructor for reconstituting a SharedGame from persistence.
     /// Used only by the repository. Does not raise domain events.
     /// </summary>
+    /// <remarks>
+    /// #5515: <paramref name="createdBy"/> è nullable come la colonna. Un NULL letto in un <see cref="Guid"/> diventerebbe
+    /// <see cref="Guid.Empty"/> senza errori, e il salvataggio successivo fallirebbe sulla chiave verso users (23503).
+    /// </remarks>
     internal SharedGame(
         Guid id,
         string title,
@@ -431,7 +440,7 @@ public sealed class SharedGame : AggregateRoot<Guid>
         string thumbnailUrl,
         GameRules? rules,
         GameStatus status,
-        Guid createdBy,
+        Guid? createdBy,
         Guid? modifiedBy,
         DateTime createdAt,
         DateTime? modifiedAt,
@@ -503,6 +512,12 @@ public sealed class SharedGame : AggregateRoot<Guid>
     /// <summary>
     /// Creates a new SharedGame with validation.
     /// </summary>
+    /// <remarks>
+    /// #5515: <c>createdBy</c> è chi crea il gioco, e <c>null</c> è il sistema: l'import da BGG in coda di un admin che
+    /// ha cancellato l'account procede, e il gioco resta senza autore. Non è mai <see cref="Guid.Empty"/>: un id vuoto
+    /// non è nessuno, e la chiave verso users lo rifiuterebbe al salvataggio. Le rotte di un utente passano sempre il
+    /// suo id.
+    /// </remarks>
     /// <returns>A new SharedGame instance in Draft status</returns>
     /// <exception cref="ArgumentException">Thrown when validation fails</exception>
     public static SharedGame Create(
@@ -518,7 +533,7 @@ public sealed class SharedGame : AggregateRoot<Guid>
         string imageUrl,
         string thumbnailUrl,
         GameRules? rules,
-        Guid createdBy,
+        Guid? createdBy,
         int? bggId = null)
     {
         // Validation

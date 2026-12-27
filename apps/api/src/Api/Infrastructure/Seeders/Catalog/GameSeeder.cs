@@ -141,6 +141,12 @@ internal static class GameSeeder
         return gameMap;
     }
 
+    /// <summary>
+    /// #5515: l'admin trovato dal seed, oppure NULL, che è il sistema. Il seed passa Guid.Empty quando non trova un
+    /// admin, e con la chiave verso users quel valore farebbe fallire l'inserimento con 23503.
+    /// </summary>
+    internal static Guid? AuthorOrSystem(Guid systemUserId) => systemUserId == Guid.Empty ? null : systemUserId;
+
     internal static SharedGameEntity CreateFromBggData(
         BggGameDetailsDto bgg,
         string rulesLanguage,
@@ -167,7 +173,7 @@ internal static class GameSeeder
             ThumbnailUrl = null,
             Status = (int)GameStatus.Published,
             RulesLanguage = rulesLanguage,
-            CreatedBy = systemUserId,
+            CreatedBy = AuthorOrSystem(systemUserId),
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };
@@ -199,7 +205,7 @@ internal static class GameSeeder
             RulesExternalUrl = entry.RulesUrl,
             Status = (int)GameStatus.Published,
             RulesLanguage = entry.Language,
-            CreatedBy = systemUserId,
+            CreatedBy = AuthorOrSystem(systemUserId),
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };
@@ -228,7 +234,7 @@ internal static class GameSeeder
             ThumbnailUrl = null,
             Status = (int)GameStatus.Published,
             RulesLanguage = entry.Language,
-            CreatedBy = systemUserId,
+            CreatedBy = AuthorOrSystem(systemUserId),
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

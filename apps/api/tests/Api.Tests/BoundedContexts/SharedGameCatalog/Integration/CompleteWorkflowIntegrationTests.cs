@@ -110,6 +110,15 @@ public sealed class CompleteWorkflowIntegrationTests : IAsyncLifetime
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
             await dbContext.Database.MigrateAsync();
+
+            // #5515: shared_games.created_by ha una chiave verso users, quindi l'autore dei giochi creati qui esiste.
+            dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = TestUserId,
+                Email = $"workflow-{TestUserId:N}@test.local",
+                CreatedAt = DateTime.UtcNow,
+            });
+            await dbContext.SaveChangesAsync();
         }
 
         _client = _factory.CreateClient();

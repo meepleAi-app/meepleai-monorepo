@@ -13983,7 +13983,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("NOW()");
 
-                    b.Property<Guid>("CreatedBy")
+                    b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
@@ -14172,6 +14172,8 @@ namespace Api.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_shared_games_bgg_id")
                         .HasFilter("bgg_id IS NOT NULL AND is_deleted = false");
+
+                    b.HasIndex("CreatedBy");
 
                     b.HasIndex("HasKnowledgeBase")
                         .HasDatabaseName("ix_shared_games_has_knowledge_base")
@@ -19498,6 +19500,11 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition", null)
                         .WithMany()
                         .HasForeignKey("AgentDefinitionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)

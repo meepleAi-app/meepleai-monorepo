@@ -172,7 +172,7 @@ public sealed class GetKnowledgeBaseStatusPrivateGameTests : IDisposable
             Id = sharedGameId,
             Title = "Public shared game",
             IsRagPublic = true,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         });
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity

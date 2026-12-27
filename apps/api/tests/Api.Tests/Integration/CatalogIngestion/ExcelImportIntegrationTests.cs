@@ -54,6 +54,16 @@ public sealed class ExcelImportIntegrationTests : IAsyncLifetime
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
 
+        // #5515: shared_games.created_by ha una chiave verso users, quindi l'admin che importa esiste.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = AdminUserId,
+            Email = $"excel-admin-{AdminUserId:N}@test.local",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
         var repository = new Api.BoundedContexts.SharedGameCatalog.Infrastructure.Repositories.SharedGameRepository(_dbContext, eventCollectorMock.Object);
         var unitOfWork = new Api.SharedKernel.Infrastructure.Persistence.UnitOfWork(_dbContext);
 

@@ -26,9 +26,10 @@ export interface AdminStats {
 export interface ApprovalQueueItem {
   gameId: string;
   title: string;
-  submittedBy: string;
-  submittedByName: string;
-  submittedByEmail: string;
+  // #5515: null when the game has no author: put in the catalog by the system, or its proposer deleted the account
+  submittedBy: string | null;
+  submittedByName: string | null;
+  submittedByEmail: string | null;
   submittedAt: string;
   daysPending: number;
   pdfCount: number;

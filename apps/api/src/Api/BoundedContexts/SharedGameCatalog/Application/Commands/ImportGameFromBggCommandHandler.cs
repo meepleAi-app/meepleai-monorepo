@@ -75,19 +75,19 @@ internal sealed class ImportGameFromBggCommandHandler : ICommandHandler<ImportGa
         var sharedGame = MapBggDetailsToSharedGame(bggDetails, command.BggId, command.UserId);
 
         // Auto-publish if requested (Draft → Published directly).
-        // Guard against Guid.Empty: queue items enqueued without a user context have UserId=Guid.Empty
-        // and QuickPublish throws ArgumentException for empty publisher identity.
+        // #5515: without a user (the queue item of an admin who deleted the account) there is nobody to publish as:
+        // QuickPublish wants a publisher, so the game stays a draft for an admin to publish.
         if (command.AutoPublish)
         {
-            if (command.UserId == Guid.Empty)
+            if (command.UserId is { } publisherId)
             {
-                _logger.LogWarning(
-                    "AutoPublish requested but UserId is empty for BggId={BggId}; skipping publish",
-                    command.BggId);
+                sharedGame.QuickPublish(publisherId);
             }
             else
             {
-                sharedGame.QuickPublish(command.UserId);
+                _logger.LogWarning(
+                    "AutoPublish requested but there is no user for BggId={BggId}; skipping publish",
+                    command.BggId);
             }
         }
 
@@ -133,7 +133,7 @@ internal sealed class ImportGameFromBggCommandHandler : ICommandHandler<ImportGa
         return sharedGame.Id;
     }
 
-    private SharedGame MapBggDetailsToSharedGame(Models.BggGameDetailsDto bggDetails, int bggId, Guid userId)
+    private SharedGame MapBggDetailsToSharedGame(Models.BggGameDetailsDto bggDetails, int bggId, Guid? userId)
     {
         // Map ratings (BGG uses different scales)
         var complexityRating = bggDetails.AverageWeight.HasValue

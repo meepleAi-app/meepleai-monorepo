@@ -78,7 +78,7 @@ public class EnqueueBggBatchFromJsonIntegrationTests : IAsyncLifetime
             MaxPlayers = 4,
             PlayingTimeMinutes = 90,
             MinAge = 10,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -137,7 +137,7 @@ public class EnqueueBggBatchFromJsonIntegrationTests : IAsyncLifetime
             MaxPlayers = 4,
             PlayingTimeMinutes = 60,
             MinAge = 10,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow
         });
 

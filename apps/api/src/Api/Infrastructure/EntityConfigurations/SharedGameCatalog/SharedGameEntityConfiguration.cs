@@ -92,9 +92,9 @@ internal class SharedGameEntityConfiguration : IEntityTypeConfiguration<SharedGa
             .HasColumnName("rules_language")
             .HasMaxLength(10);
 
+        // #5515: nullable. NULL è il sistema, o l'utente che ha cancellato l'account (chiave SET NULL qui sotto).
         builder.Property(e => e.CreatedBy)
-            .HasColumnName("created_by")
-            .IsRequired();
+            .HasColumnName("created_by");
 
         builder.Property(e => e.ModifiedBy)
             .HasColumnName("modified_by");
@@ -293,6 +293,13 @@ internal class SharedGameEntityConfiguration : IEntityTypeConfiguration<SharedGa
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.ModifiedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — il gioco resta al catalogo, senza l'admin, l'editor o l'utente che l'ha proposto. Un gioco
+        // in attesa di approvazione resta nella coda, e un admin lo approva o lo rifiuta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

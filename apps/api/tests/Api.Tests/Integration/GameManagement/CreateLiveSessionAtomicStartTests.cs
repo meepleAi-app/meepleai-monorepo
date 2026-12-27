@@ -381,7 +381,7 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
             ImageUrl = string.Empty,
             ThumbnailUrl = string.Empty,
             Description = string.Empty,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         });
 

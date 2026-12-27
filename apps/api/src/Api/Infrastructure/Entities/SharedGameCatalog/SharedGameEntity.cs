@@ -36,7 +36,9 @@ public class SharedGameEntity
     public string? BggRawData { get; set; } // jsonb - raw BGG API response for repopulation
     public bool HasUploadedPdf { get; set; }
     // SearchVector managed by PostgreSQL trigger - not mapped by EF Core
-    public Guid CreatedBy { get; set; }
+    // #5515: NULL è il sistema (il seed senza admin, l'import da BGG in coda di un admin che non c'è più) o
+    // l'utente che ha cancellato l'account (chiave SET NULL verso users).
+    public Guid? CreatedBy { get; set; }
     public Guid? ModifiedBy { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ModifiedAt { get; set; }

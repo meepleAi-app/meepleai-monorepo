@@ -55,7 +55,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             ImageUrl = "https://example.com/journey-test.png",
             ThumbnailUrl = "https://example.com/journey-test-thumb.png",
             Status = 1, // Published
-            CreatedBy = Guid.Empty,
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

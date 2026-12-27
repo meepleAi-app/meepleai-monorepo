@@ -247,7 +247,7 @@ public sealed class RaptorRebuildAuthorizationEndpointTests : IClassFixture<Rapt
                 MinAge = 8,
                 Status = 1,
                 IsRagPublic = true,
-                CreatedBy = Guid.NewGuid(),
+                CreatedBy = null,
                 CreatedAt = DateTime.UtcNow,
             });
             var staff = AddUser(db, "editor", "free");

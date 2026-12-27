@@ -49,7 +49,7 @@ public sealed class ChatE2ETests : E2ETestBase
             ImageUrl = "https://example.com/chat-test.png",
             ThumbnailUrl = "https://example.com/chat-test-thumb.png",
             Status = 1, // Published
-            CreatedBy = Guid.Empty, // System created
+            CreatedBy = null, // System created
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

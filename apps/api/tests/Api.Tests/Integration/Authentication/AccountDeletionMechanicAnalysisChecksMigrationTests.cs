@@ -66,7 +66,7 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
         await WithDatabaseAsync("mech_checks_orphans", async (migrator, db, connectionString) =>
         {
             await migrator.MigrateAsync(Previous, Ct);
-            var gameId = await SeedSharedGameAsync(db);
+            var gameId = await SeedSharedGameAsync(db, createdBy: Guid.Empty);
             var goneAdmin = Guid.NewGuid(); // nessuna riga di users: l'admin è già stato cancellato
             var suppressed = await SeedSuppressedAnalysisAsync(db, gameId, goneAdmin);
             var overridden = await SeedOverriddenAnalysisAsync(db, gameId, goneAdmin);
@@ -95,7 +95,7 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
         {
             await migrator.MigrateAsync(AccountDeletion, Ct);
             await db.Database.ExecuteSqlRawAsync(StrictChecks, Ct);
-            var gameId = await SeedSharedGameAsync(db);
+            var gameId = await SeedSharedGameAsync(db, createdBy: Guid.Empty);
             var admin = await SeedAdminAsync(db);
             var suppressed = await SeedSuppressedAnalysisAsync(db, gameId, admin);
             var overridden = await SeedOverriddenAnalysisAsync(db, gameId, admin);
@@ -119,7 +119,7 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
         await WithDatabaseAsync("mech_checks_down", async (migrator, db, connectionString) =>
         {
             await migrator.MigrateAsync(cancellationToken: Ct);
-            var gameId = await SeedSharedGameAsync(db);
+            var gameId = await SeedSharedGameAsync(db, createdBy: null);
             // #5515: dopo l'ultima migrazione mechanic_analyses.created_by ha una chiave verso users.
             var creator = await SeedAdminAsync(db);
             var authorless = await SeedSuppressedAnalysisAsync(db, gameId, suppressedBy: null, createdBy: creator);
@@ -138,13 +138,17 @@ public sealed class AccountDeletionMechanicAnalysisChecksMigrationTests(SharedTe
 
     // ---- seeding, in SQL ----
 
-    private static async Task<Guid> SeedSharedGameAsync(MeepleAiDbContext db)
+    /// <summary>
+    /// #5515: allo schema di prima <c>shared_games.created_by</c> è NOT NULL, e il gioco del sistema aveva l'id vuoto;
+    /// dall'ultima migrazione la colonna ha una chiave verso users, e il gioco del sistema ha l'autore NULL.
+    /// </summary>
+    private static async Task<Guid> SeedSharedGameAsync(MeepleAiDbContext db, Guid? createdBy)
     {
         var id = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO shared_games (id, title, year_published, description, min_players, max_players,
                 playing_time_minutes, min_age, "GameDataStatus", "HasUploadedPdf", created_by)
-            VALUES ({id}, 'Analysis game', 2024, '', 1, 4, 30, 0, 0, false, {Guid.Empty});
+            VALUES ({id}, 'Analysis game', 2024, '', 1, 4, 30, 0, 0, false, {createdBy});
             """, Ct);
         return id;
     }

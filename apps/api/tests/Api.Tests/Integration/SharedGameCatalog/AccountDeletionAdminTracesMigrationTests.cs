@@ -57,7 +57,7 @@ public sealed class AccountDeletionAdminTracesMigrationTests(SharedTestcontainer
             await migrator.MigrateAsync(Previous, Ct);
             var author = await SeedUserAsync(db);
             var gone = Guid.NewGuid(); // nessuna riga di users: l'account è già stato cancellato
-            var parents = await SeedParentsAsync(db);
+            var parents = await SeedParentsAsync(db, gameCreatedBy: Guid.Empty);
 
             var rows = new Dictionary<AuthorTable, (Guid Kept, Guid[] Cleared)>();
             foreach (var table in Tables)
@@ -109,7 +109,7 @@ public sealed class AccountDeletionAdminTracesMigrationTests(SharedTestcontainer
         {
             await migrator.MigrateAsync(cancellationToken: Ct);
             var author = await SeedUserAsync(db);
-            var parents = await SeedParentsAsync(db);
+            var parents = await SeedParentsAsync(db, gameCreatedBy: null);
 
             var rows = new Dictionary<AuthorTable, (Guid WithAuthor, Guid WithoutAuthor)>();
             foreach (var table in Tables)
@@ -154,14 +154,17 @@ public sealed class AccountDeletionAdminTracesMigrationTests(SharedTestcontainer
         return id;
     }
 
-    /// <summary>Il gioco condiviso e il suo PDF, che le tracce richiamano; il gioco non ha ancora la chiave sull'autore.</summary>
-    private static async Task<Parents> SeedParentsAsync(MeepleAiDbContext db)
+    /// <summary>
+    /// Il gioco condiviso e il suo PDF, che le tracce richiamano. #5515: allo schema di prima l'autore del gioco è NOT
+    /// NULL e il gioco del sistema aveva l'id vuoto; dall'ultima migrazione ha una chiave verso users, e il sistema è NULL.
+    /// </summary>
+    private static async Task<Parents> SeedParentsAsync(MeepleAiDbContext db, Guid? gameCreatedBy)
     {
         var gameId = Guid.NewGuid();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO shared_games (id, title, year_published, description, min_players, max_players,
                 playing_time_minutes, min_age, "GameDataStatus", "HasUploadedPdf", created_by)
-            VALUES ({gameId}, 'Catan', 1995, '', 3, 4, 90, 10, 0, false, {Guid.Empty});
+            VALUES ({gameId}, 'Catan', 1995, '', 3, 4, 90, 10, 0, false, {gameCreatedBy});
             """, Ct);
         var pdfId = Guid.NewGuid();
         // pdf_documents keeps the quoted PascalCase names for these columns.

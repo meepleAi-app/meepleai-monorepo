@@ -48,7 +48,7 @@ public sealed class ShareRequestE2ETests : E2ETestBase
             ImageUrl = "https://example.com/share-test-image.png",
             ThumbnailUrl = "https://example.com/share-test-thumb.png",
             Status = 1, // Published
-            CreatedBy = Guid.Empty, // System created
+            CreatedBy = null, // System created
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

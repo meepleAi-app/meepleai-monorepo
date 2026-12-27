@@ -49,7 +49,7 @@ public sealed class UserLibraryE2ETests : E2ETestBase
             ImageUrl = "https://example.com/library-test.png",
             ThumbnailUrl = "https://example.com/library-test-thumb.png",
             Status = 1, // Published
-            CreatedBy = Guid.Empty, // System created
+            CreatedBy = null, // System created
             CreatedAt = DateTime.UtcNow,
             IsDeleted = false
         };

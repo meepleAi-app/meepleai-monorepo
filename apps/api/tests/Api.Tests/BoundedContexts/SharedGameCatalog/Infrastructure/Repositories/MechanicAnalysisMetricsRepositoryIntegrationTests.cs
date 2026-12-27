@@ -210,7 +210,7 @@ public sealed class MechanicAnalysisMetricsRepositoryIntegrationTests : IAsyncLi
             PlayingTimeMinutes = 45,
             MinAge = 8,
             Status = 1,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         });
         await _dbContext.SaveChangesAsync();

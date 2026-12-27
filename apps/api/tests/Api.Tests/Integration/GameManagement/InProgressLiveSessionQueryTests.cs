@@ -468,7 +468,7 @@ public sealed class InProgressLiveSessionQueryTests : IClassFixture<InProgressLi
             PlayingTimeMinutes = 45,
             MinAge = 8,
             Status = 1,
-            CreatedBy = Guid.NewGuid(),
+            CreatedBy = null,
             CreatedAt = DateTime.UtcNow,
         };
         configure?.Invoke(game);

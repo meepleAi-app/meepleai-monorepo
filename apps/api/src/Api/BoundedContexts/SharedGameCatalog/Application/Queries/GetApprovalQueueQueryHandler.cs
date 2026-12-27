@@ -50,21 +50,26 @@ internal sealed class GetApprovalQueueQueryHandler : IRequestHandler<GetApproval
             dbQuery = dbQuery.Where(g => g.CreatedBy == query.Submitter.Value);
         }
 
-        // Get all matching games with their document counts, joining users for display info
+        // Get all matching games with their document counts, joining users for display info.
+        // #5515: left join. Un gioco senza autore (l'ha messo il sistema, o chi l'ha proposto ha cancellato l'account)
+        // resta in coda con nome ed email null, e un admin lo approva o lo rifiuta. Un inner join lo toglieva dalla coda.
         var games = await dbQuery
-            .Join(
+            .GroupJoin(
                 _context.Users,
                 g => g.CreatedBy,
-                u => u.Id,
-                (g, u) => new
+                u => (Guid?)u.Id,
+                (g, users) => new { g, users })
+            .SelectMany(
+                x => x.users.DefaultIfEmpty(),
+                (x, u) => new
                 {
-                    g.Id,
-                    g.Title,
-                    g.CreatedBy,
-                    g.CreatedAt,
-                    UserDisplayName = u.DisplayName ?? u.Email,
-                    UserEmail = u.Email,
-                    DocumentCount = g.Documents.Count()
+                    x.g.Id,
+                    x.g.Title,
+                    x.g.CreatedBy,
+                    x.g.CreatedAt,
+                    UserDisplayName = u != null ? u.DisplayName ?? u.Email : null,
+                    UserEmail = u != null ? u.Email : null,
+                    DocumentCount = x.g.Documents.Count()
                 })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

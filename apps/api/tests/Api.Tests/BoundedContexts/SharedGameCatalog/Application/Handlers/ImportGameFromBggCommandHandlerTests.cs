@@ -1,6 +1,7 @@
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
+using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Middleware.Exceptions;
@@ -147,6 +148,36 @@ public sealed class ImportGameFromBggCommandHandlerTests : IDisposable
 
         await act.Should().ThrowAsync<DbUpdateException>();
         _events.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #5515: l'elemento in coda di un admin che ha cancellato l'account arriva senza utente. L'import procede e il gioco
+    /// non ha autore, come ogni gioco messo dal sistema; con AutoPublish resta una bozza, perché non c'è nessuno a nome di
+    /// cui pubblicarlo.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WithoutAUser_ImportsTheGameWithoutAnAuthor_AndLeavesItADraft()
+    {
+        ArrangeSuccessfulImport(17);
+        SharedGame? added = null;
+        _repositoryMock
+            .Setup(r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()))
+            .Callback<SharedGame, CancellationToken>((game, _) =>
+            {
+                added = game;
+                _dbContext.Set<SharedGameEntity>().Add(new SharedGameEntity { Id = game.Id, Title = game.Title });
+            })
+            .Returns(Task.CompletedTask);
+
+        var id = await _handler.Handle(
+            new ImportGameFromBggCommand(BggId: 17, UserId: null, AutoPublish: true),
+            TestContext.Current.CancellationToken);
+
+        added.Should().NotBeNull();
+        added!.Id.Should().Be(id);
+        added.CreatedBy.Should().BeNull("the system imports the game, and the system is null");
+        added.Status.Should().Be(GameStatus.Draft, "there is nobody to publish it as");
+        _events.Should().Equal(Saved);
     }
 
     [Fact]

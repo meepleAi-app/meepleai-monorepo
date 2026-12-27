@@ -353,7 +353,8 @@ export const SharedGameDetailSchema = z.object({
   tintIsOverridden: z.boolean().catch(false),
   rules: GameRulesSchema.nullable(),
   status: GameStatusSchema, // Now string enum with JsonStringEnumConverter
-  createdBy: z.string().uuid(),
+  // #5515: null when the game was put in the catalog by the system, or when its author deleted the account
+  createdBy: z.string().uuid().nullable(),
   modifiedBy: z.string().uuid().nullable(),
   createdAt: z.string(), // Accept any datetime format from .NET serialization
   modifiedAt: z.string().nullable(),

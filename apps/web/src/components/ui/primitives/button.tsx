@@ -24,10 +24,11 @@ const FILL_90 =
 
 /**
  * `secondary` (#4562): in tema chiaro, al passaggio il fondo scurisce (il token col 15% di nero,
- * mescolato in oklab) invece di scendere all'85%, che sotto il testo bianco dava 3,93–4,04:1. In
- * tema scuro il testo è scuro e uno sfondo scurito lo coprirebbe: il tono torna il token, 90% a
- * riposo e pieno al passaggio, come prima. Dove `color-mix` manca, il CSS generato da Tailwind
- * ripiega sul token pieno: lo hover non scurisce, e il contrasto resta quello del riposo.
+ * mescolato in oklab: 7,31:1 col bianco) invece di scendere all'85%, che dava 3,93–4,04:1. In tema
+ * scuro lo hover resta quello di prima, il token pieno sotto il testo scuro (8,03:1): scurito
+ * scenderebbe a 5,26:1, ancora sopra soglia, quindi il ritorno al token è una scelta, non un
+ * requisito del contrasto. Dove `color-mix` manca, il CSS generato da Tailwind ripiega sul token
+ * pieno: lo hover non scurisce, e il contrasto resta quello del riposo (5,18:1).
  */
 const SECONDARY_FILL =
   'bg-(--btn-tone)/(--btn-fill) [--btn-tone:hsl(var(--secondary))] [--btn-fill:100%] hover:[--btn-tone:color-mix(in_oklab,hsl(var(--secondary)),black_15%)] dark:[--btn-fill:90%] dark:hover:[--btn-tone:hsl(var(--secondary))] dark:hover:[--btn-fill:100%]';

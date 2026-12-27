@@ -67,6 +67,8 @@ public sealed class AuditValueLongerThanItsColumnIntegrationTests : IAsyncLifeti
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
         IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
+        // #5515: both deletion paths send CloseDepartingOrganizerGameNightsCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingOrganizerGameNightClosing(services);
         // The identity handlers write to security_audit_logs through it; the test of that writer builds its own.
         services.AddSingleton(Moq.Mock.Of<IAuditLogger>());
         services.AddSingleton<IHttpContextAccessor>(_http);

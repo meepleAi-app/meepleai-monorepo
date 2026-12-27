@@ -256,6 +256,8 @@ public sealed class AtomicAuditIntegrationTests : IAsyncLifetime
         IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
         // #5515: both deletion paths send RevokeDepartingUserSlackTokensCommand.
         IntegrationServiceCollectionBuilder.AddDepartingUserSlackRevocation(services);
+        // #5515: both deletion paths send CloseDepartingOrganizerGameNightsCommand.
+        IntegrationServiceCollectionBuilder.AddDepartingOrganizerGameNightClosing(services);
 
         // Register IHttpContextAccessor — behavior needs it; null HttpContext is handled gracefully
         services.AddSingleton<IHttpContextAccessor>(

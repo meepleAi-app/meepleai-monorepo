@@ -59,17 +59,18 @@ public class GetUserPlayHistoryQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_SummaryWithNoWinsDimension_ReturnsEmptyWinnersAndNoneOutcome()
+    public async Task Handle_SummaryWithNoWinsDimension_TheHigherTotalWins()
     {
-        // Arrange — no "wins" dimension → non-competitive
+        // Arrange — no "wins" dimension, what a live session records; #4755: it was non-competitive, without a winner
         var userId = Guid.NewGuid();
         var recordId = Guid.NewGuid();
+        var higherId = Guid.NewGuid();
 
         var entity = MakePlayRecord(recordId, userId, gameId: Guid.NewGuid());
         entity.Players = new List<RecordPlayerEntity>
         {
             MakePlayer(Guid.NewGuid(), recordId, ("points", 20)),
-            MakePlayer(Guid.NewGuid(), recordId, ("points", 35))
+            MakePlayer(higherId, recordId, ("points", 35))
         };
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -81,8 +82,8 @@ public class GetUserPlayHistoryQueryHandlerTests : IDisposable
 
         // Assert
         var summary = result.Records.Should().ContainSingle().Subject;
-        summary.WinnerPlayerIds.Should().BeEmpty();
-        summary.OutcomeType.Should().Be("none");
+        summary.WinnerPlayerIds.Should().ContainSingle().Which.Should().Be(higherId);
+        summary.OutcomeType.Should().Be("competitive");
     }
 
     [Fact]

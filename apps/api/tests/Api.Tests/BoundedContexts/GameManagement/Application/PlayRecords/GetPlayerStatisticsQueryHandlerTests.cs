@@ -23,9 +23,15 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.PlayRecords;
 /// is preserved after refactoring to <see cref="Api.BoundedContexts.GameManagement.Application.Services.PlayRecordOutcomeCalculator.HasWinner"/>.
 /// Issue #1663: Phase 2 – statistics dashboard fields.
 /// </summary>
+/// <para>
+/// #4755: a win is a play the user won — their linked seat among the winners — not a play with a winner, whoever it
+/// was; and without a "wins" dimension the winner is the highest total. The plays of these tests seat the user, so the
+/// "wins" flag still says who won.
+/// </para>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "GameManagement")]
 [Trait("Issue", "1663")]
+[Trait("Issue", "4755")]
 public class GetPlayerStatisticsQueryHandlerTests : IDisposable
 {
     private readonly MeepleAiDbContext _context;
@@ -67,13 +73,13 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var gameId = Guid.NewGuid();
 
         var win1 = MakePlayRecord(Guid.NewGuid(), userId, gameId, "Game A");
-        win1.Players = [MakePlayer(Guid.NewGuid(), win1.Id, ("wins", 1))];
+        win1.Players = [Seat(win1, ("wins", 1))];
 
         var win2 = MakePlayRecord(Guid.NewGuid(), userId, gameId, "Game A");
-        win2.Players = [MakePlayer(Guid.NewGuid(), win2.Id, ("wins", 1))];
+        win2.Players = [Seat(win2, ("wins", 1))];
 
         var loss = MakePlayRecord(Guid.NewGuid(), userId, gameId, "Game A");
-        loss.Players = [MakePlayer(Guid.NewGuid(), loss.Id, ("wins", 0))];
+        loss.Players = [Seat(loss, ("wins", 0))];
 
         _context.PlayRecords.AddRange(win1, win2, loss);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -83,6 +89,67 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
 
         // Assert
         result.TotalWins.Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task TotalWins_APlayAnotherPlayerWon_IsNotAWinOfTheUser()
+    {
+        // Arrange — the user's seat lost; the statistics counted the play because it had a winner
+        var userId = Guid.NewGuid();
+        var lost = MakePlayRecord(Guid.NewGuid(), userId, Guid.NewGuid(), "Game A");
+        lost.Players = [Seat(lost, ("wins", 0)), MakePlayer(Guid.NewGuid(), lost.Id, ("wins", 1))];
+
+        _context.PlayRecords.Add(lost);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _handler.Handle(new GetPlayerStatisticsQuery(userId), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.TotalWins.Should().Be(0);
+        result.WinByGame.Should().ContainSingle().Which.Won.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task TotalWins_APlayScoredOnPoints_IsAWinOfTheHighestTotal()
+    {
+        // Arrange — what a live session records: points only, the user's seat first
+        var userId = Guid.NewGuid();
+        var won = MakePlayRecord(Guid.NewGuid(), userId, Guid.NewGuid(), "Game A");
+        won.Players = [Seat(won, ("points", 30)), MakePlayer(Guid.NewGuid(), won.Id, ("points", 20))];
+        var lost = MakePlayRecord(Guid.NewGuid(), userId, Guid.NewGuid(), "Game A");
+        lost.Players = [Seat(lost, ("points", 10)), MakePlayer(Guid.NewGuid(), lost.Id, ("points", 20))];
+
+        _context.PlayRecords.AddRange(won, lost);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _handler.Handle(new GetPlayerStatisticsQuery(userId), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.TotalWins.Should().Be(1);
+        result.WinRateTrend.Should().ContainSingle().Which.WinRate.Should().Be(0.5);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task TotalWins_APlayTheUserIsNotSeatedIn_IsNotAWin()
+    {
+        // Arrange — the manual form seats players by name only: no seat is the user's, whoever won
+        var userId = Guid.NewGuid();
+        var record = MakePlayRecord(Guid.NewGuid(), userId, Guid.NewGuid(), "Game A");
+        record.Players = [MakePlayer(Guid.NewGuid(), record.Id, ("wins", 1)), MakePlayer(Guid.NewGuid(), record.Id, ("wins", 0))];
+
+        _context.PlayRecords.Add(record);
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _handler.Handle(new GetPlayerStatisticsQuery(userId), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.TotalWins.Should().Be(0);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -100,19 +167,19 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var gameBId = Guid.NewGuid();
 
         var a1 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a1.Players = [MakePlayer(Guid.NewGuid(), a1.Id, ("wins", 1))];
+        a1.Players = [Seat(a1, ("wins", 1))];
 
         var a2 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a2.Players = [MakePlayer(Guid.NewGuid(), a2.Id, ("wins", 1))];
+        a2.Players = [Seat(a2, ("wins", 1))];
 
         var a3 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a3.Players = [MakePlayer(Guid.NewGuid(), a3.Id, ("wins", 0))];
+        a3.Players = [Seat(a3, ("wins", 0))];
 
         var b1 = MakePlayRecord(Guid.NewGuid(), userId, gameBId, "Game B");
-        b1.Players = [MakePlayer(Guid.NewGuid(), b1.Id, ("wins", 1))];
+        b1.Players = [Seat(b1, ("wins", 1))];
 
         var b2 = MakePlayRecord(Guid.NewGuid(), userId, gameBId, "Game B");
-        b2.Players = [MakePlayer(Guid.NewGuid(), b2.Id, ("wins", 0))];
+        b2.Players = [Seat(b2, ("wins", 0))];
 
         _context.PlayRecords.AddRange(a1, a2, a3, b1, b2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -149,19 +216,19 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var gameBId = Guid.NewGuid();
 
         var a1 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a1.Players = [MakePlayer(Guid.NewGuid(), a1.Id, ("wins", 1))];
+        a1.Players = [Seat(a1, ("wins", 1))];
 
         var a2 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a2.Players = [MakePlayer(Guid.NewGuid(), a2.Id, ("wins", 1))];
+        a2.Players = [Seat(a2, ("wins", 1))];
 
         var a3 = MakePlayRecord(Guid.NewGuid(), userId, gameAId, "Game A");
-        a3.Players = [MakePlayer(Guid.NewGuid(), a3.Id, ("wins", 0))];
+        a3.Players = [Seat(a3, ("wins", 0))];
 
         var b1 = MakePlayRecord(Guid.NewGuid(), userId, gameBId, "Game B");
-        b1.Players = [MakePlayer(Guid.NewGuid(), b1.Id, ("wins", 1))];
+        b1.Players = [Seat(b1, ("wins", 1))];
 
         var b2 = MakePlayRecord(Guid.NewGuid(), userId, gameBId, "Game B");
-        b2.Players = [MakePlayer(Guid.NewGuid(), b2.Id, ("wins", 0))];
+        b2.Players = [Seat(b2, ("wins", 0))];
 
         _context.PlayRecords.AddRange(a1, a2, a3, b1, b2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -219,10 +286,10 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var userId = Guid.NewGuid();
 
         var r1 = MakePlayRecord(Guid.NewGuid(), userId, gameId: null, gameName: "Home Rules");
-        r1.Players = [MakePlayer(Guid.NewGuid(), r1.Id, ("wins", 1))];
+        r1.Players = [Seat(r1, ("wins", 1))];
 
         var r2 = MakePlayRecord(Guid.NewGuid(), userId, gameId: null, gameName: "Home Rules");
-        r2.Players = [MakePlayer(Guid.NewGuid(), r2.Id, ("wins", 0))];
+        r2.Players = [Seat(r2, ("wins", 0))];
 
         _context.PlayRecords.AddRange(r1, r2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -297,15 +364,15 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
 
         // Caller: 1 win, 1 loss
         var c1 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A");
-        c1.Players = [MakePlayer(Guid.NewGuid(), c1.Id, ("wins", 1))];
+        c1.Players = [Seat(c1, ("wins", 1))];
         var c2 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A");
-        c2.Players = [MakePlayer(Guid.NewGuid(), c2.Id, ("wins", 0))];
+        c2.Players = [Seat(c2, ("wins", 0))];
 
         // Rival 1: 3 wins
         for (var i = 0; i < 3; i++)
         {
             var r = MakePlayRecord(Guid.NewGuid(), rival1, Guid.NewGuid(), "Game A");
-            r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+            r.Players = [Seat(r, ("wins", 1))];
             _context.PlayRecords.Add(r);
         }
 
@@ -313,7 +380,7 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         for (var i = 0; i < 2; i++)
         {
             var r = MakePlayRecord(Guid.NewGuid(), rival2, Guid.NewGuid(), "Game A");
-            r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+            r.Players = [Seat(r, ("wins", 1))];
             _context.PlayRecords.Add(r);
         }
 
@@ -339,14 +406,14 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         for (var i = 0; i < 5; i++)
         {
             var r = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A");
-            r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+            r.Players = [Seat(r, ("wins", 1))];
             _context.PlayRecords.Add(r);
         }
 
         for (var i = 0; i < 2; i++)
         {
             var r = MakePlayRecord(Guid.NewGuid(), rival, Guid.NewGuid(), "Game A");
-            r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+            r.Players = [Seat(r, ("wins", 1))];
             _context.PlayRecords.Add(r);
         }
 
@@ -358,6 +425,68 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         // Assert
         result.TotalWins.Should().Be(5);
         result.LeaderboardRank.Should().Be(1); // 0 users ahead → rank 1
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task LeaderboardRank_ARivalWinningOnTotals_RanksAhead()
+    {
+        // Arrange — no play carries "wins": the rank counted none, and every user was first
+        var caller = Guid.NewGuid();
+        var rival = Guid.NewGuid();
+
+        var c = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A");
+        c.Players = [Seat(c, ("points", 30)), MakePlayer(Guid.NewGuid(), c.Id, ("points", 20))];
+        _context.PlayRecords.Add(c);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var r = MakePlayRecord(Guid.NewGuid(), rival, Guid.NewGuid(), "Game A");
+            r.Players = [Seat(r, ("points", 40)), MakePlayer(Guid.NewGuid(), r.Id, ("points", 10))];
+            _context.PlayRecords.Add(r);
+        }
+
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _handler.Handle(new GetPlayerStatisticsQuery(caller), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.TotalWins.Should().Be(1);
+        result.LeaderboardRank.Should().Be(2);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task LeaderboardRank_PlaysOfARivalThatOthersWon_DoNotCount()
+    {
+        // Arrange — the rival recorded three plays and lost them all, on the "wins" flag and on the totals; the rank
+        // counted every play with a winner as a win of whoever recorded it
+        var caller = Guid.NewGuid();
+        var rival = Guid.NewGuid();
+
+        var c = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A");
+        c.Players = [Seat(c, ("wins", 1))];
+        _context.PlayRecords.Add(c);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var r = MakePlayRecord(Guid.NewGuid(), rival, Guid.NewGuid(), "Game A");
+            r.Players = [Seat(r, ("wins", 0)), MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+            _context.PlayRecords.Add(r);
+        }
+
+        var onTotals = MakePlayRecord(Guid.NewGuid(), rival, Guid.NewGuid(), "Game A");
+        onTotals.Players = [Seat(onTotals, ("points", 10)), MakePlayer(Guid.NewGuid(), onTotals.Id, ("points", 40))];
+        _context.PlayRecords.Add(onTotals);
+
+        await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await _handler.Handle(new GetPlayerStatisticsQuery(caller), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.LeaderboardRank.Should().Be(1);
     }
 
     // ──────────────────────────────────────────────────────────────────────────
@@ -448,7 +577,7 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var oldDate = DateTime.UtcNow.AddMonths(-12); // 1 year ago
 
         var r = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: oldDate);
-        r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 1))];
+        r.Players = [Seat(r, ("wins", 1))];
         _context.PlayRecords.Add(r);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -470,14 +599,14 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var prevMonth = DateTime.UtcNow.AddMonths(-1);
 
         var c1 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: thisMonth);
-        c1.Players = [MakePlayer(Guid.NewGuid(), c1.Id, ("wins", 1))];
+        c1.Players = [Seat(c1, ("wins", 1))];
         var c2 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: thisMonth);
-        c2.Players = [MakePlayer(Guid.NewGuid(), c2.Id, ("wins", 0))];
+        c2.Players = [Seat(c2, ("wins", 0))];
 
         var p1 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: prevMonth);
-        p1.Players = [MakePlayer(Guid.NewGuid(), p1.Id, ("wins", 1))];
+        p1.Players = [Seat(p1, ("wins", 1))];
         var p2 = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: prevMonth);
-        p2.Players = [MakePlayer(Guid.NewGuid(), p2.Id, ("wins", 1))];
+        p2.Players = [Seat(p2, ("wins", 1))];
 
         _context.PlayRecords.AddRange(c1, c2, p1, p2);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -506,7 +635,7 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
         var caller = Guid.NewGuid();
 
         var r = MakePlayRecord(Guid.NewGuid(), caller, Guid.NewGuid(), "Game A", sessionDate: DateTime.UtcNow);
-        r.Players = [MakePlayer(Guid.NewGuid(), r.Id, ("wins", 0))];
+        r.Players = [Seat(r, ("wins", 0))];
         _context.PlayRecords.Add(r);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -542,6 +671,14 @@ public class GetPlayerStatisticsQueryHandlerTests : IDisposable
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
+
+    /// <summary>The seat of the record's creator, linked to their account: the player the statistics are about.</summary>
+    private static RecordPlayerEntity Seat(PlayRecordEntity record, params (string Dimension, int Value)[] scores)
+    {
+        var seat = MakePlayer(Guid.NewGuid(), record.Id, scores);
+        seat.UserId = record.CreatedByUserId;
+        return seat;
+    }
 
     private static RecordPlayerEntity MakePlayer(
         Guid id,

@@ -15,13 +15,13 @@ public sealed record GameLeaderboardEntryDto
     /// <summary>Up to two uppercase initials derived from <see cref="DisplayName"/>.</summary>
     public required string Initials { get; init; }
 
-    /// <summary>Total of the "wins" scoring dimension summed across the player's in-scope records.</summary>
+    /// <summary>Number of in-scope records the player won, a tie included (#4755: the record's winners, see PlayRecordOutcomeCalculator).</summary>
     public required int Wins { get; init; }
 
     /// <summary>Number of in-scope completed records the player took part in.</summary>
     public required int Plays { get; init; }
 
-    /// <summary>Average of the "points" dimension across in-scope records; null when never scored on points.</summary>
+    /// <summary>Average of the player's total (the sum of the dimensions but "wins") across in-scope records; null when never scored.</summary>
     public double? AvgScore { get; init; }
 
     /// <summary>Most recent session date among the player's in-scope records.</summary>

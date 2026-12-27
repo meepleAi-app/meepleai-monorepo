@@ -94,9 +94,9 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_NoWinsDimension_ReturnsEmptyWinnersAndNoneOutcome()
+    public async Task Handle_NoWinsDimension_TheHigherTotalWins()
     {
-        // Arrange — cooperative / in-progress: no "wins" dimension
+        // Arrange — no "wins" dimension, what a live session records; #4755: the higher total wins
         var recordId = Guid.NewGuid();
         var player1Id = Guid.NewGuid();
         var player2Id = Guid.NewGuid();
@@ -116,8 +116,8 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
 
         // Assert
-        result.WinnerPlayerIds.Should().BeEmpty();
-        result.OutcomeType.Should().Be("none");
+        result.WinnerPlayerIds.Should().ContainSingle().Which.Should().Be(player2Id);
+        result.OutcomeType.Should().Be("competitive");
     }
 
     [Fact]

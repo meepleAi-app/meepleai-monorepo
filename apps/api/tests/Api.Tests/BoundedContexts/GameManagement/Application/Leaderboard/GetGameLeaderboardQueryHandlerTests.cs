@@ -217,7 +217,7 @@ public sealed class GetGameLeaderboardQueryHandlerTests : IDisposable
 
         result.Entries.Should().ContainSingle();
         result.Entries[0].PlayerId.Should().Be(x);
-        result.Entries[0].Wins.Should().Be(3);
+        result.Entries[0].Wins.Should().Be(1); // #4755: one play won, whatever the "wins" value
     }
 
     [Fact]
@@ -262,6 +262,74 @@ public sealed class GetGameLeaderboardQueryHandlerTests : IDisposable
 
         result.Entries[0].Wins.Should().Be(0);
         result.Entries[0].Plays.Should().Be(1);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task NoWinsDimension_TheHighestTotalWins()
+    {
+        // Arrange — what a live session records: points only, so every entry had 0 wins
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        AddRecord(Game, Me, PlayRecordVisibility.Private, null, PlayRecordStatus.Completed, new DateTime(2026, 1, 1),
+            (a, "Alice", null, 80), (b, "Bob", null, 90));
+        AddRecord(Game, Me, PlayRecordVisibility.Private, null, PlayRecordStatus.Completed, new DateTime(2026, 1, 2),
+            (a, "Alice", null, 60), (b, "Bob", null, 95));
+        await SaveAsync();
+
+        var result = await Run();
+
+        result.Entries.Select(e => (e.PlayerId, e.Wins)).Should().Equal((b, 2), (a, 0));
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task NoWinsDimension_AFirstPlaceSharedIsAWinOfEach()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+        AddRecord(Game, Me, PlayRecordVisibility.Private, null, PlayRecordStatus.Completed, new DateTime(2026, 1, 1),
+            (a, "Alice", null, 50), (b, "Bob", null, 50), (c, "Carla", null, 10));
+        await SaveAsync();
+
+        var result = await Run();
+
+        result.Entries.Single(e => e.PlayerId == a).Wins.Should().Be(1);
+        result.Entries.Single(e => e.PlayerId == b).Wins.Should().Be(1);
+        result.Entries.Single(e => e.PlayerId == c).Wins.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task NoWinsDimension_AGuestOnTopIsTheWinner()
+    {
+        // Arrange — the guest is not ranked, but it won the play: the registered player did not
+        var a = Guid.NewGuid();
+        AddRecord(Game, Me, PlayRecordVisibility.Private, null, PlayRecordStatus.Completed, new DateTime(2026, 1, 1),
+            (a, "Alice", null, 40), (null, "Ospite", null, 70));
+        await SaveAsync();
+
+        var result = await Run();
+
+        result.Entries.Should().ContainSingle().Which.Wins.Should().Be(0);
+    }
+
+    [Fact]
+    [Trait("Issue", "4755")]
+    public async Task AvgScore_IsTheTotalOfTheDimensions()
+    {
+        // Arrange — the record's total is the sum of its dimensions, not "points" alone
+        var a = Guid.NewGuid();
+        var record = AddRecord(Game, Me, PlayRecordVisibility.Private, null, PlayRecordStatus.Completed, new DateTime(2026, 1, 1),
+            (a, "Alice", null, 30));
+        var seat = record.Players.Single();
+        seat.Scores.Add(new RecordScoreEntity { Id = Guid.NewGuid(), RecordPlayerId = seat.Id, Dimension = "bonus", Value = 25 });
+        await SaveAsync();
+
+        var result = await Run();
+
+        result.Entries[0].AvgScore.Should().Be(55);
     }
 
     [Fact]

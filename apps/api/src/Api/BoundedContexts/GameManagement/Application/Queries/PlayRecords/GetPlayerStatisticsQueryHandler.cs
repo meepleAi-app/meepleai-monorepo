@@ -78,8 +78,9 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
         // Calculate statistics
         var totalSessions = records.Count;
 
-        // Total wins: reuse PlayRecordOutcomeCalculator.HasWinner (DRY — avoids duplicating "wins">0 logic)
-        var totalWins = records.Count(r => PlayRecordOutcomeCalculator.HasWinner(r.Players));
+        // Total wins: the plays the user won — their linked seat among the winners (#4755). It counted every play
+        // with a winner, whoever had won.
+        var totalWins = records.Count(r => PlayRecordOutcomeCalculator.WonBy(r.Players, query.UserId));
 
         // Game play counts (legacy dict — backward compat)
         var gamePlayCounts = records
@@ -120,7 +121,7 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
                 GameId: g.Key.GameId,
                 GameName: g.Key.GameName,
                 Played: g.Count(),
-                Won: g.Count(r => PlayRecordOutcomeCalculator.HasWinner(r.Players))))
+                Won: g.Count(r => PlayRecordOutcomeCalculator.WonBy(r.Players, query.UserId))))
             .OrderByDescending(x => x.Played)
             .ThenByDescending(x => x.Won)
             .ToList()
@@ -141,9 +142,9 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
         // (no participation = unranked).
         //
         // Implementation: count users with strictly MORE wins than the caller, add 1.
-        // Wins predicate mirrors `PlayRecordOutcomeCalculator.HasWinner`
-        // (any player has a "wins" score > 0) but expressed as an EF-translatable
-        // lambda so the aggregation runs in SQL, not in memory.
+        // A user's win is a play they recorded and won: `PlayRecordOutcomeCalculator.WonByItsCreator`, the rule of
+        // `WonBy` (the caller's totalWins above) written so EF translates it and the aggregation runs in SQL, not in
+        // memory (#4755: it was "any player has a 'wins' score > 0", a play with a winner, whoever it was).
         //
         // Scale note (MVP): per-user grouping over completed records is O(n) in record
         // count. Acceptable for community scale < 100k users; revisit with a materialized
@@ -154,10 +155,9 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
             var usersWithMoreWins = await _context.PlayRecords
                 .AsNoTracking()
                 .Where(r => r.Status == (int)PlayRecordStatus.Completed)
-                .Where(r => r.Players.Any(p => p.Scores.Any(s =>
-                    s.Dimension == "wins" && s.Value > 0)))
                 // #5369: i record di un account cancellato non sono di nessun giocatore in classifica.
                 .Where(r => r.CreatedByUserId != null)
+                .Where(PlayRecordOutcomeCalculator.WonByItsCreator)
                 .GroupBy(r => r.CreatedByUserId)
                 .Select(g => new { UserId = g.Key, Wins = g.Count() })
                 .Where(x => x.UserId != query.UserId && x.Wins > totalWins)
@@ -217,7 +217,7 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
                 // A GroupBy result group always contains ≥1 element by construction,
                 // so g.Count() > 0 is always true — guard removed per analyzer.
                 var played = g.Count();
-                var won = g.Count(r => PlayRecordOutcomeCalculator.HasWinner(r.Players));
+                var won = g.Count(r => PlayRecordOutcomeCalculator.WonBy(r.Players, query.UserId));
                 return new MonthlyWinRate(g.Key, won / (double)played);
             })
             .OrderBy(x => x.Month, StringComparer.Ordinal)

@@ -10,10 +10,13 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.PlayRecords;
 /// Unit tests for <see cref="PlayRecordOutcomeCalculator"/>.
 /// Tests the pure static helper that computes outcome fields from EF entities.
 /// Issue #1663: Phase 1 – reskin-required fields computed on read.
+/// #4755: without a "wins" dimension — which neither the live session nor the manual form writes — the winner is the
+/// highest total, as in the live session. #1663 called those plays cooperative, and its tests said so.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "GameManagement")]
 [Trait("Issue", "1663")]
+[Trait("Issue", "4755")]
 public class PlayRecordOutcomeCalculatorTests
 {
     #region WinnerPlayerIds
@@ -50,9 +53,9 @@ public class PlayRecordOutcomeCalculatorTests
     }
 
     [Fact]
-    public void WinnerPlayerIds_NoPlayerHasWinsDimension_ReturnsEmpty()
+    public void WinnerPlayerIds_WithoutWins_TheHighestTotalWins()
     {
-        // Arrange
+        // Arrange — #4755: the play a live session or the manual form records, points only
         var player1 = MakePlayer(Guid.NewGuid(), ("points", 42));
         var player2 = MakePlayer(Guid.NewGuid(), ("points", 30));
 
@@ -60,7 +63,110 @@ public class PlayRecordOutcomeCalculatorTests
         var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([player1, player2]);
 
         // Assert
+        result.Should().ContainSingle().Which.Should().Be(player1.Id);
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_TheFirstPlaceSharedIsATieOfItsPlayers()
+    {
+        var first1 = MakePlayer(Guid.NewGuid(), ("points", 10));
+        var first2 = MakePlayer(Guid.NewGuid(), ("points", 10));
+        var third = MakePlayer(Guid.NewGuid(), ("points", 7));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([first1, third, first2]);
+
+        result.Should().HaveCount(2).And.Contain(first1.Id).And.Contain(first2.Id);
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_EveryoneOnTheSameTotalHasNoWinner()
+    {
+        // Arrange — a cooperative game with a team score, or a tie of everyone: nothing tells them apart
+        var player1 = MakePlayer(Guid.NewGuid(), ("points", 12));
+        var player2 = MakePlayer(Guid.NewGuid(), ("points", 12));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([player1, player2]);
+
         result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_AllZeroHasNoWinner()
+    {
+        var player1 = MakePlayer(Guid.NewGuid(), ("points", 0));
+        var player2 = MakePlayer(Guid.NewGuid(), ("points", 0));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([player1, player2]);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_ASolePlayerHasNoWinner()
+    {
+        var solo = MakePlayer(Guid.NewGuid(), ("points", 80));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([solo]);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_APlayerWithoutScoresCountsZero()
+    {
+        // Arrange — as in the live session, where every seated player has a total, 0 when nothing was scored
+        var scorer = MakePlayer(Guid.NewGuid(), ("points", 5));
+        var silent = MakePlayer(Guid.NewGuid());
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([silent, scorer]);
+
+        result.Should().ContainSingle().Which.Should().Be(scorer.Id);
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutAnyScore_HasNoWinner()
+    {
+        var player1 = MakePlayer(Guid.NewGuid());
+        var player2 = MakePlayer(Guid.NewGuid());
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([player1, player2]);
+
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_NegativeTotalsStillHaveAHighest()
+    {
+        var less = MakePlayer(Guid.NewGuid(), ("points", -5));
+        var more = MakePlayer(Guid.NewGuid(), ("points", -3));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([less, more]);
+
+        result.Should().ContainSingle().Which.Should().Be(more.Id);
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WithoutWins_TheTotalIsTheSumOfTheDimensions()
+    {
+        // Arrange — 30 + 25 against 50: the live session ranks on the sum of every dimension
+        var twoDimensions = MakePlayer(Guid.NewGuid(), ("points", 30), ("bonus", 25));
+        var oneDimension = MakePlayer(Guid.NewGuid(), ("points", 50));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([oneDimension, twoDimensions]);
+
+        result.Should().ContainSingle().Which.Should().Be(twoDimensions.Id);
+    }
+
+    [Fact]
+    public void WinnerPlayerIds_WinsDimensionPresent_DecidesOverTheTotals()
+    {
+        // Arrange — a record that says who won keeps saying it, whatever the points
+        var flagged = MakePlayer(Guid.NewGuid(), ("wins", 1), ("points", 10));
+        var higher = MakePlayer(Guid.NewGuid(), ("wins", 0), ("points", 100));
+
+        var result = PlayRecordOutcomeCalculator.WinnerPlayerIds([higher, flagged]);
+
+        result.Should().ContainSingle().Which.Should().Be(flagged.Id);
     }
 
     [Fact]
@@ -126,9 +232,9 @@ public class PlayRecordOutcomeCalculatorTests
     }
 
     [Fact]
-    public void OutcomeType_NoPlayerHasWinsDimension_ReturnsNone()
+    public void OutcomeType_WithoutWins_AWinnerByTotalIsCompetitive()
     {
-        // Arrange — cooperative / narrative / unscored game
+        // Arrange — #4755: every live play showed «Cooperativa» for this
         var player1 = MakePlayer(Guid.NewGuid(), ("points", 10));
         var player2 = MakePlayer(Guid.NewGuid());
 
@@ -136,6 +242,27 @@ public class PlayRecordOutcomeCalculatorTests
         var result = PlayRecordOutcomeCalculator.OutcomeType([player1, player2]);
 
         // Assert
+        result.Should().Be("competitive");
+    }
+
+    [Fact]
+    public void OutcomeType_WithoutWins_EveryoneOnTheSameTotalIsNone()
+    {
+        var player1 = MakePlayer(Guid.NewGuid(), ("points", 12));
+        var player2 = MakePlayer(Guid.NewGuid(), ("points", 12));
+
+        var result = PlayRecordOutcomeCalculator.OutcomeType([player1, player2]);
+
+        result.Should().Be("none");
+    }
+
+    [Fact]
+    public void OutcomeType_WithoutWins_ASolePlayerIsNone()
+    {
+        var solo = MakePlayer(Guid.NewGuid(), ("points", 80));
+
+        var result = PlayRecordOutcomeCalculator.OutcomeType([solo]);
+
         result.Should().Be("none");
     }
 
@@ -203,9 +330,9 @@ public class PlayRecordOutcomeCalculatorTests
     }
 
     [Fact]
-    public void TotalScore_PlayerHasNoPointsDimension_ReturnsNull()
+    public void TotalScore_PlayerHasOnlyWins_ReturnsNull()
     {
-        // Arrange — player has "wins" but not "points"
+        // Arrange — player has "wins" but no score: "wins" is a flag, not part of the total
         var player = MakePlayer(Guid.NewGuid(), ("wins", 1));
 
         // Act
@@ -242,6 +369,28 @@ public class PlayRecordOutcomeCalculatorTests
     }
 
     [Fact]
+    public void TotalScore_SumsEveryDimensionButWins()
+    {
+        // Arrange — #4755: the live session's total is the sum of its dimensions
+        var player = MakePlayer(Guid.NewGuid(), ("points", 30), ("bonus", 25), ("wins", 1));
+
+        var result = PlayRecordOutcomeCalculator.TotalScore(player);
+
+        result.Should().Be(55);
+    }
+
+    [Fact]
+    public void TotalScore_ADimensionThatIsNotPoints_IsTheTotal()
+    {
+        // Arrange — the wizard before #4156 scored on «Punti»
+        var player = MakePlayerWithRawDimension(Guid.NewGuid(), "Punti", 64);
+
+        var result = PlayRecordOutcomeCalculator.TotalScore(player);
+
+        result.Should().Be(64);
+    }
+
+    [Fact]
     public void TotalScore_PlayerHasBothWinsAndPoints_ReturnsPointsValue()
     {
         // Arrange
@@ -264,67 +413,133 @@ public class PlayRecordOutcomeCalculatorTests
 
     #endregion
 
-    #region HasWinner
+    #region WonBy
 
     [Fact]
-    public void HasWinner_OnePlayerWithWinsGreaterThanZero_ReturnsTrue()
+    public void WonBy_TheUserOfTheWinningPlayer_ReturnsTrue()
     {
-        // Arrange
+        var userId = Guid.NewGuid();
+        var winner = MakePlayer(Guid.NewGuid(), ("points", 40));
+        winner.UserId = userId;
+        var other = MakePlayer(Guid.NewGuid(), ("points", 20));
+
+        PlayRecordOutcomeCalculator.WonBy([other, winner], userId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void WonBy_AnotherPlayerWon_ReturnsFalse()
+    {
+        // Arrange — #4755: the statistics counted a play with a winner as a win of the user, whoever had won
+        var userId = Guid.NewGuid();
+        var user = MakePlayer(Guid.NewGuid(), ("points", 20));
+        user.UserId = userId;
+        var winner = MakePlayer(Guid.NewGuid(), ("points", 40));
+
+        PlayRecordOutcomeCalculator.WonBy([user, winner], userId).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WonBy_ATieOfTheUser_ReturnsTrue()
+    {
+        var userId = Guid.NewGuid();
+        var user = MakePlayer(Guid.NewGuid(), ("points", 40));
+        user.UserId = userId;
+        var tied = MakePlayer(Guid.NewGuid(), ("points", 40));
+        var last = MakePlayer(Guid.NewGuid(), ("points", 10));
+
+        PlayRecordOutcomeCalculator.WonBy([user, tied, last], userId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void WonBy_NoWinner_ReturnsFalse()
+    {
+        var userId = Guid.NewGuid();
+        var user = MakePlayer(Guid.NewGuid(), ("points", 12));
+        user.UserId = userId;
+        var other = MakePlayer(Guid.NewGuid(), ("points", 12));
+
+        PlayRecordOutcomeCalculator.WonBy([user, other], userId).Should().BeFalse();
+    }
+
+    [Fact]
+    public void WonBy_TheUserIsNotAPlayer_ReturnsFalse()
+    {
         var winner = MakePlayer(Guid.NewGuid(), ("wins", 1));
-        var loser = MakePlayer(Guid.NewGuid(), ("wins", 0));
-        var noScore = MakePlayer(Guid.NewGuid());
+        winner.UserId = Guid.NewGuid();
 
-        // Act
-        var result = PlayRecordOutcomeCalculator.HasWinner([winner, loser, noScore]);
-
-        // Assert
-        result.Should().BeTrue();
+        PlayRecordOutcomeCalculator.WonBy([winner], Guid.NewGuid()).Should().BeFalse();
     }
 
     [Fact]
-    public void HasWinner_NoPlayerHasWinsDimension_ReturnsFalse()
+    public void WonBy_NullArgument_ThrowsArgumentNullException()
     {
-        // Arrange — non-competitive: no "wins" dimension at all
-        var player1 = MakePlayer(Guid.NewGuid(), ("points", 42));
-        var player2 = MakePlayer(Guid.NewGuid(), ("points", 30));
-
-        // Act
-        var result = PlayRecordOutcomeCalculator.HasWinner([player1, player2]);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void HasWinner_WinsDimensionExistsButValueZero_ReturnsFalse()
-    {
-        // Arrange — "wins" dimension present with value 0 (player did not win)
-        var player = MakePlayer(Guid.NewGuid(), ("wins", 0));
-
-        // Act
-        var result = PlayRecordOutcomeCalculator.HasWinner([player]);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void HasWinner_EmptyPlayerList_ReturnsFalse()
-    {
-        // Act
-        var result = PlayRecordOutcomeCalculator.HasWinner([]);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public void HasWinner_NullArgument_ThrowsArgumentNullException()
-    {
-        // Act & Assert
-        var act = () => PlayRecordOutcomeCalculator.HasWinner(null!);
+        var act = () => PlayRecordOutcomeCalculator.WonBy(null!, Guid.NewGuid());
         act.Should().Throw<ArgumentNullException>();
     }
+
+    #endregion
+
+    #region WonByItsCreator
+
+    /// <summary>
+    /// The rule of <see cref="PlayRecordOutcomeCalculator.WonBy"/> written for SQL: the statistics rank the users with
+    /// it. Each case says who won, and both rules must say it: the SQL one cannot drift from the one the pages show.
+    /// The Postgres translation is proved by <c>PlayerStatisticsLeaderboardRankPostgresTests</c>.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CreatorCaseNames))]
+    public void WonByItsCreator_SaysWhatWonBySays(string name)
+    {
+        var creator = Guid.NewGuid();
+        var (build, creatorWon) = CreatorCases[name];
+        var record = build(creator);
+
+        PlayRecordOutcomeCalculator.WonBy(record.Players, creator).Should().Be(creatorWon, name);
+        WonByItsCreator(record).Should().Be(creatorWon, $"the rule the rank runs in SQL says what the pages show: {name}");
+    }
+
+    private static readonly Func<PlayRecordEntity, bool> WonByItsCreator = PlayRecordOutcomeCalculator.WonByItsCreator.Compile();
+
+    private static readonly Dictionary<string, (Func<Guid, PlayRecordEntity> Build, bool CreatorWon)> CreatorCases = new(StringComparer.Ordinal)
+    {
+        ["wins flags the creator"] = (c => Record(c, Seat(c, ("wins", 1)), Other(("wins", 0))), true),
+        ["wins flags another player"] = (c => Record(c, Seat(c, ("wins", 0), ("points", 100)), Other(("wins", 1), ("points", 1))), false),
+        ["Wins in another case"] = (c => Record(c, Seat(c, ("Wins", 1)), Other(("Wins", 0))), true),
+        ["the highest total"] = (c => Record(c, Seat(c, ("points", 30)), Other(("points", 20))), true),
+        ["a lower total"] = (c => Record(c, Seat(c, ("points", 10)), Other(("points", 20))), false),
+        ["a first place shared"] = (c => Record(c, Seat(c, ("points", 50)), Other(("points", 50)), Other(("points", 10))), true),
+        ["everyone on the same total"] = (c => Record(c, Seat(c, ("points", 12)), Other(("points", 12))), false),
+        ["a sole player"] = (c => Record(c, Seat(c, ("points", 80))), false),
+        ["nobody scored"] = (c => Record(c, Seat(c), Other()), false),
+        ["a seat without scores counts zero"] = (c => Record(c, Seat(c, ("points", 5)), Other()), true),
+        ["negative totals"] = (c => Record(c, Seat(c, ("points", -3)), Other(("points", -5))), true),
+        ["the sum of the dimensions"] = (c => Record(c, Seat(c, ("points", 30), ("bonus", 25)), Other(("points", 50))), true),
+        ["the creator is not seated"] = (c => Record(c, Other(("points", 30)), Other(("points", 20))), false),
+        ["another account on top"] = (c => Record(c, Seat(c, ("points", 20)), Seat(Guid.NewGuid(), ("points", 40))), false),
+    };
+
+    public static TheoryData<string> CreatorCaseNames => new(CreatorCases.Keys);
+
+    private static PlayRecordEntity Record(Guid creator, params RecordPlayerEntity[] players)
+    {
+        var record = new PlayRecordEntity { Id = Guid.NewGuid(), CreatedByUserId = creator, GameName = "Game" };
+        foreach (var player in players)
+        {
+            player.PlayRecordId = record.Id;
+            record.Players.Add(player);
+        }
+
+        return record;
+    }
+
+    private static RecordPlayerEntity Seat(Guid userId, params (string Dimension, int Value)[] scores)
+    {
+        var seat = MakePlayer(Guid.NewGuid(), scores);
+        seat.UserId = userId;
+        return seat;
+    }
+
+    private static RecordPlayerEntity Other(params (string Dimension, int Value)[] scores) => MakePlayer(Guid.NewGuid(), scores);
 
     #endregion
 
@@ -353,7 +568,7 @@ public class PlayRecordOutcomeCalculatorTests
     [Fact]
     public void Scenario_FreeFormGame_NullGameId_NoWinsDimension()
     {
-        // Arrange: free-form/cooperative game — no "wins" dimension for any player
+        // Arrange: free-form game — no "wins" dimension for any player; #4755: the higher total wins
         var player1 = MakePlayer(Guid.NewGuid(), ("points", 30));
         var player2 = MakePlayer(Guid.NewGuid(), ("points", 45));
 
@@ -362,8 +577,8 @@ public class PlayRecordOutcomeCalculatorTests
         var outcomeType = PlayRecordOutcomeCalculator.OutcomeType([player1, player2]);
 
         // Assert
-        winnerIds.Should().BeEmpty();
-        outcomeType.Should().Be("none");
+        winnerIds.Should().ContainSingle().Which.Should().Be(player2.Id);
+        outcomeType.Should().Be("competitive");
     }
 
     #endregion

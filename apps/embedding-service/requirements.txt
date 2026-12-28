@@ -12,7 +12,7 @@ pydantic==2.9.2
 # sentence-transformers 3.3.0 pinned transformers<5; 5.6.0 supports transformers<6.
 sentence-transformers==5.6.0
 torch==2.13.0
-transformers==5.12.1
+transformers==5.25.0
 
 # Utilities
 numpy==1.26.4
